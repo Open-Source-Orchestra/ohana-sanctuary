@@ -1,0 +1,4 @@
+# tools/public-denylist.txt — files that stay in the private repository and are NOT part of a public export (tools/export-public.mjs reads it).
+# One path per line (a trailing slash = a whole folder). After " — " comes the reason, in plain words. docs/tasks/ and docs/INTEGRATION-ISSUES.md are always left out (built into the tool).
+docs/BUILD-RULES.md — the builders' working rules: private folders, ports and locks of the machine that built the kit (the laws are in docs/LAWS.md, which is public)
+docs/FRAMES-V02-HANDOFF.md — a hand-off note for the owners of the frames repository: names the originator's own doors and wallet, and private folders

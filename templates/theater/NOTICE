@@ -1,0 +1,23 @@
+ʻOhana Sanctuary · templates/theater — NOTICE
+
+Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
+
+CODE (the scripts in index.html, js/*.js, tv.js, css/theater.css):
+  GNU General Public License v3.0 or later — SPDX: GPL-3.0-or-later. See LICENSE (next to this file).
+WORDS AND DESIGN (page copy, the sample transcripts, the TV artwork):
+  Creative Commons Attribution-ShareAlike 4.0 International — SPDX: CC-BY-SA-4.0.
+SAMPLE MEDIA is synthetic: sine waves written by packages/pit-kit/src/sample-media.mjs. Nobody was recorded.
+
+PROVENANCE. The architecture (halls, channels, a karaoke transcript, deep links, consent badges, the front TV button) is
+distilled from the reference theater of the Open Source Orchestra (oso-dao-meet, GPL-3.0-or-later). The code in this folder
+was written fresh for this kit; no media, photograph, portrait or recording was copied. SOURCES.md has the details.
+The 📺 front button's CRT artwork is redrawn from the reference theater's tv.js (adapted; CC BY-SA 4.0):
+  Built on oso-dao-meet by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+
+NOT OURS TO LICENSE. Recordings, photographs and names you add stay with the people in them. Publish only with
+everyone's yes; takedown comes before questions (consent law L8 of the kit).
+
+Credit line — keep it visible in every copy and fork; add your own name next to it, never remove it:
+  Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+
+Machines wrote parts of this, and we say so.

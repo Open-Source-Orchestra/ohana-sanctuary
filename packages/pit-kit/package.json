@@ -1,0 +1,14 @@
+{
+  "name": "@ohana/pit-kit",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "PIT (pit-manifest/0.2) generator, consent engine, and the theater + radio installers of the ʻOhana Sanctuary Kit. Zero dependencies.",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "engines": { "node": ">=22.18" },
+  "bin": { "pit-kit": "./bin/pit-kit.mjs" },
+  "exports": { ".": "./src/index.mjs" },
+  "scripts": {
+    "test": "node --test --test-reporter=tap \"test/*.test.mjs\""
+  }
+}

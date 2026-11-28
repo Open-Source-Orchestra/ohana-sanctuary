@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+// @ohana-sanctuary/reserve — the ʻOhana Reserve (ohana-reserve/0.1). Public API; see README.md.
+import { Reserve } from './reserve.mjs';
+import { publicKeyOf, signDetached } from './capsule-bridge.mjs';
+import { wakeSignatureMessage } from './policy.mjs';
+
+/**
+ * Create a Reserve.
+ * @param {object} o
+ * @param {string} o.dir            project directory (absolute); everything the Reserve owns lives under <dir>/sanctuary/
+ * @param {object} o.ownerKeys      an OwnerKeys (from initKeys/loadKeys) or a plain { publicKey, secretKey, recovery?, passphrase? } bundle
+ * @param {Buffer|string} o.refKey  the 32-byte agent_ref key only the owner holds
+ * @param {Object<string,object>} o.runtimes   { name: runtime adapter } — the first is the default
+ * @param {object[]} o.storage      storage adapters; every capsule is written to ALL of them (copies)
+ * @param {Function|object} [o.clock]  () => Date|ms|iso, or { now() }
+ * @param {Function} [o.rng]        (nBytes) => Buffer — ids and temp names only; never given to the capsule engine
+ * @param {object} [o.capsule]      the capsule engine (default: packages/capsule-core); tests may wrap it with fault injection
+ * @param {string} [o.tmpDir]       where drills restore plaintext (removed right after; a crash leaves it for recover() to remove); default <dir>/sanctuary/reserve/tmp
+ * @param {object} [o.hooks]        TEST SEAM: { at(name) } is awaited at named points of rest/wake so a harness can kill the process there
+ */
+export function createReserve(o = {}) {
+  return new Reserve(o);
+}
+
+/** Sign a wake request for a `remote` caller: adds from.key and sig. The key must be listed in the agent's policy.wake.allowed_from_keys. */
+export function signWakeRequest(req, secretKey) {
+  const out = { ...req, from: { ...req.from, key: publicKeyOf(secretKey) } };
+  delete out.sig;
+  return { ...out, sig: signDetached(secretKey, wakeSignatureMessage(out)) };
+}
+
+export { Reserve };
+export { buildPublicView } from './publicview.mjs';
+export { readRegistrySync } from './registry.mjs';
+export { ciphertextDrill, canaryDrill, DRILL_KINDS, CANARY_REF } from './drills.mjs';
+export { initKeys, loadKeys, OwnerKeys, ownerKeysFrom, keysDir, KEY_FILES } from './keys.mjs';
+export { ReserveError } from './util.mjs';
+export { STATES, TRANSITIONS, PUBLIC_LABEL, BEACON_WORD, canTransition } from './states.mjs';
+export { RECEIPT_SPEC, RECEIPT_TYPES, buildReceipt, receiptLine, verifyReceipt, verifyReceiptChain, verifyReceiptLines } from './receipts.mjs';
+export { DEFAULT_POLICY, normalizePolicy, validateWakeRequest, decideWake, inQuietHours } from './policy.mjs';
+export { GROWTH_TYPES, LEDGER_PATH, readLedger, verifyEvents } from './ledger.mjs';
+export { runProbes, validateProbeSpecs, PROBE_KINDS } from './probes.mjs';
+export { reclaimSandbox, assertInside } from './sandbox.mjs';
+export { honestMarker } from './adapters/runtime-common.mjs';
+export { createMemStorage } from './adapters/storage-mem.mjs';
+export { createFsStorage } from './adapters/storage-fs.mjs';
+export { createCountingStorage } from './adapters/storage-counting.mjs';
+export { createLocalRuntime } from './adapters/runtime-local.mjs';
+export { createOpenAIRuntime } from './adapters/runtime-openai.mjs';
+export { createBrain } from './adapters/brain-local.mjs';
+export { validateSkill, runSkill, SKILL_SPEC } from './skill.mjs';

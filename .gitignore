@@ -1,0 +1,16 @@
+node_modules/
+*.log
+.DS_Store
+# private sanctuary state is NEVER committed (keys, capsules, receipts of real agents)
+sanctuary/
+**/sanctuary-private/
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+tmp/
+dist-local/
+/.venv-reuse/

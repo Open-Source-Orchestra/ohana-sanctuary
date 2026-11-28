@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pit-manifest/0.2",
+  "title": "pit-manifest/0.2 — one file = one pit (PIT Standard V2: the room remembers)",
+  "description": "Backwards compatible with pit-manifest/0.1: every 0.1 field keeps its meaning; the V2 blocks (room, films, ledger, looked_back, errata, road, live, built_by) are optional pointers. A manifest never carries a `private` item and never carries a media pointer for an item that is not published_with_consent. Text CC BY-SA 4.0.",
+  "type": "object",
+  "required": ["spec", "pit", "license", "consent", "source", "counts", "sessions"],
+  "properties": {
+    "spec": { "const": "pit-manifest/0.2" },
+    "pit": {
+      "type": "object",
+      "required": ["name", "slug", "url", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?$" },
+        "registry_number": { "type": ["integer", "null"], "minimum": 0 },
+        "url": { "$ref": "#/$defs/baseUrl" },
+        "repository": { "type": ["string", "null"], "format": "uri" },
+        "forked_from": { "type": ["string", "null"], "format": "uri" },
+        "generation": { "type": ["integer", "null"], "minimum": 0 },
+        "event": { "type": ["string", "null"], "maxLength": 200 },
+        "location": { "type": ["string", "null"], "maxLength": 200 },
+        "dates": { "type": ["string", "null"], "maxLength": 120 },
+        "tagline": { "type": ["string", "null"], "maxLength": 300 },
+        "status": { "enum": ["draft", "live", "paused", "archived"] }
+      }
+    },
+    "license": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "consent": {
+      "type": "object",
+      "required": ["policy", "status", "contact"],
+      "additionalProperties": false,
+      "properties": {
+        "policy": { "const": "consent-first" },
+        "status": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "contact": { "$ref": "#/$defs/email" },
+        "policy_url": { "type": ["string", "null"], "format": "uri" },
+        "takedown": { "$ref": "#/$defs/contactPointer" },
+        "sla": { "type": ["string", "null"], "maxLength": 200 }
+      }
+    },
+    "source": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "object", "required": ["type"], "properties": { "type": { "type": "string", "maxLength": 80 }, "note": { "type": "string", "maxLength": 400 } } }
+    },
+    "counts": {
+      "type": "object",
+      "required": ["sessions", "transcripts", "seconds", "hours"],
+      "properties": {
+        "sessions": { "type": "integer", "minimum": 0 },
+        "published": { "type": "integer", "minimum": 0 },
+        "transcripts": { "type": "integer", "minimum": 0 },
+        "seconds": { "type": "number", "minimum": 0 },
+        "hours": { "type": "number", "minimum": 0 },
+        "note": { "type": "string", "maxLength": 400 }
+      }
+    },
+    "sessions": { "type": "array", "items": { "$ref": "#/$defs/session" } },
+    "films": { "type": "array", "items": { "$ref": "#/$defs/film" } },
+    "ledger": { "type": ["string", "null"], "pattern": "^(?:https://[^\\s/]+(?:/[^\\s]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s]*)?)$" },
+    "room": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "format": "uri" },
+        "frames": { "type": "integer", "minimum": 0 },
+        "chapters": { "type": "array", "items": { "type": "string", "maxLength": 120 } },
+        "book": { "type": ["string", "null"], "format": "uri" },
+        "credit": { "type": "string", "maxLength": 400 },
+        "takedown": { "$ref": "#/$defs/contactPointer" }
+      }
+    },
+    "looked_back": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["was", "dates", "became", "retired"],
+        "additionalProperties": false,
+        "properties": {
+          "was": { "type": "string", "maxLength": 200 },
+          "dates": { "type": "array", "items": { "type": "string", "format": "date" } },
+          "became": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/pointer" } },
+          "retired": { "type": "string", "format": "date" }
+        }
+      }
+    },
+    "errata": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["date", "was", "now"],
+        "additionalProperties": false,
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "was": { "type": "string", "maxLength": 300 },
+          "now": { "type": "string", "maxLength": 300 },
+          "source": { "type": ["string", "null"], "format": "uri" }
+        }
+      }
+    },
+    "road": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "next": {
+          "type": "object",
+          "required": ["event", "source"],
+          "additionalProperties": false,
+          "properties": {
+            "event": { "type": "string", "maxLength": 200 },
+            "place": { "type": "string", "maxLength": 200 },
+            "dates": { "type": "string", "maxLength": 120 },
+            "source": { "type": "string", "format": "uri" }
+          }
+        },
+        "join": { "type": ["string", "null"], "format": "uri" }
+      }
+    },
+    "live": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "manifest": { "$ref": "#/$defs/pointer" },
+        "widget": { "type": ["string", "null"], "format": "uri" }
+      }
+    },
+    "built_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kit": { "type": "string", "maxLength": 300 },
+        "family": { "type": "string", "maxLength": 300 },
+        "marker": { "type": "string", "maxLength": 8 },
+        "note": { "type": "string", "maxLength": 400 }
+      }
+    },
+    "llm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "how": { "type": "string", "maxLength": 600 },
+        "catalog": { "$ref": "#/$defs/pointer" },
+        "search_index": { "$ref": "#/$defs/pointer" }
+      }
+    },
+    "hub": { "type": ["string", "null"], "format": "uri" },
+    "registry": { "type": ["string", "null"], "format": "uri" },
+    "generated": { "type": "string", "format": "date-time" },
+    "generator": { "type": "string", "maxLength": 120 }
+  },
+  "$defs": {
+    "pointer": { "type": "string", "maxLength": 2000, "pattern": "^(?:https://[^\\s/]+(?:/[^\\s]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s]*)?|(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\s\\\\]+)$" },
+    "contactPointer": { "type": "string", "maxLength": 2000, "pattern": "^(?:mailto:[^\\s?]+(?:\\?[^\\s]*)?|https://[^\\s/]+(?:/[^\\s]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s]*)?|(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\s\\\\]+)$" },
+    "baseUrl": { "type": "string", "maxLength": 300, "pattern": "^(?:https://[^\\s/]+(?:/[^\\s?#]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s?#]*)?)/$" },
+    "email": { "type": "string", "maxLength": 200, "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" },
+    "state": { "enum": ["notes_only", "consent_confirmed_media_not_attached", "published_with_consent", "revoked"] },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "session": {
+      "type": "object",
+      "required": ["id", "status"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,60}[a-z0-9])?$" },
+        "status": { "$ref": "#/$defs/state" },
+        "title": { "type": "string", "maxLength": 300 },
+        "date": { "type": "string", "maxLength": 40 },
+        "speakers": { "type": "array", "maxItems": 60, "items": { "type": "string", "maxLength": 120 } },
+        "duration": { "type": "string", "pattern": "^[0-9]{2,3}:[0-5][0-9]:[0-5][0-9]$" },
+        "duration_seconds": { "type": "number", "minimum": 0 },
+        "media": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "audio": { "$ref": "#/$defs/pointer" },
+            "video": { "$ref": "#/$defs/pointer" },
+            "kind": { "enum": ["audio", "video", "track"] },
+            "bytes": { "type": "integer", "minimum": 0 },
+            "sha256": { "$ref": "#/$defs/sha256" }
+          }
+        },
+        "transcript": { "$ref": "#/$defs/pointer" },
+        "transcript_format": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 600 }
+      }
+    },
+    "film": {
+      "type": "object",
+      "required": ["id", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,60}[a-z0-9])?$" },
+        "status": { "$ref": "#/$defs/state" },
+        "title": { "type": "string", "maxLength": 300 },
+        "video": { "$ref": "#/$defs/pointer" },
+        "audio": { "$ref": "#/$defs/pointer" },
+        "captions": { "$ref": "#/$defs/pointer" },
+        "transcript": { "$ref": "#/$defs/pointer" },
+        "mirror": { "type": "string", "pattern": "^https://[^\\s/]+(?:/[^\\s]*)?$" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    }
+  }
+}

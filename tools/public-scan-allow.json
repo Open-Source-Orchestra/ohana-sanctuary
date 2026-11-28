@@ -1,0 +1,150 @@
+{
+  "spec": "ohana-public-scan-allow/0.1",
+  "note": "Every entry excuses ONE rule in the named files (an exact path, or a folder prefix ending in /), optionally only for findings that start with one of the `match` texts, and says why in ONE sentence. tools/export-public.mjs reports an entry that excused nothing as stale. This file is public: it holds no secret, only where a lookalike is known to be synthetic.",
+  "entries": [
+    {
+      "rule": "private-path",
+      "paths": [
+        "tools/public-scan-allow.json"
+      ],
+      "why": "this file is the list of what the scan excuses, so it names those paths (it excuses them only in the files it lists)."
+    },
+    {
+      "rule": "private-path",
+      "paths": [
+        "tests/",
+        "tools/",
+        "demo/",
+        "packages/bell/test/",
+        "packages/capsule-core/test/",
+        "packages/capsule-core/tools/",
+        "packages/capsule-py/tests/",
+        "packages/door-kit/test/",
+        "packages/gift-rail/test/",
+        "packages/pit-kit/test/",
+        "packages/pit-kit/tools/",
+        "packages/reserve/test/"
+      ],
+      "match": [
+        "/workspace/tmp"
+      ],
+      "why": "the scratch-folder name of the machine that built the kit: tests and tools use it as a place for throw-away files; it holds nothing private and a fork's machine simply has another one."
+    },
+    {
+      "rule": "private-path",
+      "paths": [
+        "packages/bell/test/",
+        "packages/door-kit/test/",
+        "packages/door-kit/tools/vendor-frames.mjs",
+        "packages/gift-rail/test/",
+        "packages/gift-rail/tools/dev-make-frames-patches.mjs",
+        "packages/gift-rail/proposals/"
+      ],
+      "match": [
+        "/shared/frames"
+      ],
+      "why": "the default location of a checkout of the frames repository on the build machine: provenance tests and the vendoring tool compare with it when it exists and say so when it does not (--from changes it)."
+    },
+    {
+      "rule": "private-path",
+      "paths": [
+        "tools/stage-preview.sh",
+        "demo/record.mjs",
+        "tests/laws/no-auto-publish.test.mjs",
+        "tests/lib/lint-publish.mjs"
+      ],
+      "match": [
+        "/shared/public"
+      ],
+      "why": "the staging script and its checks name the folder the build machine serves previews from (a staging step the kit refuses to run without a blessing, law L19); a fork has its own."
+    },
+    {
+      "rule": "private-path",
+      "paths": [
+        "packages/gift-rail/test/browser/run.mjs",
+        "tests/site/browser/lib.mjs",
+        "packages/pit-kit/test/browser/lib.mjs",
+        "packages/bell/test/browser/keystone.mjs",
+        "tools/stage-preview.sh"
+      ],
+      "match": [
+        "/workspace/",
+        "/shared/build-library"
+      ],
+      "why": "places on the build machine where a browser-test runner looks for an installed Playwright before it falls back to the global one."
+    },
+    {
+      "rule": "private-path",
+      "paths": [
+        "tests/laws/synthetic-only.test.mjs"
+      ],
+      "match": [
+        "/shared/kb",
+        "/workspace/"
+      ],
+      "why": "fixtures of the synthetic-only law: the very paths a demo or test must never read, written down so that a mutation twin can try to read them."
+    },
+    {
+      "rule": "email",
+      "paths": [
+        "docs/SPEC-NOTES.md"
+      ],
+      "match": [
+        "consent@publicinform"
+      ],
+      "why": "the PIT Standard's own public consent address, quoted in a note that says a fork must not inherit it."
+    },
+    {
+      "rule": "email",
+      "paths": [
+        "spec/vectors/secrets.json",
+        "site/data/vectors/secrets.json"
+      ],
+      "match": [
+        "git@github"
+      ],
+      "why": "the ssh user of a clone address, in a conformance vector that the scanner must judge benign."
+    },
+    {
+      "rule": "secret",
+      "paths": [
+        "spec/vectors/",
+        "site/data/vectors/"
+      ],
+      "why": "the conformance vectors of the secret scanner and of the capsule format: lookalikes and test keys generated from public seeds, synthetic by construction (their job is to be found)."
+    },
+    {
+      "rule": "secret",
+      "paths": [
+        "docs/SPEC-NOTES.md",
+        "packages/door-kit/test/csp.test.mjs",
+        "packages/door-kit/test/facts-consent.test.mjs",
+        "packages/gift-rail/test/ask402.test.mjs",
+        "packages/gift-rail/test/registry.test.mjs",
+        "packages/pit-kit/test/templates.test.mjs",
+        "tests/site/capsule-web.test.mjs",
+        "tests/laws/keys-not-in-argv.test.mjs",
+        "tests/site/browser/s-wizard.mjs",
+        "site/js/cw/recovery.mjs"
+      ],
+      "why": "a made-up address, key or recovery string written on purpose to prove that a scanner, a refusal or a parser sees it; none of them opens anything."
+    },
+    {
+      "rule": "private-path",
+      "paths": [
+        "demo/record.mjs"
+      ],
+      "match": [
+        "/workspace/sanctuary-fork"
+      ],
+      "why": "the default output folder of the recorder on the build machine (the recordings are never kept in the repository); --out replaces it."
+    },
+    {
+      "rule": "secret",
+      "paths": [
+        "templates/agent-pack-starter/memory/hot/DUMMY-SECRET-for-scanner-proof.txt"
+      ],
+      "why": "the starter pack's one deliberate fake secret-lookalike, there to prove that adoption refuses it; it opens nothing."
+    }
+  ]
+}

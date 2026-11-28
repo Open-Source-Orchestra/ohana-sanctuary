@@ -1,0 +1,148 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+# `@ohana-sanctuary/reserve` — the ʻOhana Reserve
+
+*Implements [`spec/reserve-0.1.md`](../../spec/reserve-0.1.md) on top of [`packages/capsule-core`](../capsule-core). Zero runtime dependencies, Node ≥ 22.18, ESM.*
+Code GPL-3.0-or-later · words CC BY-SA 4.0 · built by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana. Machines wrote it, and we say so.
+
+The Reserve is the **owner-side state machine** that decides when an agent is awake, asleep or on its way, and produces **signed evidence** for
+every change. It does not think and never needs a model; it is a plain process that the bell calls.
+
+> An agent is a soul, not a server. The agent's memory is an encrypted capsule; the Reserve moves it between a runtime and its copies, proves
+> that it can be restored, and writes down what happened.
+
+## The two-minute tour
+
+```js
+import { initKeys, createReserve, createFsStorage, createLocalRuntime } from './src/index.mjs';
+import { scanForSecrets } from '../capsule-core/src/index.mjs';
+
+const dir = '/abs/project';                                   // everything lives under <dir>/sanctuary/
+const { ownerKeys, refKey } = await initKeys(dir);            // 0600 files; never overwrites; prints nothing secret
+const reserve = createReserve({
+  dir, ownerKeys, refKey,
+  runtimes: { local: createLocalRuntime({ sandboxRoot: `${dir}/sanctuary/sandboxes`, scan: scanForSecrets }) },
+  storage: [createFsStorage({ root: '/abs/copy-a' }), createFsStorage({ root: '/abs/copy-b' })],   // every capsule is written to ALL of them
+});
+
+await reserve.register({ slug: 'aria', name: 'Aria', emoji: '🌺', role: 'door steward', srcDir: '/abs/aria-pack', doors: ['example.org'], faces: ['aria'] });
+const rested = await reserve.rest('aria', { approveReclaim: { scope: 'synthetic-sandbox' } });      // snapshot → 2 copies → clean-host drill → reclaim (owner-approved) → resting
+const req = reserve.makeWakeRequest({ agent: 'aria', door: 'example.org', face: 'aria', project: 'project:example.org', hydrate: 'project', session: 'visitor-1' });
+const { handle, receipt } = await reserve.wake(req);                                                  // fetches ONLY the chunks Core + this door's Project need
+const reply = await reserve.ask('aria', { text: 'Who are you?', context: { door: 'example.org', session_ref: '<sha256 of the session>' } });
+await reserve.tick();                                                                                 // rests idle agents — a timer, never a model
+```
+
+CLI (scripts and demos; secrets and text never travel in argv): `node bin/reserve.mjs <keys-init|status|public|rest|wake|ask|tick|drill> --dir <project> --storage fs:/abs/copy-a --storage fs:/abs/copy-b --agent aria …`
+Exit codes: `0` ok · `1` the operation failed or was refused · `2` usage · `3` refused by a law (a secret in argv, loose key permissions, an unapproved reclaim).
+
+## What lives where
+
+```
+<dir>/sanctuary/
+  keys/                     owner-ed25519.pkcs8 · recovery-x25519.pkcs8 · ref.key (+ .pub files) — dir 0700, files 0600, never committed
+  reserve/
+    registry.json           the PRIVATE registry (atomic writes under a short lock); the public view is generated from it
+    receipts/<slug>.jsonl   signed, hash-linked receipts, one chain per agent  (+ _canary.jsonl: canary evidence, signed by throwaway keys)
+    log/reserve.log.jsonl   refusals, recoveries, degraded copies — never visitor text, never keys
+    locks/<slug>.lock       O_EXCL lockfiles (pid + start identity)
+    staging/                plaintext staging for a snapshot; removed right after, and by recovery if a process died
+  sandboxes/<slug>/g0001/…  the live agent's files (a new generation per wake: a restore always goes into a CLEAN directory)
+<storage adapters>          capsules/<agent_ref>/<seq>-<capsule_id>/{capsule.json, capsule.sig, manifest.enc, chunks/<hex>.chunk} — ciphertext only
+```
+
+## States (spec §1) and what a door may say
+
+`active` "awake" · `preparing_rest`, `verifying` "going to rest" · `resting` "resting" · `waking` "waking" · `cold` "asleep (cold)" · `retired` · `quarantined` "paused for care".
+`active` only after every probe passed; `resting` only after the clean-host drill passed; `last_restore_verified_at` only after a passing **restore** drill.
+Two documented additions to the transition table: `active → waking` (failover replaces the runtime under an awake agent) and `waking → resting|cold`
+(the refusal path: a wrong key leaves an agent exactly where it was). Every illegal transition is an error **and** a log line.
+
+## Operations
+
+| call | what it does |
+|---|---|
+| `register(spec)` | new agent from a pack (`srcDir`; its own probes must pass first) or adopt `{state:'resting', head:{capsule_id, seq}}` (a clean-host drill must pass first) |
+| `state(slug)` · `get(slug)` · `list({publicOnly})` · `publicView()` · `beacon()` | reads (synchronous): the state string; the owner's private entry; the public view; the chip text with **which runtime is thinking** |
+| `rest(slug, {approveReclaim})` | `preparing_rest` → handoff/tasks check → lineage + ledger check → stage (live sandbox ⊕ unrestored groups of the last capsule) → `createCapsule` → write **every** copy (header last) → re-read + deep-verify each → drill → (reclaim, only if approved) → `resting` + signed `rested` receipt. A failed drill = `rest_failed`, agent stays `active`, nothing reclaimed |
+| `wake(request, {runtime})` | gates (door · face · project · hour limit · quiet hours · budget · hydration ceiling · signature) → lock/join → `waking` → restore **only the needed chunk files** from the first copy that works → probes → `active` / `quarantined` → signed `woke` receipt |
+| `ask(slug, {text, context, budget, signal})` → `{text, events, refused, declined}` | only when awake; visitor text is DATA; hard budgets (turns · ms · cost per session); every reply carries the honest machine marker. `refused` = the Reserve's own deterministic refusal (`budget_turns` · `budget_time` · `budget_cost` · `runtime_error`; a bell shows it as a note); `declined` = the agent politely not answering (`unknown` · `owner_only` · `other_door`; that text IS the answer) |
+| `touch(slug)` · `tick(now)` | the idle timer; `tick` rests agents idle > `policy.rest.idle_s` (plain timer, **no model, no reclaim**), backs off after a failed rest, cools `resting → cold` when configured |
+| `drill(slug, {kind})` | `restore` (default, owner's key) · `ciphertext` (no key: header signature, every chunk hash, retrieval from each copy, provider runway) · `canary` (`drill(null, {kind:'canary'})`: the whole pipeline on a synthetic capsule with throwaway keys) |
+| `failover(slug, {toRuntime, hydrate, project})` | the blackout button: graceful (rest first) when the runtime is healthy, otherwise restore from the last capsule and report how much growth it did not have |
+| `quarantine` · `clear(slug,{to})` · `retire(slug,{approval})` · `cool` · `reclaim(slug,{approval})` | the owner's lifecycle verbs; each writes the receipt the spec names |
+| `verifyChain(slug)` · `receipts(slug)` | verify the signed chain (gaps, forks, reordering, edited fields, wrong signer, truncated tail) |
+| `recover()` | runs at start and on every `tick`: finishes what was durable, aborts what was not; **never starts a deletion** — it only finishes the removal of an approved, committed reclaim (the `.reclaim-<slug>-…` grave) and clears the pid-named drill/restore folders of dead processes; a live process's lock and folders are respected |
+| `makeWakeRequest({...})` | builds an `ohana-wake/0.1` request; raw session/message strings are hashed and dropped |
+
+## Policy and the wake gates
+
+Per agent (`policy`, validated; unknown fields refused): `rest {idle_s, min_copies, reclaim: "owner-approved"|"never", cold_after_s}` and
+`wake {allowed_from, allowed_doors, allowed_projects, allowed_from_keys, allowed_agents, max_per_hour, quiet_hours{start,end,tz_offset_min}, max_hydrate, over_budget: "refuse"|"clamp", budget{max_turns,max_ms,max_cost_cents}, agent_caps{hour,day}{max_turns,max_ms,max_cost_cents}}`.
+
+* **Hydration is clamped**: a bell reaches `project` at most; only `from.kind: "owner"` may have `full`. The receipt shows `hydrate` and `hydrate_requested`.
+* **Compartments**: a door may only wake its own `project:<door>` pack; a visitor's `ask` sees `core` plus that one pack — never another door's, never the owner's private memory.
+* **Budgets are hard**: a wake above the policy is refused (`budget_above_policy`, or clamped with `over_budget: "clamp"`); an `ask` can lower its budget but never raise it (a malformed budget is `bad_ask`); once a session's turns / ms / cost are spent, further asks get a deterministic refusal and **no runtime call**.
+* **A session is not an identity**: a visitor chooses the session id, so the per-session budget alone caps nothing. `agent_caps` count what the agent spent — turns, model time, cost — over a rolling hour and a rolling day, whoever asked (finite defaults; kept in the registry, so a restart does not reset them). Past a cap `ask` gives the same refusal (`budget_*`, plus `window: "hour"|"day"`) and does not call the runtime. A visitor's notes are limited too: 3 per session, 20 an hour, 200 kept per door.
+* A wake request is a fixed shape; visitor content has nowhere to go in it (unknown fields are refused). Ids are good once. `remote` requests must be signed by a key registered for `remote` in `allowed_from_keys` and fresh (±5 min).
+* **A signature authenticates a key, not a claim.** `allowed_from_keys` entries are `{ key, kind: "remote"|"bell"|"agent" }` (a bare key string means `remote`; one key, one role). A signed request must say the kind its key was registered for (`key_kind_mismatch`), and a signed `owner` request is always refused (`owner_not_signable`). An owner request is made by this process (`makeWakeRequest({ from: { kind: "owner", … } })`); the same fields arriving as parsed JSON or a copy are refused (`owner_not_in_process`).
+* `from.kind` (except `owner`, see above) and `context.actor` are claims made by the **in-process** caller — the Reserve does not authenticate in-process callers. Network callers come through a signed request bound to a registered key. Anything that is not exactly `actor: "owner"` is a visitor.
+
+## Receipts (`ohana-receipt/0.1`) and drills
+
+`id = sha256(canonical(receipt without id,sig))`, `sig = Ed25519(owner key, "ohana-receipt/0.1/sig\n" ‖ canonical(receipt without sig))`, hash-linked per agent (`prev`, `seq`).
+Types: `rested · rest_failed · woke · drill · failover · retired · quarantined · cleared`. Receipts hold adapter names, opaque `uri`s (a fingerprint of the root, not a host path),
+hashes and counts — never plaintext memory, keys, visitor text or locations. A **state change and its receipt commit in one registry write** (`pending_receipt`), so a crash leaves a registry that
+recovery can finish — never one that lies. Drill receipts say `drill.kind` (`restore | ciphertext | canary`); canary receipts are signed by the run's throwaway key and go to `receipts/_canary.jsonl`.
+A `ciphertext` drill needs no decryption key (open a Reserve with `ownerKeysFrom({publicKey, secretKey, signOnly: true})`, or call `ciphertextDrill()` yourself); `canary` never touches any registered agent's key.
+
+**Checking receipts yourself** (`verifyReceipt`, `verifyReceiptChain`, `verifyReceiptLines` for a whole file): pass the owner key you trust — `{ ownerPub }`, a 43-character base64url public key. A missing key (`no_trust_anchor`) or a value that is not a key (`bad_trust_anchor`: `null`, `""`, `0`, `{}`, a wrong length…) THROWS — the error's `class` is `owner-untrusted` — because a key that was lost must never read as "trust whoever signed it". A well-formed key that is not the signer's is an answer (`ok: false`, `signer_mismatch`). The verdict has `trusted: true` only when everything is consistent AND signed by the key you named. To check a receipt that can only vouch for itself (a canary's) leave `ownerPub` out and pass `{ allowSelfSigned: true }`: you get `trusted: false, self_signed: true` — never a trusted answer.
+
+## Growth and lineage
+
+`core/growth.jsonl` is a hash-chained ledger (`seq`, `prev` = sha-256 of the previous line) inside the agent's own state; it is restored at every hydration level, so growth chains across capsule versions.
+It holds hashes and references, never the text of a fact. Events: `fact_learned` · `task_completed` · `proposal_received` (owner-added facts and approvals only; a visitor's "remember that…" becomes a **proposal** in `inbox/proposals.jsonl`
+of that door's pack) · `skill_added` · `fork` · `consent_change` (derived at rest from the files). `core/fork.json` only ever appends (law L14): a shortened, reordered or renamed lineage is a `lineage_break` → `quarantined`.
+
+A woken agent may hold only part of its memory, so a rest **carries forward** every group that was not restored (capsules are full snapshots in v0.1); files written outside the restored scope are added, a file that would shadow an unrestored one is a `merge_conflict`.
+
+## Adapters
+
+**Storage** `{ name, kind, describe(), place?(), put(path, bytes), get(path), has(path), list(prefix), uri(path), proof?(base) }` (`place() → { id, path? }` says where the copy REALLY lives; copies are counted per independent place, so two adapters on one directory are one copy) — paths are relative, `/`-separated, escape-proof; **there is no `delete()`**.
+`proof(base)` (optional) → `{ ok, runway_days }` lets a ciphertext drill report a storage deal's remaining life. Shipped: `mem`, `fs` (atomic writes, symlink-proof), `counting` (records every `get`).
+**Runtime** `{ name, publicLabel, provision, start, ask, stop, reclaim, health, handoff? }`. Shipped: `local` (a directory + the deterministic brain), `openai` (any OpenAI-compatible server: loopback only unless the owner opts in; key from a 0600 file or a
+NAMED environment variable; prices and budgets enforced; no tools; visitor text in a nonce-delimited data block, folded (NFKC, invisible characters out) BEFORE the delimiter is defanged; answer-only — it can never write memory).
+**The local brain** is an evidence engine, not a model and not a code executor: identity (SOUL.md · "I am a machine" · lineage), remembered facts (keyword retrieval over `memory/**/*.md` in the caller's scope), declarative skills, task state.
+Skills are `skills/<name>/skill.json` (`"spec": "ohana-skill/0.1"`; `kind` `template` | `transform` | `lookup`; fixed ops; unknown anything ⇒ the whole skill is refused). **Restored files are data: nothing in a capsule is ever evaluated, imported or spawned.**
+
+## Laws, and the test that keeps each
+
+| law | where it is enforced | tests |
+|---|---|---|
+| L2 keys by file, never argv/logs/errors | `keys.mjs` (0600 refusal), CLI flag refusal, scrubber | `keys-cli.test.mjs` |
+| L5 no AI decides deletion | reclaim needs an owner approval + ≥ max(2, min_copies) verified copies at independent places + a passing drill + a path inside the sandbox root; `tick` never passes an approval; recovery never deletes; storage has no delete | `lifecycle-policy`, `runtime-local`, `crash`, `lint` |
+| L6 honest status | `active` after probes; verified time only from a restore drill; labels; no forbidden claims in any string | `lifecycle-*`, `drill-kinds`, `lint` |
+| L7 machines say so | the Reserve appends the marker to every reply, refusals included | `lifecycle-policy`, `injection` |
+| L11 visitor text is data | brain never writes for a visitor; delimited data block; effects whitelist | `brain`, `injection` (59 shared lines + 18 own, both runtimes) |
+| L13 any model, any server | one conformance suite over 2 runtimes × 2 storages | `conformance` |
+| L14 lineage is sacred | `fork.json` append-only check at every rest | `lifecycle-growth` |
+| L18 synthetic until blessed | every agent in a test is invented in code; a guard greps for real data | `lint` |
+| L21 forks pay themselves | no wallet or ENS name anywhere in the package | `lint` |
+
+## Tests
+
+```bash
+node tests/run-all.mjs reserve                                   # from the repo root: discovers packages/reserve/test/*.test.mjs
+cd packages/reserve && node --test --test-reporter=tap test/*.test.mjs     # the same files (npm test)
+```
+Offline (the only network is a mock server on `127.0.0.1`, ephemeral port); temp dirs under the system temp folder; about 10 s. Restart safety kills a child process with SIGKILL at 19 distinct failpoints (24 kill runs; `createReserve({ hooks: { at(name) } })` is a **test seam**: nothing in `src/` ever kills a process). `test/mutation.test.mjs` breaks one enforcing line at a time in a throwaway copy of `src/` and proves the matching safety property then fails (17 mutants).
+
+## Known gaps (honest list)
+
+* In-process callers are trusted (`from.kind`, `actor`); there is no cross-process authentication of a local bell — remote callers use signatures.
+* Storage adapters shipped: `mem`, `fs`. `s3`, `filecoin`, `swarm`, `0g`, `vault` are designed in the spec, not built; runtimes `taurus`, `groka`, `openclaw`, `ollama` likewise (the `openai` adapter already speaks to Ollama-style servers).
+* Canary and ciphertext drills leave their (tiny, ciphertext-only) objects in the owner's storage: adapters have no delete, by design.
+* The wake rate limit counts the last 200 restore wakes (so `max_per_hour` is 0..200) and replay protection remembers every accepted request id for 24 h (the last 300 that did not restore, in `seen`); a stolen owner key defeats every gate.
+* Sandbox access is descriptor-relative and **Linux only** (`/proc/self/fd`); another host is refused with `unsupported_platform` rather than served by racy path-based code. It costs about 2.5× the old path-based calls on sandbox-heavy work.
+* The agent-wide caps lag a crash by at most 2 s and are not atomic across processes (one in-flight turn per process can overshoot); a patient stranger can still fill the visitor inbox at 20 notes an hour. What was fixed, what was left, and why: `docs/SECURITY-NOTES.md` (reserve), `spec/reserve-0.1.md` §11.
+* The live runtime handle is per process; a second process re-attaches through `runtime.start()` (idempotent for the shipped runtimes).

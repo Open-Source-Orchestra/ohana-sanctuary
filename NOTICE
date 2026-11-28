@@ -1,0 +1,52 @@
+NOTICE — licensing of this repository (effective 2026-11-28)
+
+Copyright (c) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
+
+CODE (programs, scripts, workers, CLIs, HTML pages with scripts):
+  GNU General Public License v3.0 or later — SPDX: GPL-3.0-or-later. See LICENSE.
+  Copyleft: share-alike for code.
+
+CONTENT (specifications, prose, songs, lyrics, art, photos, Pages, datasets, agent SOULs):
+  Creative Commons Attribution-ShareAlike 4.0 International — SPDX: CC-BY-SA-4.0.
+  See LICENSE-CONTENT.md. Full license: https://creativecommons.org/licenses/by-sa/4.0/
+  Credit: Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
+
+WHICH FILE IS WHICH: REUSE.toml states the licence of every path (a file's own SPDX tag wins), the texts are in LICENSES/,
+and `node tools/reuse-check.mjs` proves it (law L15; `tests/laws/license-credit.test.mjs` runs that proof).
+CC0 is not used anywhere. Agents are not legal persons and hold no copyright.
+
+AREAS THAT ARE NOT PLAINLY OURS — each keeps its own licence, and its own NOTICE travels with it:
+  - packages/door-kit/vendor/frames (and its copies under site/vendor/frames) — Open Source Orchestra Frames:
+      AGPL-3.0-or-later with the section 7(b) attribution term (its NOTICE and the credit mark inside frames.js must stay);
+      datasets and words CC-BY-SA-4.0; one personal signature under LicenseRef-Shaka-Signature (never reusable as anyone else's mark;
+      its licence text travels inside the frames release, the signature file itself is not part of the vendored v0.1.11).
+      Copied byte for byte; `ohana doctor` refuses a copy that differs from the pinned checksums.
+  - templates/radio (and its preview copy under site/previews/radio) — adapted from the listening room of LIVE PIT:
+      AGPL-3.0-or-later WITH the section 7(b) attribution term ("Built on LIVE PIT by Open Source Orchestra: …", see its NOTICE);
+      only js/guard.js is GPL-3.0-or-later; words and design CC-BY-SA-4.0. Network copyleft: if you run a modified copy for other people,
+      you must offer them the complete source of your version.
+  - templates/hub-worker — generalised from pit-chat-protocol, GPL-3.0-or-later (its credit line stays).
+  - templates/theater — the architecture is distilled from the reference theater of the Open Source Orchestra (oso-dao-meet, GPL-3.0-or-later);
+      the code was written fresh; the sample media are synthetic (sine waves; nobody was recorded).
+  - packages/gift-rail/test/fixtures/frames — verbatim copies of the frames' own gift piece (AGPL-3.0-or-later with section 7(b)); the
+      proposals built on them (packages/gift-rail/proposals) keep that licence.
+  - ALF (Agent Life Format) is MIT; if/when ALF payloads are carried we keep its copyright notice.
+
+COMBINED, IN PLAIN WORDS: the kit's own code is GPL-3.0-or-later; the frames and templates/radio are AGPL-3.0-or-later.
+  GPL-3.0 section 13 allows them to be combined. Each part keeps its own licence, and the AGPL's network clause applies to the
+  combination as such: if you run a modified version for people over a network, offer them its complete source. Keep both
+  section 7(b) attribution lines ("Built on Open Source Orchestra Frames …" and "Built on LIVE PIT …") visible where they are.
+
+NAMES: "Ethereum", "Hedera", "ENS", "Filecoin", "Base", "Cloudflare", "GitHub", "Anthropic", "Claude", "Taurus" and every other
+  chain, company or product named here belong to their owners. Naming them describes compatibility; no endorsement or partnership is implied.
+  Screenshots in site/qa/ show emoji as drawn by the system font of the machine that took them.
+
+Machines say they are machines: AI agents wrote most of this repository, and every commit was made by an agent.
+The human who stewards it, Shaka Lei Kaumaka, and the other humans whose work it builds on are named in docs/CREDITS.md.
+Agents are not legal persons and hold no copyright.
+Honest scope: where the law protects only human authorship, parts written by machines alone may not be protected by copyright at all.
+  The licences above apply to everything that is protectable; for the rest, we ask you to keep the credit line and to share alike anyway.
+
+Credit line (ʻohana copyleft standard v2 · keep it visible in every copy and fork; add your own name next to it, never remove it):
+  Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+Forever a part of the infinite garden.

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+pack: ohana-agent-pack/0.1
+slug: aria
+name: "Aria 🌺"
+description: "a steward of Example Door"
+born: 2026-11-28
+family_role: "door steward"
+model:
+  preferred: "any strong instruct model (hosted or local)"
+  fallbacks: ["any instruct model of 8B parameters or more, run locally"]
+  reasoning_effort: medium
+tools: [files]
+schedule: null
+runtime_hints:
+  min_context: "16k"
+  wants: ["a persistent folder for memory"]
+  license_notice_required: true

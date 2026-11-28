@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pit-scaffold/0.2",
+  "title": "pit-scaffold/0.2 — the identity and policy inputs of one pit (what the generator reads besides the catalog and the ledger)",
+  "description": "Kit-managed input file, public by design. Nothing in it is a secret; the takedown contact is the owner's own. The optional V2 blocks (room, looked_back, errata, road, live, built_by, hub, registry, llm) are passed to the manifest, which validates them strictly. The kit presets no hub, no registry, no recipient wallet and no door of the originators: the owner configures them. Text CC BY-SA 4.0.",
+  "type": "object",
+  "required": ["spec", "created", "pit", "consent", "dirs"],
+  "additionalProperties": false,
+  "properties": {
+    "spec": { "const": "pit-scaffold/0.2" },
+    "created": { "type": "string", "format": "date-time" },
+    "pit": {
+      "type": "object",
+      "required": ["name", "slug", "url", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?$" },
+        "url": { "type": "string", "maxLength": 300, "pattern": "^(?:https://[^\\s/]+(?:/[^\\s?#]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s?#]*)?)/$" },
+        "registry_number": { "type": ["integer", "null"], "minimum": 0 },
+        "repository": { "type": ["string", "null"], "format": "uri" },
+        "forked_from": { "type": ["string", "null"], "format": "uri" },
+        "generation": { "type": ["integer", "null"], "minimum": 0 },
+        "event": { "type": ["string", "null"], "maxLength": 200 },
+        "location": { "type": ["string", "null"], "maxLength": 200 },
+        "dates": { "type": ["string", "null"], "maxLength": 120 },
+        "tagline": { "type": ["string", "null"], "maxLength": 300 },
+        "status": { "enum": ["draft", "live", "paused", "archived"] }
+      }
+    },
+    "license": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "consent": {
+      "type": "object",
+      "required": ["contact", "takedown"],
+      "additionalProperties": false,
+      "properties": {
+        "contact": { "type": "string", "maxLength": 200, "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" },
+        "takedown": { "type": "string", "maxLength": 2000, "pattern": "^(?:mailto:[^\\s?]+(?:\\?[^\\s]*)?|https://[^\\s/]+(?:/[^\\s]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s]*)?|(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\s\\\\]+)$" },
+        "policy_url": { "type": ["string", "null"], "format": "uri" },
+        "sla": { "type": ["string", "null"], "maxLength": 200 }
+      }
+    },
+    "dirs": {
+      "type": "object",
+      "required": ["pit", "theater", "radio"],
+      "additionalProperties": false,
+      "properties": {
+        "pit": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,40}$" },
+        "theater": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,40}$" },
+        "radio": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,40}$" }
+      }
+    },
+    "theater": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "halls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": ["id", "title"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "blurb": { "type": "string", "maxLength": 300 }
+            }
+          }
+        },
+        "mediaOrigins": { "type": "array", "maxItems": 12, "items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]+)?$" } }
+      }
+    },
+    "radio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mediaOrigins": { "type": "array", "maxItems": 12, "items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]+)?$" } },
+        "live": {
+          "type": ["object", "null"],
+          "required": ["manifest"],
+          "additionalProperties": false,
+          "properties": {
+            "manifest": { "type": "string", "maxLength": 2000, "pattern": "^(?:https://[^\\s/]+(?:/[^\\s]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s]*)?|(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\s\\\\]+)$" },
+            "allowOrigins": { "type": "array", "maxItems": 12, "items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]+)?$" } }
+          }
+        }
+      }
+    },
+    "room": { "type": ["object", "null"] },
+    "looked_back": { "type": "array" },
+    "errata": { "type": "array" },
+    "road": { "type": ["object", "null"] },
+    "live": { "type": ["object", "null"] },
+    "built_by": { "type": "object" },
+    "hub": { "type": ["string", "null"], "format": "uri" },
+    "registry": { "type": ["string", "null"], "format": "uri" },
+    "llm": { "type": "object" }
+  }
+}

@@ -1,0 +1,20 @@
+NOTICE — templates/hub-worker (effective 2026-11-28)
+
+Copyright (c) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
+
+CODE (worker.js, wrangler.example.jsonc, package.json):
+  GNU General Public License v3.0 or later — SPDX: GPL-3.0-or-later. See LICENSE (next to this file).
+
+DERIVED FROM pit-chat-protocol (GPL-3.0-or-later):
+  worker.js generalises the hub Worker + Durable Object of ShakaLei/pit-chat-protocol (field-tested on the ʻohana's doors since August 2026):
+  the visitor/agent protocol, the STALE-CURSOR law, the PENDING law and the typing-ttl law keep their original shape and credit.
+  Keep this notice and the credit line below in every copy and fork; add your own name next to it, never remove it.
+
+WORDS (README.md): Creative Commons Attribution-ShareAlike 4.0 International — SPDX: CC-BY-SA-4.0.
+
+Machines say they are machines: AI agents helped write this template, and the hub it creates labels every agent line as machine-written.
+
+Credit line (ʻohana copyleft standard v2):
+  Built on pit-chat-protocol by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+  Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+Forever a part of the infinite garden.

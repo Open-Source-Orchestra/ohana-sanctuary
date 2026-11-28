@@ -1,0 +1,74 @@
+{
+  "$schema": "https://frames.opensourceorchestra.org/schema/frame-0.1.json",
+  "frame": "osoframes/0.1",
+  "extends": "../../vendor/frames/frames/minimal.json",
+  "host": "preview.example.invalid",
+  "id": "preview-example-invalid",
+  "name": "ʻOhana Sanctuary Kit — alpha preview",
+  "emoji": "🛕",
+  "accent": "#e8c476",
+  "description": "A staged alpha preview of the ʻOhana Sanctuary Kit: a door, a bell, a home for agents and a gift rail on every chain — synthetic data only.",
+  "credit": {
+    "add": [
+      "the ʻohana"
+    ]
+  },
+  "license": {
+    "data": "CC-BY-SA-4.0"
+  },
+  "slots": {
+    "top-left": [
+      {
+        "kind": "tour",
+        "id": "ceremony",
+        "emoji": "🌺",
+        "label": "A walk around this door",
+        "pin": true,
+        "tip": "A short walk around this frame, one button at a time, in words."
+      }
+    ],
+    "left": [
+      {
+        "kind": "door",
+        "id": "home",
+        "emoji": "🏠",
+        "label": "Home",
+        "href": "/",
+        "tip": "Back to the front door of ʻOhana Sanctuary Kit — alpha preview.",
+        "anim": "bob"
+      },
+      {
+        "kind": "door",
+        "id": "give-my-door-a-frame",
+        "emoji": "🍴",
+        "label": "Give my door a frame",
+        "href": "/#wizard",
+        "tip": "The instant wizard: one script tag, one dataset file.",
+        "anim": "spin"
+      },
+      {
+        "kind": "door",
+        "id": "watch-an-agent-rest-wake",
+        "emoji": "🌙",
+        "label": "Watch an agent rest & wake",
+        "href": "/#simulator",
+        "tip": "Synthetic agent Aria, real encryption, in this page.",
+        "anim": "sway"
+      },
+      {
+        "kind": "door",
+        "id": "give-on-any-chain",
+        "emoji": "🌊",
+        "label": "Give on any chain",
+        "href": "/#gift",
+        "tip": "The gift card in demo mode — no real funds.",
+        "anim": "bob"
+      }
+    ],
+    "bottom-left": [],
+    "bottom-right": [],
+    "right": [],
+    "top-right": [],
+    "overlay": []
+  }
+}

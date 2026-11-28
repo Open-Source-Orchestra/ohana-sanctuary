@@ -1,0 +1,21 @@
+{
+  "name": "@ohana-sanctuary/door-kit",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The ohana CLI and the pure generators behind it: give any front door an Open Source Orchestra frame, agent surfaces, a gift rail, PIT, theater, radio and a sanctuary (spec/door-0.1.md).",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "bin": { "ohana": "bin/ohana.mjs" },
+  "exports": {
+    ".": "./src/kit/index.mjs",
+    "./kit": "./src/kit/index.mjs",
+    "./cli": "./src/cli/main.mjs"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 'test/**/*.test.mjs'",
+    "build:artifacts": "node tools/build-artifacts.mjs",
+    "vendor:frames": "node tools/vendor-frames.mjs",
+    "port:scanner": "node tools/port-scanner.mjs"
+  }
+}

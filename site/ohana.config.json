@@ -1,0 +1,128 @@
+{
+  "spec": "ohana-door/0.1",
+  "site": {
+    "name": "ʻOhana Sanctuary Kit — alpha preview",
+    "origin": "https://preview.example.invalid",
+    "emoji": "🛕",
+    "accent": "#e8c476",
+    "languages": [
+      "en"
+    ],
+    "dir": ".",
+    "base": "/",
+    "description": "A staged alpha preview of the ʻOhana Sanctuary Kit: a door, a bell, a home for agents and a gift rail on every chain — synthetic data only.",
+    "ignore": [
+      "previews",
+      "qa",
+      "tests"
+    ]
+  },
+  "owner": {
+    "name": "the ʻohana",
+    "ens": null,
+    "wallets": {
+      "evm": null,
+      "hedera": null,
+      "solana": null,
+      "sui": null
+    },
+    "wallet_manifest": "artist.json"
+  },
+  "frame": {
+    "enabled": true,
+    "host": "vendored",
+    "pieces": [
+      "ceremony"
+    ],
+    "dataset": "frames/doors/preview.example.invalid.json",
+    "doors": [
+      {
+        "emoji": "🍴",
+        "label": "Give my door a frame",
+        "href": "/#wizard",
+        "tip": "The instant wizard: one script tag, one dataset file.",
+        "anim": "spin"
+      },
+      {
+        "emoji": "🌙",
+        "label": "Watch an agent rest & wake",
+        "href": "/#simulator",
+        "tip": "Synthetic agent Aria, real encryption, in this page.",
+        "anim": "sway"
+      },
+      {
+        "emoji": "🌊",
+        "label": "Give on any chain",
+        "href": "/#gift",
+        "tip": "The gift card in demo mode — no real funds.",
+        "anim": "bob"
+      }
+    ]
+  },
+  "agents": [],
+  "chat": {
+    "hub": "http://127.0.0.1:18400",
+    "mode": "local",
+    "bell": "bell/bell.config.json"
+  },
+  "gift": {
+    "chains": [
+      "eip155:1",
+      "eip155:8453",
+      "eip155:10",
+      "eip155:42161",
+      "hedera:mainnet"
+    ],
+    "native": true,
+    "x402": true,
+    "amounts_usd": [
+      0.01,
+      0.1,
+      1
+    ],
+    "ask_price_usd": 0.05,
+    "registry": "gift/chains.json",
+    "links": {}
+  },
+  "pit": {
+    "enabled": true,
+    "dir": "pit",
+    "rooms": []
+  },
+  "theater": {
+    "enabled": true,
+    "dir": "theater",
+    "halls": [
+      "main"
+    ]
+  },
+  "radio": {
+    "enabled": true,
+    "dir": "radio",
+    "live": false
+  },
+  "sanctuary": {
+    "enabled": false,
+    "dir": "sanctuary",
+    "storage": [
+      {
+        "adapter": "fs",
+        "root": "sanctuary/copies/a"
+      },
+      {
+        "adapter": "fs",
+        "root": "sanctuary/copies/b"
+      }
+    ],
+    "rest": {
+      "idle_s": 600,
+      "min_copies": 2
+    }
+  },
+  "agent_surfaces": {
+    "llms_txt": true,
+    "ohana_json": true,
+    "agent_card": false,
+    "x402_manifest": true
+  }
+}

@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- a synthetic host page for the TV tests -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Host · an iframe</title>
+<style>body{margin:0;font:16px/1.6 Georgia,serif;color:#1d1d1d;background:#fffdf8}h1,h2{font-family:system-ui,sans-serif}a{color:#0b5cad}main{max-width:560px;margin:0 0 0 24px;padding:24px 0}iframe{width:300px;height:200px;border:1px solid #999}</style>
+</head>
+<body>
+<main>
+<h1>One page, one TV</h1>
+<iframe id="inner" src="/host/host-clear.html" title="a page inside a page"></iframe>
+</main>
+
+<script src="/theater/tv.js" data-tracks="/radio/radio.json" async></script>
+</body>
+</html>

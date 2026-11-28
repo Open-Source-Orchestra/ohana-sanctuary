@@ -1,0 +1,15 @@
+{
+  "name": "@ohana/capsule-core",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "Reference implementation (Node, zero dependencies) of ohana-capsule/0.1: client-side encrypted, signed, versioned agent-memory capsules.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "main": "./src/index.mjs",
+  "exports": { ".": "./src/index.mjs" },
+  "bin": { "capsule": "./bin/capsule.mjs" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

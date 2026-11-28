@@ -1,0 +1,7 @@
+{
+  "id": "task-greet-1",
+  "title": "Greet visitors who ring the bell",
+  "status": "waiting",
+  "waiting_on": "owner",
+  "note": "synthetic task for the starter pack"
+}

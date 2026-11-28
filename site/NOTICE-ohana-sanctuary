@@ -1,0 +1,16 @@
+NOTICE — preview.example.invalid was set up with the ʻOhana Sanctuary Door Kit
+
+Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+
+What travels with this door
+- The frame: Open Source Orchestra Frames — code AGPL-3.0-or-later with the section 7(b) credit; datasets and words CC BY-SA 4.0.
+  A copy of the frame (v0.1.11, unmodified) lives in vendor/frames/ together with its own NOTICE, LICENSE and LICENSES/.
+  Built on Open Source Orchestra Frames by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+- The hub (hub/, if your door has one): GPL-3.0-or-later code generalised from pit-chat-protocol — its NOTICE and LICENSE travel with it.
+- Template words the kit wrote for you (the boilerplate in agents/*/SOUL.md, BOOT.md, llms.txt, frames/doors/*.json): CC BY-SA 4.0.
+  Your own facts, names and words inside those files are yours; the kit's GPL does not reach what it writes for you.
+- If you host a modified copy of the frame or the radio for other people, the AGPL asks you to offer them its source.
+- Your own pages, words, songs and photos keep the licence you give them.
+
+Machines say they are machines: AI agents helped write the kit, and the agents on this door say so.
+Add your own name next to the credit, never instead of it. This file is written by `ohana`; put your own notices in a separate NOTICE file.

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ohana-theater-channels/0.1",
+  "title": "ohana-theater-channels/0.1 — the public channel list of a theater (derived from the catalog and the consent ledger)",
+  "description": "Field names follow the reference theater's channels.json (id, number, consent.status, media). A channel carries `media` ONLY when consent.status is published_with_consent; every other state shows its state honestly and carries no media pointer at all. Regenerate with pit-kit; do not hand-edit. Text CC BY-SA 4.0.",
+  "type": "object",
+  "required": ["schema", "updated", "theater", "halls", "channels"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "ohana-theater-channels/0.1" },
+    "updated": { "type": "string", "format": "date-time" },
+    "theater": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "ledger": { "type": "string", "maxLength": 400 },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "takedown": { "type": "string", "maxLength": 2000 },
+        "growing": { "type": "string", "maxLength": 600 }
+      }
+    },
+    "mediaOrigins": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "video": { "type": "array", "maxItems": 12, "items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]+)?$" } },
+        "audio": { "type": "array", "maxItems": 12, "items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]+)?$" } }
+      }
+    },
+    "halls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "blurb": { "type": "string", "maxLength": 300 }
+        }
+      }
+    },
+    "channels": { "type": "array", "items": { "$ref": "#/$defs/channel" } }
+  },
+  "$defs": {
+    "pointer": { "type": "string", "maxLength": 2000, "pattern": "^(?:https://[^\\s/]+(?:/[^\\s]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s]*)?|(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\s\\\\]+)$" },
+    "file": {
+      "type": "object",
+      "required": ["url", "type", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "$ref": "#/$defs/pointer" },
+        "type": { "type": "string", "pattern": "^(?:audio|video)/[a-z0-9.+-]+$" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "mirror": { "type": ["string", "null"], "pattern": "^https://[^\\s/]+(?:/[^\\s]*)?$" },
+        "host": { "type": "string", "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 400 }
+      }
+    },
+    "channel": {
+      "type": "object",
+      "required": ["id", "number", "kind", "consent"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,60}[a-z0-9])?$" },
+        "number": { "type": "integer", "minimum": 1 },
+        "hall": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$" },
+        "kind": { "enum": ["audio", "video"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 300 },
+        "lede": { "type": "string", "maxLength": 1200 },
+        "recordedAt": { "type": "string", "maxLength": 40 },
+        "dateLabel": { "type": "string", "maxLength": 120 },
+        "durationSeconds": { "type": "number", "minimum": 0, "maximum": 259200 },
+        "durationLabel": { "type": "string", "maxLength": 20 },
+        "speakers": { "type": "array", "maxItems": 60, "items": { "type": "string", "minLength": 1, "maxLength": 120 } },
+        "speakersNote": { "type": "string", "maxLength": 300 },
+        "links": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "type": "object", "required": ["label", "url"], "additionalProperties": false, "properties": { "label": { "type": "string", "maxLength": 120 }, "url": { "type": "string", "pattern": "^https://[^\\s/]+(?:/[^\\s]*)?$" } } }
+        },
+        "consent": {
+          "type": "object",
+          "required": ["status"],
+          "additionalProperties": false,
+          "properties": {
+            "status": { "enum": ["notes_only", "consent_confirmed_media_not_attached", "published_with_consent", "revoked"] },
+            "line": { "type": "string", "maxLength": 600 },
+            "confirmedBy": { "type": "string", "maxLength": 200 },
+            "confirmedAt": { "type": "string", "maxLength": 40 },
+            "home": { "type": "string", "maxLength": 400 },
+            "revokedAt": { "type": "string", "maxLength": 40 }
+          }
+        },
+        "media": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "audio": { "$ref": "#/$defs/file" },
+            "video": { "$ref": "#/$defs/file" },
+            "poster": { "$ref": "#/$defs/pointer" },
+            "captions": { "$ref": "#/$defs/pointer" },
+            "transcript": { "$ref": "#/$defs/pointer" }
+          }
+        }
+      }
+    }
+  }
+}

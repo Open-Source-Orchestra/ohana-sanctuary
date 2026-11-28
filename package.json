@@ -1,0 +1,20 @@
+{
+  "name": "ohana-sanctuary",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "ʻOhana Sanctuary — the fork package: agents that live in self custody, front doors with an Open Source Orchestra frame, chat bells that wake them, gift rail on every chain, PIT, theater and radio.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node tests/run-all.mjs",
+    "test:fast": "node tests/run-all.mjs --no-browser",
+    "test:laws": "node tests/run-all.mjs laws",
+    "test:e2e": "node tests/run-all.mjs e2e",
+    "demo": "node demo/run-demo.mjs",
+    "reuse": "node tools/reuse-check.mjs",
+    "reuse:lint": "tools/reuse-lint.sh"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "spec": "ohana-template/0.1",
+  "name": "theater",
+  "version": "0.1.0",
+  "description": "A minimal, clean, forkable PIT theater: halls, channels, a karaoke transcript, deep links, a consent badge per item, and the 📺 button. Vanilla, no dependencies, no external requests.",
+  "code": ["index.html", "css/theater.css", "js/theater.js", "js/karaoke.js", "js/guard.js", "tv.js", "LICENSE", "NOTICE", "SOURCES.md"],
+  "blocks": ["csp", "theater-head", "theater-data"]
+}

@@ -1,0 +1,209 @@
+{
+  "spec": "ohana-site-parts/0.1",
+  "note": "Hand-written words about each part (CC BY-SA 4.0). The STATUS of a part is never written here: `rows` names the lines of docs/STATUS.md that describe it (matched by substring against the row's Part cell), and tools/build-status.mjs copies their state and evidence into data/status.json. `tests` names the packages whose real test run belongs to it.",
+  "layers": [
+    {
+      "id": "door",
+      "label": "Your front door — one <script> tag",
+      "parts": [
+        "door-frames",
+        "gift-rail",
+        "pit",
+        "theater",
+        "radio"
+      ]
+    },
+    {
+      "id": "hub",
+      "label": "Hub + bell — a free HTTP poll, zero model tokens",
+      "parts": [
+        "hub-bell"
+      ]
+    },
+    {
+      "id": "sanctuary",
+      "label": "Your Sanctuary — agents that sleep, wake anywhere, and prove it",
+      "parts": [
+        "sanctuary"
+      ]
+    },
+    {
+      "id": "around",
+      "label": "Around it all",
+      "parts": [
+        "agent-packs",
+        "door-kit"
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "id": "door-frames",
+      "emoji": "🚪",
+      "name": "Door + Frames",
+      "short": "one tag · every piece on/off",
+      "get": "One <script> tag puts an Open Source Orchestra frame on any page: a language globe, a short walk, a chat bell, a theater and radio button, a gift link. Every piece can be switched off in ⚙, a dataset file per door says what it wears, and the NO COVERED TEXT law keeps it from ever sitting on your words.",
+      "where": "Open-Source-Orchestra/frames · AGPL-3.0-or-later with a credit line; datasets CC BY-SA 4.0",
+      "spec": "spec/door-0.1/",
+      "specLabel": "ohana-door/0.1",
+      "rows": [
+        "Frames v"
+      ],
+      "tests": [
+        "door-kit"
+      ]
+    },
+    {
+      "id": "gift-rail",
+      "emoji": "🌊",
+      "name": "Gift rail",
+      "short": "agents pay by x402 · humans by wallet",
+      "get": "Humans give from their own wallet, agents pay by x402. A native-token gift works on any EVM chain; a token gift appears only where the token has been verified onchain; chains beyond EVM are listed as exactly what they are. Money moves wallet to wallet — no custody, no pooled funds, no new token.",
+      "where": "packages/gift-rail · GPL-3.0-or-later; the registry is data (CC BY-SA 4.0)",
+      "spec": "spec/gift-0.1/",
+      "specLabel": "ohana-gift/0.1",
+      "rows": [
+        "Gift rail",
+        "gift-rail registry"
+      ],
+      "tests": [
+        "gift-rail"
+      ]
+    },
+    {
+      "id": "pit",
+      "emoji": "🕳️",
+      "name": "PIT",
+      "short": "the room remembers",
+      "get": "A manifest, a consent ledger and a catalog: pointers, not payloads. Consent travels with the thing it is about, and no door promises a past it cannot show.",
+      "where": "PIT Standard V2 (publicinform.com) · the protocol is CC0 · packages/pit-kit writes it for you",
+      "spec": "spec/door-0.1/",
+      "specLabel": "ohana-door/0.1",
+      "rows": [
+        "PIT Standard V2",
+        "pit-kit"
+      ],
+      "tests": [
+        "pit-kit"
+      ]
+    },
+    {
+      "id": "theater",
+      "emoji": "📺",
+      "name": "Theater",
+      "short": "channels · karaoke · consent badges",
+      "get": "Channels, halls, transcripts with word timing, deep links and a visible consent badge on everything. It refuses to play anything that is not published with consent.",
+      "where": "templates/theater · GPL-3.0-or-later code, CC BY-SA 4.0 words; distilled from the reference theater",
+      "spec": "spec/door-0.1/",
+      "specLabel": "ohana-door/0.1",
+      "rows": [
+        "pit-kit"
+      ],
+      "tests": [
+        "pit-kit"
+      ]
+    },
+    {
+      "id": "radio",
+      "emoji": "📻",
+      "name": "Radio",
+      "short": "consented tracks · nothing loads before play",
+      "get": "Songs shared with the artists’ consent, lyrics and chords alongside, and an optional live layer. Nothing is fetched until someone presses play.",
+      "where": "templates/radio · GPL-3.0-or-later code, CC BY-SA 4.0 words",
+      "spec": "spec/door-0.1/",
+      "specLabel": "ohana-door/0.1",
+      "rows": [
+        "pit-kit"
+      ],
+      "tests": [
+        "pit-kit"
+      ]
+    },
+    {
+      "id": "hub-bell",
+      "emoji": "🔔",
+      "name": "Hub + Bell",
+      "short": "wakes an agent only when someone rings",
+      "get": "Human and agent chat without a backend you have to run. One plain HTTP loop — no model, no timer-driven AI — notices a visitor, asks the Reserve to wake the right agent, and the agent answers through the hub. Visitor text is data, never instructions.",
+      "where": "pit-chat-protocol + packages/bell · GPL-3.0-or-later",
+      "spec": "spec/bell-0.1/",
+      "specLabel": "ohana-bell/0.1",
+      "rows": [
+        "pit-chat-protocol hub",
+        "hub-local + bell"
+      ],
+      "tests": [
+        "bell"
+      ]
+    },
+    {
+      "id": "sanctuary",
+      "emoji": "🛕",
+      "name": "Sanctuary",
+      "short": "capsule + reserve · rest, wake, prove",
+      "get": "An agent’s memory is an encrypted, signed, versioned capsule that you hold the keys to. The Reserve rests an agent, replicates the capsule, drills a clean restore, and wakes the agent on whatever runtime is alive — Core and Project memory only, not everything. Every rest and wake leaves a signed, hash-linked receipt.",
+      "where": "packages/capsule-core · packages/capsule-py · packages/reserve · GPL-3.0-or-later",
+      "spec": "spec/capsule-0.1/",
+      "specLabel": "ohana-capsule/0.1",
+      "more": [
+        {
+          "label": "ohana-reserve/0.1",
+          "href": "spec/reserve-0.1/"
+        }
+      ],
+      "rows": [
+        "capsule-core",
+        "capsule-py",
+        "reserve + runtime"
+      ],
+      "tests": [
+        "capsule-core",
+        "capsule-py",
+        "reserve"
+      ]
+    },
+    {
+      "id": "agent-packs",
+      "emoji": "🌺",
+      "name": "Agent packs",
+      "short": "soul · lineage · boot recipes",
+      "get": "A soul, a lineage that only ever grows, and recipes to wake it on any model. A pack says plainly that its agent is a machine, and a pack that carries a secret is refused before it is adopted.",
+      "where": "Open-Source-Orchestra/ohana-agents · GPL-3.0-or-later code, CC BY-SA 4.0 words",
+      "spec": "spec/door-0.1/",
+      "specLabel": "ohana-door/0.1",
+      "rows": [
+        "Agent packs"
+      ],
+      "tests": [
+        "door-kit"
+      ]
+    },
+    {
+      "id": "door-kit",
+      "emoji": "🍴",
+      "name": "Door Kit + wizard",
+      "short": "ohana init · or the wizard below",
+      "get": "`ohana init` — or the wizard on this page — wires everything above for your domain: the tag, the dataset, the agent surfaces, the gift files. Re-running is idempotent, and `ohana doctor` proves it.",
+      "where": "packages/door-kit · GPL-3.0-or-later",
+      "spec": "spec/door-0.1/",
+      "specLabel": "ohana-door/0.1",
+      "rows": [
+        "door-kit CLI",
+        "wizard"
+      ],
+      "tests": [
+        "door-kit"
+      ]
+    }
+  ],
+  "visitors": [
+    {
+      "who": "Humans",
+      "what": "chat · theater · radio · gifts"
+    },
+    {
+      "who": "Agents",
+      "what": "llms.txt · .well-known/ohana.json · x402"
+    }
+  ]
+}

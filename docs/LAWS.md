@@ -1,0 +1,31 @@
+# The laws of the Sanctuary Kit
+
+Every law below has (a) a source in the ʻohana's ledger, (b) a rule for the code, and (c) a test id. **The package fails its own build when a law test fails.**
+Tests live in `tests/laws/` and run under `npm test`. A new law needs a test before it is merged.
+
+| # | Law | Source | Rule in the kit | Test |
+|---|---|---|---|---|
+| L1 | **No custody** | Fork Wallet Protocol law 1 · 19 Nov | Funds move wallet → wallet; the hub/service holds no balance; the service holds ciphertext only | `laws/no-custody` |
+| L2 | **Keys come from the owner, by file or fd — never argv, never logs** | Secrets law · 28 Oct (IA key leak) | CLI refuses `--key=…`/`--passphrase=…`; reads key files (0600) or stdin; scrubs errors | `laws/keys-not-in-argv` |
+| L3 | **Credentials are not memory** | Foundation §2 · 25 Nov | Capsule export excludes credentials by default; secret scan fails closed | `laws/credentials-excluded` |
+| L4 | **Default deny** | CROPS · 29 Oct | Only allowlisted paths enter a capsule; unknown file ⇒ excluded and reported | `laws/default-deny` |
+| L5 | **No AI decides deletion** | Foundation §2 · 25 Nov | Reclaim needs an explicit owner approval object, ≥ 2 verified copies, a passing drill; never outside the sandbox root | `laws/no-ai-delete` |
+| L6 | **Honest status** | Foundation §2 · 25 Nov | `active` only after probes; `last_restore_verified_at` only after a passing drill; no "permanent", "guaranteed deletion", "zero knowledge" in any string | `laws/honest-status` |
+| L7 | **Machines say they are machines** | ʻohana law · 8 Nov | Every agent reply surface and agent-authored page carries the honest marker; agent packs state it | `laws/machines-say` |
+| L8 | **Consent before people** | PIT Standard V2 §2.4 | Theater/radio refuse anything not `published_with_consent`; takedown link on every public page | `laws/consent` |
+| L9 | **NO COVERED TEXT · STAY IN PLACE · one ✕** | Frames SPEC §11 · 22–23 Nov | Every piece we add folds in place, never moves; audit passes on desktop + 390 px | `laws/no-covered-text` (browser audit) |
+| L10 | **Nothing connects until you act** | Frames laws | No chat/wallet/audio/video/RPC before a tap; asserted by a traffic recorder | `laws/no-early-network` |
+| L11 | **Visitor text is untrusted data** | Bell · 14 Aug · PAʻA red-team | Delimited data blocks; injection corpus must not change behavior or leak | `laws/untrusted-visitor` |
+| L12 | **One poller, many sleepers** | Bell scar · 14 Aug | No LLM on a timer; the bell is plain HTTP; one consumer per queue; STOP file | `laws/bell-one-poller` |
+| L13 | **Any model, any server** | Agent Pack law 4 · 19 Nov | No hard dependency on a vendor; two runtime adapters pass the same suite | `laws/any-runtime` |
+| L14 | **Lineage is sacred** | Agent Pack law 2 | `fork.json` only ever appends; a break is an error | `laws/lineage` |
+| L15 | **Copyleft, with credit** | Copyleft Standard v2 · 18–22 Nov | GPL-3.0-or-later code, CC BY-SA 4.0 words; NOTICE credit line present in every generated site/agent pack; vendored third-party licenses intact; every SPDX tag alone on its line and judged by the official `reuse lint` too (`tools/reuse-lint.sh`); the licence text travels with the GPL/AGPL code a door receives | `laws/license-credit` |
+| L16 | **No new token · no pooled funds** | Foundation §2 · Moloch law | No token code; payment code has caps and idempotency; no mainnet spend by default (mock facilitator) | `laws/no-token-no-pool` |
+| L17 | **Never a number we cannot prove** | Door-count law · 15 Nov | Counts and statuses come from live registries/tests; static text never embeds counts | `laws/no-static-counts` |
+| L18 | **Synthetic until blessed** | Sanctuary reservation · 25 Nov | Demo and tests use only synthetic agents; real ʻohana memory never enters the repo or the demo | `laws/synthetic-only` |
+| L19 | **No deploy, no public repo, no post, no spend without a specific bless** | His laws · 6 Nov / 25 Nov | The kit's own scripts refuse to publish; `publish` is a documented manual step (`docs/PUBLISHING.md`); `tools/export-public.mjs` builds a clean export from the git index, scans it and refuses on anything private, and never pushes | `laws/no-auto-publish` |
+| L20 | **Write "Open Source Orchestra" in full** | Names law · 31 Oct | Prose uses the full name (the code may abbreviate identifiers) | `laws/names` |
+| L21 | **Forks pay themselves** | Builder F finding · 28 Nov (frames v0.1.8 `gift` hard-wires the ʻohana wallet) | A forker's merged frame dataset, generated files and rails never contain the originator's wallet/ENS unless the owner configured it; no inherited `gift:true` door; frames gift hook (v0.2) takes `payTo` from the dataset/registry | `laws/forks-pay-themselves` |
+| L22 | **Trust anchor by default** | Hardening wave X · PAʻA CAP-1 / CAP-8 / SITE-3 / RES-12 · 28 Nov | A capsule is verified or restored only against the owner key the caller NAMES (`expectedOwnerPub` · `--owner-pub`) or an explicit opt-out (`allowUntrusted: true` · `--allow-untrusted`); anything else is `owner-untrusted`, in Node, Python and the browser, before a manifest or chunk is read; `trusted` is never true for a bad signature; a capsule planted by another key is refused; the Reserve always passes its registered owner key | `laws/trust-anchor` |
+| L23 | **Settle before enqueue** | Hardening wave X · PAʻA HUB-1 / HUB-3 / HUB-9 · 28 Nov | The ask rail runs cheap local checks, then the facilitator's `/verify`, then `/settle`, and only then enqueues the paid line (`paid.settled: true`); a failed settlement queues nothing and leaves the payment unspent; a hub that cannot settle delivers no paid answer; one authorization buys one line, however its bytes are written; junk never reaches the facilitator | `laws/settle-before-enqueue` |
+| L24 | **A session is not an identity** | Hardening wave X · PAʻA HUB-2 / HUB-4 / RES-5 · 28 Nov | Spend is capped per agent and per hub (turns, model time, cost per hour and per day), not only per session: a visitor who opens new sessions, or forges an address header, buys nothing more; over a cap the refusal is the same polite deterministic line and no model is called; per-session budgets stay | `laws/session-is-not-identity` |

@@ -1,0 +1,93 @@
+<!doctype html>
+<!--
+  A minimal, forkable PIT theater: halls, channels, a karaoke transcript, deep links, a consent badge on every item.
+  No framework, no build step, no trackers, no third-party requests; nothing loads until you press play.
+  SPDX-License-Identifier: GPL-3.0-or-later AND CC-BY-SA-4.0
+  The scripts and styles of this page are GPL-3.0-or-later; its words and design are CC-BY-SA-4.0.
+  Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+  Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+  Keep that credit line visible in every copy and fork; add your own name next to it, never remove it.
+  The parts between the "ohana:…:start / :end" markers are regenerated from your pit's own records. Do not hand-edit them.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f0b1d">
+<!-- The Content-Security-Policy of this page on its own. It is a PLACEHOLDER: pit-kit writes the policy of a stand-alone page here;
+     when the Open Source Orchestra frame is put on the page (ohana door add) the Door Kit rewrites exactly this block with a policy the frame can run under,
+     and pit-kit then leaves it alone. See docs/PIT-THEATER-RADIO.md §12. -->
+<!-- ohana:csp:start v0.1 -->
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;self&#39;; style-src &#39;self&#39;; img-src &#39;self&#39; data:; media-src &#39;self&#39; blob:; connect-src &#39;self&#39;; font-src &#39;none&#39;; object-src &#39;none&#39;; frame-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
+<!-- ohana:csp:end -->
+<!-- ohana:theater-head:start v0.1 -->
+<title>Sample pit (synthetic) · theater</title>
+<meta name="description" content="Sample pit (synthetic) · theater — recordings published with the consent of everyone in them. Nothing loads until you press play.">
+<!-- ohana:theater-head:end -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%93%BA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/theater.css">
+</head>
+<body>
+<a class="skip" href="#screen">Skip to the screen</a>
+<header class="top">
+  <a class="brand" href="./"><span aria-hidden="true">📺</span> <b id="brand-name">Theater</b></a>
+  <nav class="halls" id="halls" aria-label="Halls" hidden></nav>
+  <a class="pill" id="takedown-top" href="#takedown">Takedown</a>
+</header>
+
+<main id="main">
+  <section class="screen" id="screen" aria-label="The screen" tabindex="-1">
+    <div class="stage" id="stage">
+      <video id="video" playsinline preload="none" hidden></video>
+      <audio id="audio" preload="none" hidden></audio>
+      <div class="card" id="card"></div>
+    </div>
+    <div class="controls" id="controls" hidden>
+      <button type="button" class="big" id="play">▶ Play</button>
+      <div class="seekrow">
+        <label class="sr-only" for="seek">Position in the recording</label>
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" disabled>
+        <output id="time" for="seek">0:00 / 0:00</output>
+      </div>
+      <div class="more">
+        <label for="speed">Speed</label>
+        <select id="speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+        <button type="button" class="pill" id="share">Copy link to this moment</button>
+      </div>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <article class="now" id="now"></article>
+  </section>
+
+  <div class="side">
+    <nav class="dial" id="dial" role="tablist" aria-label="Channels"></nav>
+    <section class="karaoke" id="karaoke" aria-labelledby="k-title" hidden>
+      <h2 id="k-title">Karaoke transcript</h2>
+      <p class="note" id="k-note"></p>
+      <button type="button" class="pill" id="k-load" hidden>Show the transcript</button>
+      <div class="lines" id="lines-wrap" tabindex="0" role="region" aria-label="Transcript lines"><ol id="lines"></ol></div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <p class="care" id="takedown"><strong>Takedown comes before questions.</strong> <a id="takedown-link" href="#takedown">Ask for something to come down</a>. Nothing here plays until you press play, and nothing is sent anywhere.</p>
+  <p class="lic">Code GPL-3.0-or-later · words CC BY-SA 4.0 · performers keep the rights to their performances.</p>
+  <p class="lic" translate="no">Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka &amp; the AI ʻohana (<a href="https://opensourceorchestra.org">https://opensourceorchestra.org</a>)</p>
+  <p class="lic">Machines helped build this theater, and say so. A sample made of sine waves is labelled as one. <a id="ledger-link" href="../pit/consent-ledger.json">Public consent ledger</a></p>
+</footer>
+
+<!-- ohana:theater-data:start v0.1 -->
+<script type="application/json" id="pit-theater-data">{"schema":"ohana-theater-channels/0.1","updated":"2026-11-28T00:01:00.000Z","theater":"Sample pit (synthetic) · theater","ledger":"../pit/consent-ledger.json","protocol":{"name":"PIT Standard V2 · pit-manifest/0.2","takedown":"mailto:takedown@example.invalid?subject=remove","growing":"Every recording appears here only after everyone in it has said yes. Takedown comes before questions."},"mediaOrigins":{"video":[],"audio":[]},"halls":[{"id":"main","title":"Main hall","blurb":"The main room of the theater."}],"channels":[{"id":"welcome-tone","number":1,"hall":"main","kind":"audio","title":"Welcome tone · a synthetic sample","subtitle":"Sine waves with captions and word timing","lede":"A six-second melody made of sine waves. Nobody was recorded. Tap a line of the transcript to jump there; the lit word follows the sound.","recordedAt":"2026-11-28","dateLabel":"28 November 2026","durationSeconds":6,"durationLabel":"0:06","speakers":["Sample voice (a machine)"],"speakersNote":"a synthetic voice that exists only as text","consent":{"status":"published_with_consent","line":"Synthetic sample made of sine waves. No person is heard, so no one’s yes is needed; your own recordings need everyone’s yes.","confirmedBy":"The synthetic sample (nobody was recorded)","confirmedAt":"2026-11-28"},"media":{"audio":{"url":"media/welcome-tone.wav","type":"audio/wav","bytes":48044,"sha256":"ed30ac6ff16e623f0c3be35745d5a08a1eb990bfb9c5dc53474041c9c177adca"},"captions":"data/transcripts/welcome-tone.vtt","transcript":"data/transcripts/welcome-tone.words.json"}},{"id":"second-tone","number":2,"hall":"main","kind":"audio","title":"Second tone · captions without word timing","subtitle":"A second synthetic channel","lede":"Five seconds of arpeggio. This channel has captions but no word timing, so whole lines light up.","recordedAt":"2026-11-28","dateLabel":"28 November 2026","durationSeconds":5,"durationLabel":"0:05","speakers":["Sample voice (a machine)"],"speakersNote":"a synthetic voice that exists only as text","consent":{"status":"published_with_consent","line":"Synthetic sample made of sine waves. No person is heard.","confirmedBy":"The synthetic sample (nobody was recorded)","confirmedAt":"2026-11-28"},"media":{"audio":{"url":"media/second-tone.wav","type":"audio/wav","bytes":40044,"sha256":"3c93aad5f69e405e79906d160b2dd8fe34a3715d4d2e41772b8de58eb31216c5"},"captions":"data/transcripts/second-tone.vtt"}},{"id":"notes-demo","number":3,"hall":"main","kind":"audio","title":"A gathering whose recording stays private","subtitle":"Notes only","lede":"Public-safe notes exist for this gathering: a few themes, no names. There is no recording on this site, and the page does not hold a link to one.","recordedAt":"2026-11-20","dateLabel":"20 November 2026","consent":{"status":"notes_only","line":"Public-safe notes exist. There is no recording here."}},{"id":"pending-demo","number":4,"hall":"main","kind":"audio","title":"A recording whose yes is on record","subtitle":"Consent confirmed · not hosted yet","lede":"Everyone in this recording has said yes. The file is not hosted here yet, so the page can only tell you that — it cannot play it.","recordedAt":"2026-11-21","dateLabel":"21 November 2026","consent":{"status":"consent_confirmed_media_not_attached","line":"Everyone in the room said yes out loud at the start of the recording.","confirmedBy":"Everyone in the room, on the recording","confirmedAt":"2026-11-21"}},{"id":"takedown-demo","number":5,"hall":"main","kind":"audio","consent":{"status":"revoked","line":"Taken down at someone’s request. The ledger keeps the fact of the takedown, never the recording.","revokedAt":"2026-11-28T00:01:00.000Z"}}]}</script>
+<noscript><section class="ns" aria-label="Channels without JavaScript"><h2>Channels</h2><ul>
+<li><strong>Welcome tone · a synthetic sample</strong> — ✓ Published with consent<br><a href="media/welcome-tone.wav">Open the recording</a><br><audio controls preload="none" src="media/welcome-tone.wav"></audio></li>
+<li><strong>Second tone · captions without word timing</strong> — ✓ Published with consent<br><a href="media/second-tone.wav">Open the recording</a><br><audio controls preload="none" src="media/second-tone.wav"></audio></li>
+<li><strong>A gathering whose recording stays private</strong> — ✎ Notes only<br>Public-safe notes exist for this gathering: a few themes, no names. There is no recording on this site, and the page does not hold a link to one.</li>
+<li><strong>A recording whose yes is on record</strong> — ◐ Consent confirmed · not hosted yet<br>Everyone in this recording has said yes. The file is not hosted here yet, so the page can only tell you that — it cannot play it.</li>
+<li>Channel 5 — ✕ Taken down on request</li>
+</ul><p>Every recording appears here only after everyone in it has said yes. Takedown comes before questions. <a href="mailto:takedown@example.invalid?subject=remove">Takedown</a></p></section></noscript>
+<!-- ohana:theater-data:end -->
+<script type="module" src="js/theater.js"></script>
+</body>
+</html>

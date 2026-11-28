@@ -1,0 +1,23 @@
+{
+  "name": "Open Source Orchestra Frames",
+  "version": "0.1.11",
+  "source": "https://github.com/Open-Source-Orchestra/frames",
+  "source_commit": "f9d4694545750efe28d15359e8ef9e111320c3b3",
+  "source_branch": "hotfix-gift-sink",
+  "built_from": "frames.js: the built file at the repository root of that commit (frames.js); everything else: dist/ of the same commit",
+  "note_release": "v0.1.11 as deployed (Worker version c98b8719) + PAʻA SITE-2 hotfix: only a 64-hex hash may reach markup or gift:sent. Branch hotfix-gift-sink, commit f9d4694 (built frames.js included); c3fdd6b is the pre-amend hash of the same commit.",
+  "license": "AGPL-3.0-or-later with the section 7(b) credit (NOTICE); datasets and words CC-BY-SA-4.0; see LICENSE, LICENSES/",
+  "credit": "Built on Open Source Orchestra Frames by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)",
+  "note": "Byte-for-byte copy made by tools/vendor-frames.mjs. frames.js must stay unmodified: the credit mark inside it is the section 7(b) credit. `ohana doctor` verifies these checksums.",
+  "files": {
+    "frames.js": "4c53e95dba46f2745fdc580486c9d17a68e50f57664e3d489eff75f65cd84fdb",
+    "NOTICE": "1b824d3b4f4190221c7ee3a86922a8efbedcf088ca740fa7f8b8355e4a590e58",
+    "LICENSE": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee",
+    "frames/minimal.json": "99f105a9b82b7394d782cc5d196e4901a7f9be498776fbd863c5026b46e5b1c6",
+    "frames/universe.json": "170cf4f7f7df2caf8fd4c77ce1da7b8e380f340f9f207dfdc2a577e272d4da1c",
+    "schema/frame-0.1.json": "40161e7f8ec1cfd69d5325f77a2648f48754c40a421656412249eb7857f18996",
+    "LICENSES/AGPL-3.0-or-later.txt": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee",
+    "LICENSES/CC-BY-SA-4.0.txt": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+    "LICENSES/LicenseRef-Shaka-Signature.txt": "94cb2fe1b7124722f6772bfc6f2406d4bdf04b98ee9275014c534be30939785c"
+  }
+}

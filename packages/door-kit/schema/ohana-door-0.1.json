@@ -1,0 +1,758 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ohana:schema:ohana-door:0.1",
+  "title": "ʻOhana Sanctuary door configuration (ohana-door/0.1)",
+  "description": "ohana.config.json — one file that configures the Open Source Orchestra frame, agent surfaces, gift rails, PIT, theater, radio and sanctuary of a door. Public data only: no keys, seeds or passphrases, ever. CC BY-SA 4.0.",
+  "type": "object",
+  "required": [
+    "spec",
+    "site",
+    "owner"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "spec": {
+      "const": "ohana-door/0.1",
+      "x-message": "must be \"ohana-door/0.1\""
+    },
+    "site": {
+      "type": "object",
+      "required": [
+        "name",
+        "origin"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+          "x-message": "must be plain text (1–80 characters, no < > and no control, line-separator or bidi characters)"
+        },
+        "origin": {
+          "type": "string",
+          "pattern": "^(?:https://[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]{1,5})?)$",
+          "x-message": "must be https://your-host (lower case, no path), or http://127.0.0.1[:port] for local development"
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+          "default": "🌺",
+          "x-message": "must be a short emoji (1–16 characters)"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#e8c476",
+          "x-message": "must be a #rrggbb colour"
+        },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$",
+            "x-message": "must be a language code such as en, th, zh-Hans"
+          },
+          "default": [
+            "en"
+          ]
+        },
+        "dir": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "default": ".",
+          "x-message": "must be a relative path inside the project"
+        },
+        "base": {
+          "type": "string",
+          "pattern": "^/(?:[A-Za-z0-9._~-]+/)*$",
+          "default": "/",
+          "x-message": "must be the URL path your site is served from, e.g. \"/\" or \"/my-repo/\""
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+          "x-message": "must be plain text (1–300 characters, no < > and no control, line-separator or bidi characters)"
+        },
+        "ignore": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+            "x-message": "must be a relative path inside the project"
+          }
+        }
+      }
+    },
+    "owner": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+          "x-message": "must be plain text (1–80 characters, no < > and no control, line-separator or bidi characters)"
+        },
+        "ens": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:[a-z0-9-]{1,63}\\.)+eth$",
+          "x-message": "must be a lower-case ENS name ending in .eth, or null"
+        },
+        "wallets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "evm": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            },
+            "hedera": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            },
+            "solana": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            },
+            "sui": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            },
+            "stellar": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            },
+            "xrpl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            },
+            "near": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            },
+            "bitcoin": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            },
+            "tempo": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 120,
+              "pattern": "^[^\\s<>\"']{1,120}$",
+              "x-message": "must be a public address (never a key or seed phrase) or null"
+            }
+          }
+        },
+        "wallet_manifest": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "default": "artist.json",
+          "x-message": "must be a relative path inside the project"
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200,
+          "pattern": "^(?:mailto:)?[^\\s@<>\"']+@[^\\s@<>\"']+\\.[^\\s@<>\"']+$|^https://[^\\s<>\"'\\\\]+$",
+          "x-message": "must be an email address, a mailto: link or an https:// address (where people write to you: takedowns come first)"
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "host": {
+          "type": "string",
+          "pattern": "^(?:cdn|vendored|https://[^\\s<>\"'\\\\]{1,500})$",
+          "default": "cdn",
+          "x-message": "must be \"cdn\", \"vendored\", or the https URL of your own frames host"
+        },
+        "pieces": {
+          "type": "array",
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "globe",
+              "ceremony",
+              "totem",
+              "chat",
+              "theater",
+              "radio",
+              "gift",
+              "signature",
+              "thanks"
+            ],
+            "x-message": "unknown frame piece (known: globe, ceremony, totem, chat, theater, radio, gift, signature, thanks)"
+          }
+        },
+        "dataset": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "x-message": "must be a relative path inside the project"
+        },
+        "csp": {
+          "enum": [
+            "pit",
+            "all",
+            "off"
+          ],
+          "x-message": "must be \"pit\", \"all\" or \"off\""
+        },
+        "pin": {
+          "type": "object",
+          "required": [
+            "version",
+            "integrity"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}$",
+              "x-message": "must be a release number like 0.1.11 (no \"v\", no path)"
+            },
+            "integrity": {
+              "type": "string",
+              "pattern": "^sha256-[A-Za-z0-9+/]{43}=$",
+              "x-message": "must be a sha256 Subresource Integrity value: \"sha256-\" and 44 base64 characters"
+            }
+          }
+        },
+        "doors": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "href"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "emoji": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+                "x-message": "must be plain text (1–60 characters, no < > and no control, line-separator or bidi characters)"
+              },
+              "href": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^(?:https://[^\\s<>\"'\\\\]+|/[^\\s<>\"'\\\\:]*|[A-Za-z0-9._~-][^\\s<>\"'\\\\:]*)$",
+                "x-message": "must be an https:// address or a path on your own site"
+              },
+              "tip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+                "x-message": "must be plain text (1–200 characters, no < > and no control, line-separator or bidi characters)"
+              },
+              "anim": {
+                "enum": [
+                  "bob",
+                  "sway",
+                  "spin",
+                  "pulse",
+                  "flutter",
+                  "none"
+                ]
+              }
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "src",
+            "by"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "src": {
+              "type": "string",
+              "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+              "x-message": "must be a relative path inside the project"
+            },
+            "by": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+              "x-message": "must be plain text (1–80 characters, no < > and no control, line-separator or bidi characters)"
+            }
+          }
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])$",
+            "x-message": "must be 2–24 characters of a–z, 0–9 and \"-\" (no leading or trailing \"-\")"
+          },
+          "pack": {
+            "type": "string",
+            "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+            "x-message": "must be a relative path inside the project"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+            "x-message": "must be plain text (1–60 characters, no < > and no control, line-separator or bidi characters)"
+          },
+          "emoji": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$"
+          },
+          "face": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,23}$",
+            "x-message": "must be 1–24 characters of a–z, 0–9, \"_\" and \"-\""
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "default": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "chat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hub": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500,
+          "pattern": "^(?:https://[^\\s<>\"'\\\\?#@]+|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]{1,5})?(?:/[^\\s<>\"'\\\\?#@]*)?)$",
+          "x-message": "must be an https:// hub address, or http://127.0.0.1:<port> for local development — no query, fragment or user name (an address is not a place to paste a key)"
+        },
+        "mode": {
+          "enum": [
+            "local",
+            "worker"
+          ],
+          "default": "local",
+          "x-message": "must be \"local\" or \"worker\""
+        },
+        "bell": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "default": "bell/bell.config.json",
+          "x-message": "must be a relative path inside the project"
+        }
+      }
+    },
+    "gift": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "chains": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$",
+            "x-message": "must be a CAIP-2 chain id such as eip155:8453"
+          }
+        },
+        "native": {
+          "type": "boolean",
+          "default": true
+        },
+        "x402": {
+          "type": "boolean",
+          "default": true
+        },
+        "amounts_usd": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 1000,
+            "x-message": "must be between 0.001 and 1000 (US dollars)"
+          }
+        },
+        "ask_price_usd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "x-message": "must be between 0 and 100 (US dollars)"
+        },
+        "registry": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "default": "gift/chains.json",
+          "x-message": "must be a relative path inside the project"
+        },
+        "links": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x402": {
+              "type": "string",
+              "pattern": "^https://[^\\s<>\"'\\\\]{1,2000}$",
+              "x-message": "must be an https:// address"
+            },
+            "stripe": {
+              "type": "string",
+              "pattern": "^https://[^\\s<>\"'\\\\]{1,2000}$",
+              "x-message": "must be an https:// address"
+            },
+            "paypal": {
+              "type": "string",
+              "pattern": "^https://[^\\s<>\"'\\\\]{1,2000}$",
+              "x-message": "must be an https:// address"
+            },
+            "venmo": {
+              "type": "string",
+              "pattern": "^https://[^\\s<>\"'\\\\]{1,2000}$",
+              "x-message": "must be an https:// address"
+            },
+            "pool": {
+              "type": "string",
+              "pattern": "^https://[^\\s<>\"'\\\\]{1,2000}$",
+              "x-message": "must be an https:// address"
+            }
+          }
+        }
+      }
+    },
+    "pit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "dir": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "default": "pit",
+          "x-message": "must be a relative path inside the project"
+        },
+        "rooms": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+            "x-message": "must be plain text (1–60 characters, no < > and no control, line-separator or bidi characters)"
+          }
+        }
+      }
+    },
+    "theater": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "dir": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "default": "theater",
+          "x-message": "must be a relative path inside the project"
+        },
+        "halls": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+            "x-message": "must be plain text (1–60 characters, no < > and no control, line-separator or bidi characters)"
+          }
+        }
+      }
+    },
+    "radio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "dir": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "default": "radio",
+          "x-message": "must be a relative path inside the project"
+        },
+        "live": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "sanctuary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "dir": {
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+          "default": "sanctuary",
+          "x-message": "must be a relative path inside the project"
+        },
+        "storage": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "adapter",
+              "root"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "adapter": {
+                "enum": [
+                  "fs"
+                ],
+                "x-message": "only the \"fs\" adapter is built (see spec/reserve-0.1.md §6)"
+              },
+              "root": {
+                "type": "string",
+                "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+                "x-message": "must be a relative path inside the project"
+              }
+            }
+          }
+        },
+        "runtimes": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "adapter"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^(?!local$)[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])$",
+                "x-message": "must be 2–24 characters of a–z, 0–9 and \"-\" and not \"local\" (the built-in runtime)"
+              },
+              "adapter": {
+                "enum": [
+                  "local",
+                  "openai-compatible"
+                ],
+                "x-message": "must be \"local\" (the deterministic brain on this machine) or \"openai-compatible\" (any server that speaks the chat-completions protocol)"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$",
+                "x-message": "must be plain text (1–80 characters, no < > and no control, line-separator or bidi characters)"
+              },
+              "base_url": {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:https://[^\\s<>\"'\\\\]+|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]{1,5})?(?:/[^\\s<>\"'\\\\]*)?)$",
+                "x-message": "must be an https:// address, or http://127.0.0.1:<port> for a model on this machine"
+              },
+              "model": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._:/-]{1,100}$",
+                "x-message": "must be a short model id"
+              },
+              "key_file": {
+                "type": "string",
+                "pattern": "^[^\\u0000-\\u001f\\u007f]{1,240}$",
+                "x-message": "must be a relative path inside the project"
+              },
+              "allow_non_loopback": {
+                "type": "boolean"
+              },
+              "prices": {
+                "type": "object",
+                "required": [
+                  "in_per_mtok_cents",
+                  "out_per_mtok_cents"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "in_per_mtok_cents": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000,
+                    "x-message": "must be between 0 and 100000 (US cents per million input tokens)"
+                  },
+                  "out_per_mtok_cents": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000,
+                    "x-message": "must be between 0 and 100000 (US cents per million output tokens)"
+                  }
+                }
+              },
+              "allow_unpriced": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "rest": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "idle_s": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 86400,
+              "default": 600,
+              "x-message": "must be 60–86400 seconds"
+            },
+            "min_copies": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 9,
+              "default": 2,
+              "x-message": "must be at least 2 (a rest needs two verified copies)"
+            }
+          }
+        }
+      }
+    },
+    "agent_surfaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "llms_txt": {
+          "type": "boolean",
+          "default": true
+        },
+        "ohana_json": {
+          "type": "boolean",
+          "default": true
+        },
+        "agent_card": {
+          "type": "boolean",
+          "default": false
+        },
+        "x402_manifest": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  }
+}

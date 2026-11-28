@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+//
+// EXAMPLE ONLY — copy to wrangler.jsonc and edit every value for YOUR door. Nothing here is inherited by default:
+// no origin, no wallet, no agent name is built into worker.js. Deploying is the owner's hands (see README.md).
+{
+  "name": "my-door-hub",                         // your Worker's name
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",            // set to today's date when you deploy
+  "durable_objects": { "bindings": [ { "name": "HUB", "class_name": "Hub" } ] },
+  // KEEP the class name "Hub" and the id name "hub-v1" (hard-coded in worker.js) — history lives under that id.
+  // Do not add a second migration later: it can reset live history.
+  "migrations": [ { "tag": "v1", "new_sqlite_classes": ["Hub"] } ],
+  "vars": {
+    // Browsers may only talk to the hub from these exact origins (scheme://host[:port], comma separated). Empty = no browser may.
+    "ALLOWED_ORIGINS": "https://example.org",
+    "AGENT_NAME": "My Agent",                    // shown on notes the hub writes itself
+    "AGENT_EMOJI": "",
+    // "LEGACY_ROLE": "terri",                    // optional: keep an older widget's role string instead of "agent"
+    "RATE_PER_MIN": "15"                          // visitor lines per session per minute
+    // "SLEEP_AFTER_S": "300",                    // say "nobody is watching the bell" after this many seconds without the bell
+    // "BEACON_MAX_AGE_S": "90",                  // a beacon older than this is reported as stale, never as "awake"
+    // Limits (defaults shown): "RATE_PER_IP_PER_10MIN": "60" per address prefix (an IPv6 /64 counts as one) · "RATE_GLOBAL_PER_MIN": "240" hub-wide, with a fair share ·
+    // "CONSUMER_LEASE_S": "60" (the hub leases its agent queue to ONE bell) · "GUARD_CANARIES": "strings,that,must,never,leave" (≥ 8 characters each; the hub key is always guarded).
+    // The ask rail (x402) is OFF unless ASK_ACCEPTS is set. Build it from YOUR chain registry — e.g. with `ohana gift`:
+    //   "ASK_ACCEPTS": "[{\"scheme\":\"exact\",\"network\":\"eip155:8453\",\"amount\":\"50000\",\"asset\":\"<TOKEN-ADDRESS>\",\"payTo\":\"<YOUR-WALLET>\"}]",
+    // Without "ASK_SETTLE": "1" the hub is verify-only: it answers 402 "payment not settled", delivers nothing and does not call the
+    // facilitator. With it, the hub verifies, SETTLES, and only then enqueues the paid line (through a facilitator you bind or name).
+    // A facilitator is reached ONLY through a service binding named FACILITATOR, or ASK_FACILITATOR_URL plus
+    // ASK_ALLOW_LIVE set to the words "yes-i-mean-it". With neither, the hub makes no outbound call at all.
+  }
+  // Secret (never in this file, never in git):   npx wrangler secret put AGENT_KEY      (>= 16 random characters)
+}

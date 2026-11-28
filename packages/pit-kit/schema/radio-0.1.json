@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ohana-radio/0.1",
+  "title": "ohana-radio/0.1 — the public track list of a radio (derived from the catalog and the consent ledger)",
+  "description": "A track is playable ONLY when consent.status is published_with_consent: only then does it carry `src`. Every other state is listed honestly and carries no media pointer. Optional lyrics and chords are pointers to text files that exist only for published tracks. The live layer is optional: `live.manifest` is read after a tap, never before. Regenerate with pit-kit; do not hand-edit. Text CC BY-SA 4.0.",
+  "type": "object",
+  "required": ["schema", "updated", "name", "tracks"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "ohana-radio/0.1" },
+    "updated": { "type": "string", "format": "date-time" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "ledger": { "type": "string", "maxLength": 400 },
+    "takedown": { "type": "string", "maxLength": 2000 },
+    "mediaOrigins": { "type": "array", "maxItems": 12, "items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]+)?$" } },
+    "live": {
+      "type": ["object", "null"],
+      "required": ["manifest"],
+      "additionalProperties": false,
+      "properties": {
+        "manifest": { "type": "string", "maxLength": 2000 },
+        "allowOrigins": { "type": "array", "maxItems": 12, "items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(?::[0-9]+)?$" } }
+      }
+    },
+    "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } }
+  },
+  "$defs": {
+    "pointer": { "type": "string", "maxLength": 2000, "pattern": "^(?:https://[^\\s/]+(?:/[^\\s]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s]*)?|(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\s\\\\]+)$" },
+    "track": {
+      "type": "object",
+      "required": ["id", "number", "consent"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,60}[a-z0-9])?$" },
+        "number": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "artist": { "type": "string", "maxLength": 200 },
+        "credit": { "type": "string", "maxLength": 400 },
+        "license": { "type": "string", "maxLength": 120 },
+        "recordedAt": { "type": "string", "maxLength": 40 },
+        "durationSeconds": { "type": "number", "minimum": 0, "maximum": 259200 },
+        "lede": { "type": "string", "maxLength": 1200 },
+        "src": { "$ref": "#/$defs/pointer" },
+        "type": { "type": "string", "pattern": "^audio/[a-z0-9.+-]+$" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "mirror": { "type": ["string", "null"], "pattern": "^https://[^\\s/]+(?:/[^\\s]*)?$" },
+        "lyrics": { "$ref": "#/$defs/pointer" },
+        "chords": { "$ref": "#/$defs/pointer" },
+        "links": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "type": "object", "required": ["label", "url"], "additionalProperties": false, "properties": { "label": { "type": "string", "maxLength": 120 }, "url": { "type": "string", "pattern": "^https://[^\\s/]+(?:/[^\\s]*)?$" } } }
+        },
+        "consent": {
+          "type": "object",
+          "required": ["status"],
+          "additionalProperties": false,
+          "properties": {
+            "status": { "enum": ["notes_only", "consent_confirmed_media_not_attached", "published_with_consent", "revoked"] },
+            "line": { "type": "string", "maxLength": 600 },
+            "confirmedBy": { "type": "string", "maxLength": 200 },
+            "confirmedAt": { "type": "string", "maxLength": 40 },
+            "revokedAt": { "type": "string", "maxLength": 40 }
+          }
+        }
+      }
+    }
+  }
+}

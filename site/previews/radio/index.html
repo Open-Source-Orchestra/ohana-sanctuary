@@ -1,0 +1,107 @@
+<!doctype html>
+<!--
+  A forkable radio: consented tracks, optional words and chords, an optional live layer.
+  No framework, no build step, no trackers, no third-party requests; nothing loads until you press play.
+  Adapted from the listening room of LIVE PIT (pit-live · player.html).
+  SPDX-License-Identifier: AGPL-3.0-or-later AND CC-BY-SA-4.0
+  The scripts and styles of this page are AGPL-3.0-or-later; its words and design are CC-BY-SA-4.0.
+  Copyright (C) 2026 Shaka Lei Kaumaka / Open Source Orchestra and the AI ʻohana — LIVE PIT, the original player (pit-live · player.html).
+  Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana — modifications: adapted for the ʻOhana Sanctuary Kit, 2026-11-28.
+  Additional term under AGPL-3.0 §7(b): keep the attribution lines in the footer ("Built on LIVE PIT by Open Source Orchestra:
+  Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)" and the kit credit line) visible in every copy and fork.
+  Forks stay under the same licences. Not covered: music, lyrics and quotes stay © their authors.
+  The parts between the "ohana:…:start / :end" markers are regenerated from your pit's own records. Do not hand-edit them.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0812">
+<!-- The Content-Security-Policy of this page on its own. It is a PLACEHOLDER: pit-kit writes the policy of a stand-alone page here;
+     when the Open Source Orchestra frame is put on the page (ohana door add) the Door Kit rewrites exactly this block with a policy the frame can run under,
+     and pit-kit then leaves it alone. See docs/PIT-THEATER-RADIO.md §12. -->
+<!-- ohana:csp:start v0.1 -->
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;self&#39;; style-src &#39;self&#39;; img-src &#39;self&#39; data:; media-src &#39;self&#39; blob:; connect-src &#39;self&#39;; font-src &#39;none&#39;; object-src &#39;none&#39;; frame-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
+<!-- ohana:csp:end -->
+<!-- ohana:radio-head:start v0.1 -->
+<title>Sample pit (synthetic) · radio</title>
+<meta name="description" content="Sample pit (synthetic) · radio — songs published with the consent of everyone in them. Nothing loads until you press play.">
+<!-- ohana:radio-head:end -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%93%BB%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/radio.css">
+</head>
+<body>
+<a class="skip" href="#player">Skip to the player</a>
+<header class="top">
+  <a class="brand" href="./"><span aria-hidden="true">📻</span> <b id="brand">Radio</b></a>
+  <button class="pill" id="calm" type="button" aria-pressed="false">✦ Pause motion</button>
+  <a class="pill" id="takedown-top" href="#takedown">Takedown</a>
+</header>
+
+<main id="main">
+  <section class="stage" id="player" aria-label="The player">
+    <div class="art" id="stage-box">
+      <canvas id="viz" width="360" height="360" aria-hidden="true"></canvas>
+      <p class="viznote" id="viznote">the mandala waits for sound</p>
+    </div>
+    <div class="info">
+      <p class="kicker" id="kicker">Radio</p>
+      <div class="live" id="live" hidden><span class="chip"><span aria-hidden="true">●</span> LIVE</span> <span id="live-title">On air</span> <button type="button" class="pill" id="live-btn">Listen live</button></div>
+      <h1 id="title">Radio</h1>
+      <p class="sub" id="artist"></p>
+      <p class="meta" id="credit"></p>
+      <div class="consent"><span class="badge" id="badge" data-state="published_with_consent"></span><p class="line" id="consent-line"></p></div>
+      <p class="lede" id="lede"></p>
+      <div class="ctl">
+        <button type="button" class="round" id="prev" aria-label="Previous track">⏮</button>
+        <button type="button" class="big" id="play" aria-label="Play">▶</button>
+        <button type="button" class="round" id="next" aria-label="Next track">⏭</button>
+      </div>
+      <div class="seekrow">
+        <label class="sr-only" for="seek">Position in the track</label>
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" disabled>
+        <output id="time" for="seek">0:00 / 0:00</output>
+      </div>
+      <div class="row2">
+        <label for="vol">Volume</label>
+        <input id="vol" type="range" min="0" max="1" step="0.01" value="1">
+        <button type="button" class="pill" id="words-btn" aria-expanded="false" aria-controls="words" hidden>Show words and chords</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite">Nothing plays until you press play.</p>
+    </div>
+  </section>
+
+  <section class="list" aria-labelledby="h-tracks">
+    <h2 id="h-tracks">Tracks</h2>
+    <ol class="tracks" id="tracks"></ol>
+  </section>
+
+  <section class="words" id="words" aria-labelledby="h-words" hidden>
+    <h2 id="h-words">Words and chords</h2>
+    <pre id="lyrics" tabindex="0" aria-label="Words"></pre>
+    <pre id="chords" tabindex="0" aria-label="Chords"></pre>
+  </section>
+</main>
+
+<footer class="foot">
+  <p class="care" id="takedown"><strong>Takedown comes before questions.</strong> <a id="takedown-link" href="#takedown">Ask for a track to come down</a>. Nothing here plays until you press play, and nothing is sent anywhere.</p>
+  <p class="lic">Code AGPL-3.0-or-later · words and design CC BY-SA 4.0 · music and lyrics stay © their authors.</p>
+  <p class="lic"><a href="LICENSE">AGPL-3.0-or-later</a> · <a href="NOTICE">NOTICE</a> · <a href="SOURCES.md">sources</a></p>
+  <p class="lic" translate="no">Built on LIVE PIT by Open Source Orchestra: Shaka Lei Kaumaka &amp; the AI ʻohana (<a href="https://opensourceorchestra.org">https://opensourceorchestra.org</a>)</p>
+  <p class="lic" translate="no">Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka &amp; the AI ʻohana (https://opensourceorchestra.org)</p>
+  <p class="lic">This page is its own source: view it, save it, fork it — and keep a link to the source of your copy here.</p>
+  <p class="lic">Machines helped build this radio, and say so. A sample made of sine waves is labelled as one. <a id="ledger-link" href="../pit/consent-ledger.json">Public consent ledger</a></p>
+</footer>
+
+<!-- ohana:radio-data:start v0.1 -->
+<script type="application/json" id="pit-radio-data">{"schema":"ohana-radio/0.1","updated":"2026-11-28T00:01:00.000Z","name":"Sample pit (synthetic) · radio","ledger":"../pit/consent-ledger.json","takedown":"mailto:takedown@example.invalid?subject=remove","mediaOrigins":[],"live":null,"tracks":[{"id":"sunrise-tone","number":1,"title":"Sunrise tone","artist":"Sample Artist (synthetic)","credit":"Generated by a script; nobody performed this.","license":"CC-BY-SA-4.0","recordedAt":"2026-11-28","durationSeconds":7,"lede":"Seven seconds of sine waves with sample words and chords, to show how a track looks in the radio.","src":"media/sunrise-tone.wav","type":"audio/wav","bytes":56044,"sha256":"4bcb2568152c1ad088c3a3684cd785e9a8badbadd748467503184291329fba82","lyrics":"media/sunrise-tone.lyrics.txt","chords":"media/sunrise-tone.chords.txt","consent":{"status":"published_with_consent","line":"Synthetic sample made of sine waves.","confirmedBy":"The synthetic sample (nobody performed this)","confirmedAt":"2026-11-28"}},{"id":"evening-tone","number":2,"title":"Evening tone","artist":"Sample Artist (synthetic)","credit":"Generated by a script; nobody performed this.","license":"CC-BY-SA-4.0","recordedAt":"2026-11-28","durationSeconds":6,"lede":"Six seconds, no lyrics: tracks without words look just as good.","src":"media/evening-tone.wav","type":"audio/wav","bytes":48044,"sha256":"0dc8b66243cc5a11868c10e6d37193eeea02a54f0fd626a4c94548c47e9f57de","consent":{"status":"published_with_consent","line":"Synthetic sample made of sine waves.","confirmedBy":"The synthetic sample (nobody performed this)","confirmedAt":"2026-11-28"}},{"id":"held-demo","number":3,"title":"A song waiting for its yes","artist":"Sample Artist (synthetic)","recordedAt":"2026-11-27","lede":"Listed so you can see the honest state: the yes is on record, the file is not hosted, so there is nothing to play.","consent":{"status":"consent_confirmed_media_not_attached","line":"The synthetic artist said yes; the file is not attached.","confirmedBy":"Sample Artist (synthetic)","confirmedAt":"2026-11-27"}}]}</script>
+<noscript><section class="ns" aria-label="Tracks without JavaScript"><h2>Tracks</h2><ul>
+<li><strong>Sunrise tone</strong> · Sample Artist (synthetic) — ✓ Published with consent<br><a href="media/sunrise-tone.wav">Open the track</a><br><audio controls preload="none" src="media/sunrise-tone.wav"></audio></li>
+<li><strong>Evening tone</strong> · Sample Artist (synthetic) — ✓ Published with consent<br><a href="media/evening-tone.wav">Open the track</a><br><audio controls preload="none" src="media/evening-tone.wav"></audio></li>
+<li><strong>A song waiting for its yes</strong> · Sample Artist (synthetic) — ◐ Consent confirmed · not hosted yet</li>
+</ul><p><a href="mailto:takedown@example.invalid?subject=remove">Takedown</a></p></section></noscript>
+<!-- ohana:radio-data:end -->
+<script type="module" src="js/radio.js"></script>
+</body>
+</html>

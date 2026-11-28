@@ -1,0 +1,41 @@
+ʻOhana Sanctuary · templates/radio — NOTICE
+
+Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
+
+THIS FOLDER IS AGPL-3.0-or-later, WITH AN ATTRIBUTION TERM, because the player is adapted from the listening room of LIVE PIT
+(pit-live · player.html, AGPL-3.0-or-later). See SOURCES.md. The licence text is LICENSE (next to this file).
+
+ORIGINAL NOTICES, KEPT. The files of this folder carry both copyright lines (AGPL-3.0 sections 4 and 5):
+  Copyright (C) 2026 Shaka Lei Kaumaka / Open Source Orchestra and the AI ʻohana — LIVE PIT, the original player (pit-live · player.html).
+  Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana — modifications: adapted for the ʻOhana Sanctuary Kit, 2026-11-28.
+WHAT CHANGED (AGPL-3.0 section 5(a)): the listening room of player.html was reduced to a forkable template — data blocks generated from a
+  pit's own records, a consent guard (js/guard.js, new), an optional live layer loaded only after a tap, a content-security-policy block,
+  and the footer lines below. The upstream header words its attribution a second way — "Built by Open Source Orchestra — Shaka Lei Kaumaka &
+  the AI ʻohana. Forks keep this credit and stay open." — and this folder keeps both wordings, to be safe.
+  index.html, css/radio.css, js/radio.js, js/live.js
+      CODE: GNU Affero General Public License v3.0 or later — SPDX: AGPL-3.0-or-later.
+      WORDS AND DESIGN: Creative Commons Attribution-ShareAlike 4.0 International — SPDX: CC-BY-SA-4.0.
+  js/guard.js
+      written for this kit: GNU General Public License v3.0 or later — SPDX: GPL-3.0-or-later.
+Because this is network software, the AGPL means: if you run a modified copy for other people (a website, an app, a station),
+you must offer those people the complete source of your version under the same licence. A static page is its own source; keep a
+link to the source of your copy in the footer.
+
+ADDITIONAL TERMS UNDER SECTION 7(b) OF THE GNU AGPL v3 (author attribution). Preserve this attribution in the "Appropriate Legal
+Notices" displayed by any work that contains this player or a substantial part of it (the footer, in a form reasonably visible
+to the people who use it):
+
+    Built on LIVE PIT by Open Source Orchestra:
+    Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+
+You may add your own name next to it. You may not remove it, hide it, or present your fork as the original. These terms travel
+with every copy and every fork.
+
+NOT OURS TO LICENSE. Music, lyrics and quotes stay © their authors; a performer keeps the rights to a performance. A track is
+published only with the consent of everyone audible (consent law L8 of the kit). SAMPLE MEDIA is synthetic: sine waves written by
+packages/pit-kit/src/sample-media.mjs; nobody performed it.
+
+Kit credit line — keep it visible in every copy and fork; add your own name next to it, never remove it:
+  Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+
+Machines wrote parts of this, and we say so. This is a plain-language notice, not legal advice.

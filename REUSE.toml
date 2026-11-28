@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+#
+# Which licence is which — the REUSE.toml of the ʻOhana Sanctuary Kit (law L15: copyleft, with credit). `node tools/reuse-check.mjs` reads this file and proves it, and `tests/laws/license-credit.test.mjs` runs that proof.
+# Rules of this file:
+#   * A file that carries its own SPDX licence tag (alone on its line, with the copyright on the next) keeps it (the tag is "closest" and wins). The annotations below cover ONLY files that cannot carry one (data, notices, binaries, licence texts).
+#   * Where two annotations match a file, the LAST one wins: the list runs from the general to the particular.
+#   * Code and configuration are GPL-3.0-or-later. Words, specifications, datasets, notices and the synthetic samples are CC-BY-SA-4.0. A page with both says "GPL-3.0-or-later AND CC-BY-SA-4.0".
+#     The frames' own files and the radio player are AGPL-3.0-or-later with the section 7(b) attribution term (see NOTICE). CC0 is not used anywhere (the ʻohana retired it on 19 Nov 2026).
+#   * Agents are not legal persons and hold no copyright; the holder is always the humans' own credit line below.
+version = 1
+SPDX-PackageName = "ohana-sanctuary"
+SPDX-PackageSupplier = "Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-PackageDownloadLocation = "https://github.com/Open-Source-Orchestra/ohana-sanctuary"
+
+# ── 1 · the default: anything not matched below is words or data ──────────────────────────────────────────────────────────────────────────────────────────────────
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ── 2 · configuration is code ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[[annotations]]
+path = [".gitignore", "**/.gitignore", "package.json", "**/package.json", "**/pyproject.toml", "**/setup.cfg", "**/wrangler*.jsonc", "REUSE.toml", "tools/preview-origin.txt", "site/ohana.config.json", "**/VENDORED.json", "site/vendor/MANIFEST.json"]
+SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# ── 3 · pages: words (CC-BY-SA-4.0) with a little script (GPL-3.0-or-later) ─────────────────────────────────────────────────────────────────────────────────────
+[[annotations]]
+path = ["**/*.html", "**/*.htm"]
+SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "GPL-3.0-or-later AND CC-BY-SA-4.0"
+
+# ── 4 · licence texts (verbatim; the copies in LICENSES/ are what the tools check against) ─────────────────────────────────────────────────────────────────────────
+[[annotations]]
+path = ["LICENSE", "site/licenses/GPL-3.0-or-later.txt"]
+SPDX-FileCopyrightText = "2026 Free Software Foundation, Inc. (the licence text); the kit under it is 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["templates/hub-worker/LICENSE", "templates/theater/LICENSE", "site/previews/theater/LICENSE"]
+SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc. (the licence text); the kit under it is 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["templates/radio/LICENSE", "site/previews/radio/LICENSE"]
+SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc. (the licence text); the kit under it is 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["site/licenses/CC-BY-SA-4.0.txt"]
+SPDX-FileCopyrightText = "2026 Creative Commons (the licence text); the words under it are 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# ── 5 · the frames, vendored byte for byte (AGPL-3.0-or-later with the §7(b) credit; datasets and words CC-BY-SA-4.0; one personal mark under its own licence) ─────
+[[annotations]]
+path = ["packages/door-kit/vendor/frames/LICENSE", "packages/door-kit/vendor/frames/NOTICE", "packages/door-kit/vendor/frames/LICENSES/AGPL-3.0-or-later.txt", "site/vendor/frames/LICENSE", "site/vendor/frames/NOTICE", "site/vendor/frames/LICENSES/AGPL-3.0-or-later.txt"]
+SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka / Open Source Orchestra and the AI ʻohana"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["packages/door-kit/vendor/frames/LICENSES/CC-BY-SA-4.0.txt", "site/vendor/frames/LICENSES/CC-BY-SA-4.0.txt", "packages/door-kit/vendor/frames/frames/*.json", "packages/door-kit/vendor/frames/schema/*.json", "site/vendor/frames/frames/*.json", "site/vendor/frames/schema/*.json"]
+SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka / Open Source Orchestra and the AI ʻohana"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# a verbatim licence text shipped inside the frames release; the signature licence itself returns to LICENSES/ when a signature file is vendored (LEFTY F-3)
+[[annotations]]
+path = ["packages/door-kit/vendor/frames/LICENSES/LicenseRef-Shaka-Signature.txt", "site/vendor/frames/LICENSES/LicenseRef-Shaka-Signature.txt"]
+SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# ── 6 · what we adapted or distilled: the notices say where each piece came from ───────────────────────────────────────────────────────────────────────────────────
+[[annotations]]
+path = ["templates/radio/NOTICE", "site/previews/radio/NOTICE"]
+SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["templates/hub-worker/NOTICE", "templates/theater/NOTICE", "site/previews/theater/NOTICE", "packages/gift-rail/NOTICE"]
+SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
+SPDX-License-Identifier = "GPL-3.0-or-later AND CC-BY-SA-4.0"

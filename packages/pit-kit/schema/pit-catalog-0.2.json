@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pit-catalog/0.2",
+  "title": "pit-catalog/0.2 — the public-safe catalog of one pit (layer L4)",
+  "description": "Items in a public state only (never `private`). Paths are relative to the site root. An item carries `media` only while its ledger entry says published_with_consent; a revoked item is a tombstone (id, number, kind — no title, no media). Text CC BY-SA 4.0.",
+  "type": "object",
+  "required": ["spec", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "spec": { "const": "pit-catalog/0.2" },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,60}[a-z0-9])?$" },
+    "pointer": { "type": "string", "maxLength": 2000, "pattern": "^(?:https://[^\\s/]+(?:/[^\\s]*)?|http://(?:127\\.0\\.0\\.1|localhost)(?::[0-9]+)?(?:/[^\\s]*)?|(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\s\\\\]+)$" },
+    "when": { "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "string", "format": "date" }] },
+    "file": {
+      "type": "object",
+      "required": ["url", "type", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "$ref": "#/$defs/pointer" },
+        "type": { "type": "string", "pattern": "^(?:audio|video)/[a-z0-9.+-]+$" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "mirror": { "type": ["string", "null"], "pattern": "^https://[^\\s/]+(?:/[^\\s]*)?$" },
+        "host": { "type": "string", "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 400 }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["id", "kind", "number"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "number": { "type": "integer", "minimum": 1 },
+        "kind": { "enum": ["audio", "video", "track"] },
+        "hall": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 300 },
+        "lede": { "type": "string", "maxLength": 1200 },
+        "recordedAt": { "$ref": "#/$defs/when" },
+        "dateLabel": { "type": "string", "maxLength": 120 },
+        "durationSeconds": { "type": "number", "minimum": 0, "maximum": 259200 },
+        "speakers": { "type": "array", "maxItems": 60, "items": { "type": "string", "minLength": 1, "maxLength": 120 } },
+        "speakersNote": { "type": "string", "maxLength": 300 },
+        "artist": { "type": "string", "maxLength": 200 },
+        "credit": { "type": "string", "maxLength": 400 },
+        "license": { "type": "string", "maxLength": 120 },
+        "links": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "type": "object", "required": ["label", "url"], "additionalProperties": false, "properties": { "label": { "type": "string", "minLength": 1, "maxLength": 120 }, "url": { "type": "string", "pattern": "^https://[^\\s/]+(?:/[^\\s]*)?$" } } }
+        },
+        "media": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "audio": { "$ref": "#/$defs/file" },
+            "video": { "$ref": "#/$defs/file" },
+            "poster": { "$ref": "#/$defs/pointer" },
+            "captions": { "$ref": "#/$defs/pointer" },
+            "transcript": { "$ref": "#/$defs/pointer" },
+            "lyrics": { "$ref": "#/$defs/pointer" },
+            "chords": { "$ref": "#/$defs/pointer" }
+          }
+        }
+      }
+    }
+  }
+}

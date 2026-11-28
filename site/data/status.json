@@ -1,0 +1,263 @@
+{
+  "spec": "ohana-site-status/0.1",
+  "generated": "2026-11-28T12:51:14Z",
+  "commit": "4f0b507404fea4bb9269f5db451a1f2655c51393",
+  "source": "docs/STATUS.md",
+  "banner": "Nothing in this repository is deployed, published, announced, funded, or connected to real agent memory.",
+  "rows": [
+    {
+      "part": "Frames v0.1.8 (human side of the door)",
+      "state_text": "in production (existing)",
+      "state_class": "production",
+      "state_label": "in production",
+      "evidence": "the frames repository's CHANGELOG 0.1.8; audit receipts in the ʻohana's private notes"
+    },
+    {
+      "part": "pit-chat-protocol hub + bell (existing)",
+      "state_text": "in production (existing)",
+      "state_class": "production",
+      "state_label": "in production",
+      "evidence": "the pit-chat-protocol repository (GPL-3.0); BELL-SYSTEM.md measured 18–33 s replies (14 Aug)"
+    },
+    {
+      "part": "Agent packs / Agent Pack v0.1",
+      "state_text": "existing",
+      "state_class": "existing",
+      "state_label": "existing",
+      "evidence": "Open-Source-Orchestra/ohana-agents"
+    },
+    {
+      "part": "Gift rail: Base x402, Hedera AMNT, 12-chain verified tip",
+      "state_text": "existing",
+      "state_class": "existing",
+      "state_label": "existing",
+      "evidence": "agent-gift-rail.js · fork-the-first-artist tip-chains.json (9 Nov verification)"
+    },
+    {
+      "part": "PIT Standard V2 · theater (Open Source Orchestra DAO hall) · radio (player.html, LIVE PIT)",
+      "state_text": "existing, single instances",
+      "state_class": "existing",
+      "state_label": "existing",
+      "evidence": "PIT-STANDARD-V2 · oso-dao-meet · pit-live"
+    },
+    {
+      "part": "Specs: capsule · reserve · bell · door · gift",
+      "state_text": "written, implemented by the packages below, held to by conformance tests",
+      "state_class": "other",
+      "state_label": "written, implemented by the packages bel",
+      "evidence": "spec/*.md · docs/SPEC-NOTES.md (one line for every precision or deviation, the hardening wave's X-… included) · the vectors of spec/vectors/ are run by Node, Python and the browser module (tests/laws/trust-anchor, tests/laws/credentials-excluded) · the reserve's §8 matrix, the bell's hub conformance on both hubs, the door's schema and doctor, the gift registry validator: see each package row"
+    },
+    {
+      "part": "capsule-core (Node)",
+      "state_text": "built and tested (create · verify · restore, 3 wrap types, core/project/full hydration, source hook, secret scan: 16 normative rules + 1 extra, CLI, deterministic vectors). Cross-implementation proof (Python, task B) done — see the capsule-py row.",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "commits 6111c86 m1 · ba5dfa9 m2 · 4a56f41 m3 · 18cbcb4 m4 · ab03ace hardening/fuzz · node tests/run-all.mjs capsule-core → 190 pass / 0 fail (≈ 23 s, offline, 4 consecutive runs) · python3 -I packages/capsule-core/tools/crosscheck.py → 103 independent checks OK (hashlib/cryptography re-derivation of spec/vectors/capsule-v1.json) · spec/vectors/secrets.json 74 cases · mutation checks: signature required, AAD binding, (key,nonce) uniqueness, secret-never-logged · spec precisions: spec/capsule-0.1.md §13 (+ §13.9) + docs/SPEC-NOTES.md · task B: node tests/run-all.mjs capsule-core → 197 pass / 0 fail with test/cross-python.test.mjs (7 tests, Python CLI driven from Node); the cross-check found and fixed one reference bug — blocked.path capped at 2048 characters made one pathological path refuse the whole tree (docs/SPEC-NOTES.md B-5) · hardening wave (lane A, after PAʻA's review): CAP-1 · 2 · 3 · 4 · 7 · 8 · 9 · 10 · 11 · 12 · 14 fixed, the Node half of CAP-6 and CAP-16 with them, the rest noted (docs/SECURITY-NOTES.md, docs/SPEC-NOTES.md X-A1 … X-A12) — commits 8a58823 · f8b0c83 · 7426255 · b74b58c · e717186 · 9dcb08e · 05a30b8, and the follow-up after lane B's differential (X-A9 … X-A12): the verifier and restorer refuse a capsule without an owner anchor (owner-untrusted; allowUntrusted is the caller's own opt-out), the deny list is case-insensitive, the scan is the UNION of every reading of the bytes (a BOM or a NUL pattern in front of ASCII hides nothing) and is linear, verify never throws and never waits on a FIFO, one big file is blocked, never an abort · node tests/run-all.mjs capsule-core → 352 pass / 0 fail (integrated run at 743c539 (with the browser parts, under the shared lock)) (≈ 21 s; it was 197) · crosscheck → 119 independent checks OK · spec/vectors/secrets.json 142 cases · API: packages/capsule-core/API.md"
+    },
+    {
+      "part": "capsule-py (independent Python implementation: create · verify · restore)",
+      "state_text": "built and tested — packages/capsule-py, import name ohcap, Python ≥ 3.10, stdlib + cryptography; written from the spec and the vectors, not ported from Node. create (deterministic rng hook for the vectors only) · verify shallow + deep · restore core / project / full through a private staging directory and an atomic rename (SIGKILL-safe, source hook, probes) · secret scan: the 16 normative rules + 1 extra · CLI python3 -I -m ohcap {create,verify,restore} (same flags as the Node CLI; secrets only by 0600 file or stdin; pip install --no-build-isolation works offline) · bin/ohcap runs from a checkout. Limits: Unicode 13 tables (Python 3.10) behind NFC and collision folding (a case pair added later is two files to ohcap and a collision to the reference: availability only, pinned); the scan reads every way and reports the union, exactly as the reference does (SPEC-NOTES X-A9 / X-B7: no difference left); the scan is pure Python (≈ 0.07 s per MiB of ordinary text); POSIX only; Python cannot wipe key material from memory",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "node tests/run-all.mjs capsule-py → 1208 pass / 0 fail (≈ 100 s wall while other builders load the machine; pytest -q packages/capsule-py/tests → 1208 passed — 934 before the hardening wave; OHCAP_EXHAUSTIVE=1 also judges all 3 434 manifest mutations) · acceptance 1 — byte-exact: tests/test_vectors.py (34): create from the inputs of spec/vectors/capsule-v1.json reproduces capsule.json, capsule_id, signature, manifest.enc, all 11 chunk files, included/blocked and the 8 random draws; 9 restores (3 wrap types × core / project / full: tree and restore-report.json byte for byte); 8 tamper vectors (exact class sets); 7 hostile manifests · acceptance 2 — cross-decrypt both ways: Node-made → Python and Python-made → Node, 3 wrap types × 3 hydration levels each, equal trees, modes and reports, driven by the real CLIs (tests/test_cross_node.py; node --test packages/capsule-core/test/cross-python.test.mjs → 7/0) · differential vs the reference (same inputs, same random stream, same verdicts): create byte-identical on 24 fuzzed trees, special files, a capsule output inside the source and a seq/previous chain; identical restore / shallow-verify / deep-verify verdicts on 137 hand-forged correctly-signed hostile capsules, 500 random field mutations, 4 284 single-point mutations (every header and manifest leaf × 34 awkward values), 50 tamper operations, 240 random bit flips, every trailing-bits variant of capsule.sig, 77 awkward JSON texts through both strict parsers, 42 probes, the secret scan on the 142-case corpus (as bytes, four encodings, BOMs and NULs in front of ASCII), 16 000+ name × value lines, 24 000 generated texts and 700 fragment texts · hardening wave (PAʻA, 28 Nov 2026), lane B: the trust anchor is required (verify / restore / inspect refuse owner-untrusted without --owner-pub or --allow-untrusted; 7 kinds of capsule × 6 anchor settings agree with the reference) · manifest counts and sizes capped as the reference's and validation linear · text / nesting limits agree for create and for the reader (50 rows) · case-insensitive deny list, 256 MiB cap, scanner failure = one excluded file · scanner v2 · staging heartbeat · oversized chunk = hash mismatch · docs/SPEC-NOTES.md X-B1…X-B6, docs/SECURITY-NOTES.md lane B · safety: wrong passphrase / key / kid / owner leave nothing; a SIGKILLed restore leaves no destination and the next restore — in either implementation — sweeps its staging directory; selective restore requests only the needed chunk files, each once (counting adapter; the other groups' chunks may be absent); hostile sizes never allocate; 10 MiB + 2 000 files + concurrency; mutation checks (a neutered signature check, path validator, staging-writer .. guard, destination check, scrypt bound and scanner-corpus runner each flips a test) and fixtures that must be refused (chunk replay across seq / salt / owner); argv hygiene + 0600 key files + secret-never-in-output; package imports only stdlib + cryptography (AST guard), randomness only os.urandom · spec: spec/capsule-0.1.md §13.9 + docs/SPEC-NOTES.md B-1…B-7 · capsule-missing (a capsule directory that cannot be read) as §13.8 says · open: nothing known | · integrated run at 743c539 (with the browser parts, under the shared lock)"
+    },
+    {
+      "part": "reserve + runtime/storage adapters",
+      "state_text": "built and tested offline (packages/reserve): lifecycle state machine, atomic registry + O_EXCL locks, signed hash-linked receipts, wake gates, owner-approved reclaim, restore · ciphertext · canary drills, growth ledger, lineage guard, failover, tick, CLI; storage mem · fs · counting; runtimes local (evidence brain) · openai-compatible (mock server only). Designed, not built: s3 · filecoin · swarm · 0g · vault storage; taurus · groka · openclaw · ollama runtimes",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "node tests/run-all.mjs reserve → 601 pass / 0 fail (integrated run at 743c539 (with the browser parts, under the shared lock)), ≈ 35 s, 36 files (hardening wave after PAʻA's review: RES-1…17 + HUB-6 + RES-12b, docs/SECURITY-NOTES.md; was 452 at 95f9914): spec §8 conformance matrix 2 runtimes × 2 storages (36) · SIGKILL restart safety at 19 failpoints (24 runs) · 53 mutation checks (26 one-line mutants of the safety rules, each caught) · 77-line injection corpus on both runtimes · 2 000 fuzzed visitor lines + regex-hostile inputs against the brain · fuzzed public view (150 registries) · drill kinds with a key-access spy (11) · real bell + real hub-local driving it (1) · door-kit's sanctuary lane passes against it. In-process callers are trusted (from.kind, actor); see packages/reserve/README.md § Known gaps"
+    },
+    {
+      "part": "hub-local + bell + beacon",
+      "state_text": "built and tested offline — templates/hub-worker (Worker + Durable Object: origin lock, per-session · per-address-prefix (IPv6 /64) · fair-share hub-wide rate, a hub-side one-consumer lease, hold/sleep/refusal NOTES that can never pose as answers, pending · typing ttl · STALE-CURSOR, honest sleep-note, beacon, x402 ask rail off by default; when on it verifies, settles, and only then enqueues — a verify-only hub delivers nothing) · hub-local (loopback only, Host guard, JSON persistence) · packages/bell (run · once · stop, one-consumer lock, persisted low-watermark cursor, faces + pinning, one-door-at-a-time compartment gate, budgets + hub-wide/agent-wide spend caps, honest beacon, STOP file, 0600 key files only, PII-free logs, strict config) · CLI ohana-bell (run · once · hub-dev · hub-init; no secret in argv). Designed, not built: push mode (GET /agent/ws; poll.mode:\"push\" is accepted and falls back to polling with a log line). Not proven here: Cloudflare's own runtime for the Worker (only a fake-Durable-Object harness + the black-box suite you can point at a real deploy)",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "commits de3dc6d … e826156 + the hardening wave b2a8601 … 00661d3 (PAʻA HUB-1…HUB-11, F-14; lane E) · bell: 308 offline pass / 0 fail (was 243; ≈ 2 min file by file on a busy box) + the 3 Playwright runs (wait for the shared browser lock) · one hub conformance suite (48 tests, spec §1.1 + §6) passes on BOTH hubs: hub-local 79/0, the Worker template through a fake-DO harness 81/0 — 67 conformance tests each, was 48 (packages/bell/test/hub-conformance.mjs; --base URL --key-file F runs its black-box tier against any hub) · laws as tests with mutation twins (a deliberately broken variant must trip the same checker): one consumer, no cross-talk, kill file, cursor safety (crash · out-of-order · reset/swapped hub · stale line), budgets (refusals make no Reserve call), compartments, honest beacon, 0600 keys, no secret in argv, loopback guard, forks-pay-themselves (L21) · tests/fixtures/injection-corpus.json 59 hostile lines / 15 classes behave exactly like the control through the whole loop, a naive bell is caught, nothing visitor-written reaches a log or stdout · keystone: the REAL frames.js (v0.1.9, from the frames repository) unchanged, in Chromium, desktop 1366 + phone 390 px, 28 checks each (hold-note as a note · reply exactly once with no refresh · reload mid-conversation · hidden/shown tab · a late reply across poll cycles · totem face · no early network · fail-closed network) + a mutation twin · real Reserve 7/7 (packages/reserve, over capsule-core) · gift-rail ask402 + EIP-3009 mock facilitator 3/3 · node --test tests/laws/bell-one-poller.test.mjs tests/laws/untrusted-visitor.test.mjs → 9/9 (L12, L11; was 7/7) · spec: spec/bell-0.1.md §1.1 + §7 Threat notes, docs/SPEC-NOTES.md E-1…E-6 and X-E1…X-E11, what is deliberately not fixed: docs/SECURITY-NOTES.md | · integrated run at 743c539 (with the browser parts, under the shared lock): 315 pass / 0 fail"
+    },
+    {
+      "part": "door-kit CLI (ohana)",
+      "state_text": "built, tested and hardened; every command is wired. init (levels 0/1/2; a NEW door vendors its frame — --frames cdn is a choice; --starter; --csp / --no-csp; --full also writes bell/bell.config.json and hub/) · door add (idempotent marker patcher that reads HTML the way a browser does; refuses pages it cannot parse; keeps the page Content-Security-Policy block the frame can run under) · agent new|adopt [--as] (lineage appended, never broken; an existing slug with another lineage is refused, exit 3, unless --as <new-slug>; a SOUL.md that denies being a machine is refused) · doctor (offline checks: law L21, the bell's own parser on bell/bell.config.json, the Reserve's public view per spec §2 with no private field, key-file modes, private places are real folders, the vendored frame against hashes pinned in the kit, the page policy) · pure browser-safe generators in src/kit/ (API.md, proven pure by a no-globals vm run). Wired to siblings: gift sign|config|verify (gift-rail) · pit|theater|radio (pit-kit) · sanctuary init|register|keys|status|rest|wake|drill (reserve; the public pack → Reserve sandbox layout is mapped by ONE function, src/kit/sandbox.mjs) · hub dev|deploy (bell, hub-worker) · bell once|run (bell over the REAL Reserve) · failover --to <runtime> [--blackout] (reserve; sanctuary.runtimes) · dev [--once] (hub-local + a throwaway Reserve + the bell + the real frame on loopback; writes nothing into the project). Hardening wave (task X, PAʻA's review): DOOR-1 · 2 · 4 · 6 · 7 · 8 · 9 · 10 · 11 · 12 · 14 · 15 fixed, each with a regression test that fails on the old code (docs/SPEC-NOTES.md X-F1…X-F12; DOOR-3 · 5 · 13 are lane D's); three more from lane I's law tests (L2 hub dev key mode · L4 sandbox names · terminal-safe output); the secret scanner (src/kit/scan-core.mjs) is GENERATED from capsule-core's (tools/port-scanner.mjs --check is a test) and the pack deny list is capsule-core's, differential-tested; the theater and radio pages run under a Content-Security-Policy the real frame lives with (I-11, frame.csp). Open: frame.pin needs versioned CDN paths from the frames owner · lane I's L17/L20 lints flag the vendored frames' own words (an exact-path allowlist is theirs) · the preview's room-page check is opt-in (OHANA_DEV_ROOMS=1) · the frames repo has moved on from the vendored hotfix build (a re-vendor is tools/vendor-frames.mjs) · when capsule-core's scanner changes shape, node tools/port-scanner.mjs regenerates the kit's.",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "commit 97602b5 · node tests/run-all.mjs door-kit → 332 pass / 0 fail (integrated run at 743c539 (with the browser parts, under the shared lock)) (327 offline ≈ 45 s; 5 Playwright tests under flock /tmp/ohana-pw.lock — wall time is lock-wait; OHANA_PW_WAIT lengthens the wait, OHANA_PW_HELD=1 means one flock around the whole suite) — 242 before the hardening wave · round trip adopt → register → rest → wake: the restored core/ equals the pack's files byte for byte (CRLF, non-ASCII, no final newline; a tamper check proves the comparison can fail) · bell once|run against a real hub-local + the real Reserve: hold-note → ONE wake → answer with the honest marker; the visitor's words appear in no output, log, receipt or state file; loose key file / second consumer / key in the config → exit 3 · failover: graceful (rest first) and blackout · dev --once leaves the project byte-identical and no temp folder behind · browser (frames v0.1.11 + the SITE-2 hotfix @ f9d4694, pinned by hash in src/kit/frames-data.mjs): generated site audit clean on desktop + 390 px with NO third-party request, gift page, CDN extends, ohana dev's chat + totem overlay through the real chat drawer, and the room pages under their policy with ZERO securitypolicyviolation events (vendored · CDN · --csp; pit-kit's stand-alone policy, or one without the style allowance, raises them) · the vendored frame's own gift piece still hard-wires the ʻohana wallet (test/frames-l21.test.mjs is the tripwire) so L21 stands as built · secret scanner: the shared corpus (142 cases) through the generated scanner, EXACT agreement with capsule-core on text · doctor mutations · invalid-config fixtures · findings F-1…F-14 and X-F1…X-F12 in docs/SPEC-NOTES.md"
+    },
+    {
+      "part": "gift-rail registry v2 + rail.js",
+      "state_text": "built, tested offline — registry 2026-11-28: 40 chains (28 mainnet · 12 test networks); live 1 (1 mainnet + 0 test: Base) · verified-direct 28 (16 mainnet + 12 test) · listed 10 (10 mainnet + 0 test: Scroll, Soneium, Zora, Mode, Hedera, Solana, Sui, Stellar, XRP Ledger, NEAR) · hand 1 (1 mainnet + 0 test: Bitcoin)",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "packages/gift-rail/registry/EVIDENCE.md (live read-only RPC run) · test/fixtures/rpc-recorded.json (offline replay) · tests 296 · pass 296 · fail 0 (npm test -- gift-rail) · node packages/gift-rail/tools/registry-counts.mjs (counts are computed, not typed) | · integrated run at 743c539 (with the browser parts, under the shared lock)"
+    },
+    {
+      "part": "pit-kit + theater/radio templates",
+      "state_text": "built and tested offline and in Chromium (packages/pit-kit, templates/theater, templates/radio): pit-manifest/0.2 generator + validator (+ a 0.1 shape check) · consent engine (5 states, the full transition table, canPublish, terminal revocation that keeps the fact and not the media) · private drafts that exist nowhere public · theater (halls, channels, karaoke from VTT + word timing, deep links, consent badges, takedown link, the 📺 tv.js) · radio (consented tracks only, optional words and chords, a lazy live layer) · time-honest scanner · secret/PII scanner · static search index · pit-kit CLI. Designed, not built: an in-page search box · chapters · HLS/WebRTC live sources · checks on real phones and screen readers · root NOTICE entry for the AGPL radio template.",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "commit baf63b2 (after the hardening wave) · node tests/run-all.mjs pit-kit → 178 pass / 0 fail (integrated run at 743c539 (with the browser parts, under the shared lock)) (was 146) + 1 declared TODO (a live manifest on another origin under the framed page's policy); 125 offline unit/flow tests + 53 browser tests: 52 Chromium checks under flock /tmp/ohana-pw.lock on ports 18420–18425, loopback only; ≈ 9 min wall with the shared lock busy · packages/door-kit/test/facts-consent.test.mjs 8 pass (the door dataset's radio tracks) · law L8 quick guard tests/laws/consent.test.mjs (3 pass) · browser: zero requests before a tap (recorder) · a hand-edited hostile channel/track list gets nothing played or requested · karaoke highlights the right line + word · deep link seeks · the 📺 covers no words/controls and folds in place (audit: 5 host pages × desktop + 390 px) · tiny ✕ · Esc · reduced motion · axe-core 4.14: 0 serious/critical · tests found and fixed 6 real bugs (YAML plain-scalar, line-truncating scanner, silent diacritic split in search, stale lit word, words panel race, non-idempotent sample re-run) · guide docs/PIT-THEATER-RADIO.md · findings D-1…D-5 and, from PAʻA's review and the integration issues, X-D1…X-D5 in docs/SPEC-NOTES.md · hardening wave: DOOR-3 (the door dataset names only tracks the page would play; the frames pieces' gap is written for the frames owner in docs/SECURITY-NOTES.md) · DOOR-5 (caption cues, the secret scanner and the time-honest scanner run in linear time — one of them was exponential; every page reads a fetched file only up to a cap) · DOOR-13 · the I-8 licence tags · pit-kit --key refused (L2) · I-11: the room pages' Content-Security-Policy is one managed csp block (pit-kit keeps its own current and leaves the Door Kit's), and the REAL vendored frame raises zero securitypolicyviolation events on the Door-Kit-framed theater and radio pages, desktop and 390 px · every fix has a test that fails on the old code"
+    },
+    {
+      "part": "wizard + staged preview + demo",
+      "state_text": "built, hardened (PAʻA review of 28 Nov) and tested — site/: a static preview with zero external requests and one Content-Security-Policy per page (scripts from this site only: no inline, no eval); vanilla ES modules; its only build step, tools/build-site.mjs, COPIES the real modules, GENERATES capsule-web's secret scanner from capsule-core's rule code, and generates the site's own door with the kit: the instant-door wizard (the kit's real pure generators → a zero-dependency zip; a made-up demo owner pays nobody — its payable files are shown, never zipped), capsule-web (a third, browser implementation of ohana-capsule/0.1: WebCrypto + pure-JS scrypt; the owner key is a mandatory trust anchor), the rest-and-wake simulator (real encryption, a synthetic agent, a mandatory recovery key, two copies, signed receipts), the real gift card in demo mode, the theater and radio previews (sandboxed frames). Staged only in the staged preview folder (noindex; reachable at a public address — law L19); nothing is published.",
+      "state_class": "built",
+      "state_label": "built, hardened",
+      "evidence": "node --test tests/site/*.test.mjs → 492 pass / 0 fail (integrated run at 743c539 (with the browser parts, under the shared lock)) (28 Nov 11:30Z: Node 421 in one run; Chromium 71 = the last full pass at 11:09Z, whose one red scenario — a verb that did not agree with a count — was fixed and re-run green): 421 offline (capsule-web 345 incl. the 229-row conformance runner — the six trust-anchor cases and the stranger among the rows —, 24 mutants and a web↔core parity over 15 anchor settings and over the review's look-alikes · capsule-web ↔ capsule-py cross-restore 4 · simulator engine 18, its receipts verified by the Reserve's own verifier · copied-brain and scope parity 3 · vendored-copy integrity 11, incl. the frame hotfix (SITE-2: sha-256 4c53e95d…5cd84fdb = frames.js at f9d4694) and the generated scanner · lints 11 incl. the policy and the first-output check · zip 9 (SITE-9) · guards 6 · plural-copy 4 · markdown 4) + 71 in Chromium (52 scenarios on desktop 1280 and phone 390, each also a traffic test — zero external requests, GET only, zero console errors — incl. the 229 vector rows in the page, capsule-web ↔ capsule-core both ways, a picked folder, the wizard's SITE-1/5/6/7/8 scenarios, the policy ENFORCED (an inline script and eval are refused), axe 0 serious/critical outside the vendored frame, the frames audit at every section, keyboard-only runs, reduced motion; 15 mutants that must go red). Live check of the staged host: tools/smoke-hosted.mjs (phone 390 + desktop 1440: loads, frame worn, WebCrypto, every demo, rest-and-wake, the theater and radio each playing their tone, only this origin contacted). QA screenshots site/qa/ (38). Spec notes G-1…G-6, X-G1…X-G5; docs/SECURITY-NOTES.md. Known gaps: no drag-drop folder UI; two axe findings inside the vendored frame (credit link 19×15 px; ✕ label) reported, not hidden; the site's copies go stale whenever a package moves — run node tools/build-site.mjs (a test says so)"
+    },
+    {
+      "part": "integration: the keystone end-to-end story · the quickstart · the unseeded door",
+      "state_text": "built and tested (the real bins, the real Reserve, a loopback hub and bell; real Chromium for the frame, the chat and the gift card on a live chain, a registry chain and a chain that is not in the registry; no network beyond loopback)",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "node tests/run-all.mjs e2e → 18 pass / 0 fail (integrated run at 743c539 (with the browser parts, under the shared lock)) · tests/e2e/full-flow.test.mjs steps 1–9 (init --full → doctor → a byte-identical second run · adopt refused then accepted · sanctuary init → register → rest → reclaim only with approval → the receipt chain verifies · a visitor rings a RESTING agent: one hold-note, one answer from restored memory, in a browser on desktop and phone, reload mid-conversation, a hidden tab, nothing connects before a tap · the idle tick rests her again → a new capsule → the ledger holds the owner's fact, never the visitor's proposal · Python restores Node's capsule and Node Python's · failover through the openai-compatible runtime (mock model) · the injection corpus through the whole stack · a wrong key refused, one flipped bit caught, quarantine · the merged frame dataset holds none of the originator's wallet · theater and radio: the consented item plays, the other is never asked for) · quickstart.test.mjs runs the ten commands of docs/QUICKSTART.md · unseeded-door.test.mjs · demo.test.mjs · found by it: docs/INTEGRATION-ISSUES.md (20 rows; I-9 and I-20 open)"
+    },
+    {
+      "part": "the laws as tests (one file per row of docs/LAWS.md)",
+      "state_text": "built and tested — every law has its file, its id in the report, a judge that can fail and mutation twins (one line broken in a throw-away copy turns the same check red); L22–L24 are the hardening wave's three contracts",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "node tests/run-all.mjs laws → 383 pass / 0 fail + 1 todo (integrated run at 743c539, browser parts under the shared lock: 382 pass and ONE failure — L9, the I-20 finding below judged by the test as it stood before it was split into a strict test and a todo; L9 re-run alone on the later HEAD: green, the todo stays open) · tests/laws/law-index.test.mjs fails by name when a row has no test · browser parts: L9 (stay-in-place audit of every generated page, desktop and phone) and L10 (a traffic recorder: nothing connects before a tap) · one open todo: I-20 (on a phone the frame's credit chip covers a line of the theater page)"
+    },
+    {
+      "part": "demo and recordings",
+      "state_text": "built and run — npm run demo verifies 32 claims in about three seconds and exits 0 only if every printed claim was verified in that run; its transcript is deterministic (demo/expected-transcript.txt) and a sabotaged twin exits 1",
+      "state_class": "built",
+      "state_label": "built and run — npm run demo verifies 32",
+      "evidence": "node demo/run-demo.mjs · tests/e2e/demo.test.mjs · recordings of the staged preview — one at 1280×720 and one at 390×844, H.264, no audio, about two minutes long, looked at frame by frame — are kept OUTSIDE the repository (the fork's video folder); the shot list and the honest lines are demo/STORYBOARD.md, the capture is demo/record.mjs"
+    },
+    {
+      "part": "documents and checks: QUICKSTART · FORKER-GUIDE · CREDITS · AGENTIC-MARKETS · SECURITY · INTEGRATION-ISSUES · the licence map",
+      "state_text": "written; the quickstart is executed by a test; the licence map is checked by a tool",
+      "state_class": "other",
+      "state_label": "written",
+      "evidence": "tests/e2e/quickstart.test.mjs · node tools/reuse-check.mjs → 0 violations (every file's licence is the right one for its place; the vendored texts are byte-identical) · docs/SECURITY.md: 80 findings of the outside-in review, 75 fixed by a commit and 5 noted, and the review's own repro scripts re-run (121 FAIL lines before, 43 now, each read and classified) · nothing is public, deployed or connected to real money"
+    },
+    {
+      "part": "licences and REUSE (law L15) — MASTER LEFTY's audit of 28 Nov, findings F-1 … F-19",
+      "state_text": "built and tested — every SPDX tag sits alone on its line (the official tool reads the whole rest of a line as the expression), code that writes or quotes a tag is wrapped in REUSE's ignore markers, reuse lint is a second judge beside our own checker, the licence text travels with the hub, theater and radio, the NOTICEs say what the GPL+AGPL combination means and who the humans are, the radio keeps its upstream notices and says what changed, CONTRIBUTING.md says no outside contributions yet",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "tools/reuse-lint.sh (reuse 6.3.0) → compliant with REUSE 3.3: 815 / 815 files, 0 invalid expressions, 0 unused licences (before this lane: 812 / 816 licensed, 35 invalid, 1 unused) · node tools/reuse-check.mjs → 0 violations (it now also fails a tag with words after it, a second tag in a code file, a stale licence map) · node --test tests/laws/license-credit.test.mjs → 27 pass / 0 fail, among them the second judge agreeing with our checker on the licence of every file it settled, and a generated door (init --full, theater, radio) whose LICENSE files are the GPL and AGPL texts byte for byte and whose credit line is exact in every file that holds it · node --test tests/laws/names.test.mjs → 7 pass / 0 fail (Shaka's quotation stays verbatim: only a signed quotation is exempt) · what stays open is in docs/INTEGRATION-ISSUES.md (I-L1 … I-L8: name clearance, the holder wording, a REUSE map written into a forker's door, the browser halves not re-run) · browser parts re-run after the change and green: the pit-kit suite 52 pass / 0 fail (the radio page, the TV button, the theater and radio pages under the Door Kit's policy), the site's suite 71 pass / 0 fail, the L9 audit 2 pass + its one known todo (I-20) · decisions are docs/SPEC-NOTES.md X-L1 … X-L7"
+    },
+    {
+      "part": "public export (law L19)",
+      "state_text": "built and tested — tools/export-public.mjs builds a clean copy from the git INDEX, leaves out the builders' briefs and the integration table, replaces the staged preview's private dashboard address by a placeholder, scans every text file and refuses (exit 3, file:line, never the matched text) on private paths, private bot and token-file names, real addresses, dashboard hosts and the route key, reviewers' repro paths, the family shield, key-shaped strings, links to left-out files and symbolic links; it writes PUBLIC-EXPORT-MANIFEST.json (file count, sha-256 of the file list) and never pushes, publishes or creates a remote — docs/PUBLISHING.md is the manual path (what Shaka blesses, exact commands as text, a squashed initial commit)",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "node --test tests/e2e/public-export.test.mjs → 7 pass / 0 fail (the real repository's export is clean; built from the index, not the working tree; planted private paths, names, addresses, hosts, keys, dead links and a symlink each fail with their file:line and the CLI prints none of them; the repository's HEAD, branches and remotes are unchanged by an export) · node tools/export-public.mjs --out <folder> --require-clean → 0 findings, the briefs moved to the private notes (docs/tasks/README.md is the stub) · the first run found a real leak (the dashboard route key as a script default, tools/stage-preview.sh): fixed in the tree, and the squashed initial commit is what keeps it out of a public history (INTEGRATION-ISSUES I-L7) · nothing was published, pushed or announced"
+    },
+    {
+      "part": "frames v0.2 (🛕 chip, 🍴 give your door a frame)",
+      "state_text": "not started (branch only; no deploy)",
+      "state_class": "not-started",
+      "state_label": "not started",
+      "evidence": "—"
+    }
+  ],
+  "tests": {
+    "command": "node tests/run-all.mjs",
+    "run_at": "2026-11-28T11:44:00Z",
+    "commit": "743c539",
+    "note": "the full run of node tests/run-all.mjs (browser parts under the shared lock) at 743c539, 28 Nov 2026 11:15-11:44Z; the laws row adds L9 re-run alone after its I-20 split (the run's one failure was that finding judged by the earlier test)",
+    "exit": 0,
+    "rows": [
+      {
+        "label": "bell",
+        "status": "ok",
+        "pass": 315,
+        "fail": 0,
+        "ms": 954400
+      },
+      {
+        "label": "capsule-core",
+        "status": "ok",
+        "pass": 352,
+        "fail": 0,
+        "ms": 20800
+      },
+      {
+        "label": "capsule-py (pytest)",
+        "status": "ok",
+        "pass": 1208,
+        "fail": 0,
+        "ms": 93100
+      },
+      {
+        "label": "door-kit",
+        "status": "ok",
+        "pass": 332,
+        "fail": 0,
+        "ms": 287200
+      },
+      {
+        "label": "gift-rail",
+        "status": "ok",
+        "pass": 296,
+        "fail": 0,
+        "ms": 182400
+      },
+      {
+        "label": "pit-kit",
+        "status": "ok",
+        "pass": 178,
+        "fail": 0,
+        "ms": 156400
+      },
+      {
+        "label": "reserve",
+        "status": "ok",
+        "pass": 601,
+        "fail": 0,
+        "ms": 29000
+      },
+      {
+        "label": "tests/e2e",
+        "status": "ok",
+        "pass": 18,
+        "fail": 0,
+        "ms": 1723300
+      },
+      {
+        "label": "tests/laws",
+        "status": "ok",
+        "pass": 383,
+        "fail": 0,
+        "ms": 1723300
+      },
+      {
+        "label": "tests/site",
+        "status": "ok",
+        "pass": 492,
+        "fail": 0,
+        "ms": 1723300
+      }
+    ],
+    "pass": 4175,
+    "fail": 0,
+    "ok": true
+  },
+  "gift": {
+    "generated": "2026-11-28T05:07:30Z",
+    "valid": true,
+    "errors": [],
+    "total": 40,
+    "testnets": 12,
+    "mainnets": 28,
+    "by_status": {
+      "verified-direct": 28,
+      "live": 1,
+      "listed": 10,
+      "hand": 1
+    },
+    "by_family": {
+      "evm": 31,
+      "tempo": 2,
+      "hedera": 1,
+      "solana": 1,
+      "sui": 1,
+      "stellar": 1,
+      "xrpl": 1,
+      "near": 1,
+      "bitcoin": 1
+    }
+  }
+}

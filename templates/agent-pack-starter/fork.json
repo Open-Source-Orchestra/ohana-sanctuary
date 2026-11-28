@@ -1,0 +1,12 @@
+{
+  "slug": "aria",
+  "parent": "example-owner",
+  "tree_root": "example-owner",
+  "born": "2026-11-28",
+  "forked_from": null,
+  "forks": [],
+  "lineage": [
+    "example-owner",
+    "aria"
+  ]
+}

@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+// reserve — a tiny CLI for scripts and demos: keys-init · status · rest · wake · ask · tick · drill · public
+// Exit codes: 0 ok · 1 the operation failed or was refused · 2 usage · 3 refused by a law (a secret in argv, loose key permissions, an unapproved reclaim).
+// Secrets never travel in argv: key material comes from files under <dir>/sanctuary/keys/ (0600) and an optional --passphrase-file;
+// visitor/owner text comes from --text-file (or stdin with "-"), never from a flag.
+import { readFile } from 'node:fs/promises';
+import { isAbsolute, resolve } from 'node:path';
+import { createReserve, createFsStorage, createLocalRuntime, initKeys, loadKeys, ReserveError, buildPublicView, readRegistrySync } from '../src/index.mjs';
+import { scanForSecrets } from '../src/capsule-bridge.mjs';
+import { sha256Hex } from '../src/util.mjs';
+
+const SECRET_FLAGS = new Set(['passphrase', 'password', 'key', 'secret', 'token', 'api-key', 'apikey', 'seed', 'mnemonic', 'private-key', 'text']);
+const VALUE_FLAGS = new Set(['dir', 'storage', 'agent', 'passphrase-file', 'approve-reclaim', 'door', 'face', 'project', 'hydrate', 'text-file', 'session', 'now', 'as']);
+const BOOL_FLAGS = new Set(['json', 'help']);
+const COMMANDS = ['keys-init', 'status', 'rest', 'wake', 'ask', 'tick', 'drill', 'public'];
+const HELP = `usage: reserve <${COMMANDS.join('|')}> [--dir <project dir>] [--storage fs:<abs path>]… [--agent <slug>] [--json]
+  keys-init                      create the owner key bundle under <dir>/sanctuary/keys/ (never overwrites)
+  status [--agent a]             state of every agent (or one)
+  public                         the public view (safe to publish)
+  rest   --agent a [--approve-reclaim synthetic-sandbox]
+  wake   --agent a [--door d --face f --project project:x --hydrate core|project|full]
+  ask    --agent a --text-file <path|-> [--as owner] [--door d] [--session s]
+  tick   [--now <iso>]           rest idle agents (no model is ever called)
+  drill  --agent a               clean-host restore drill of the latest capsule
+Secrets are never accepted in argv; use files (0600) and --passphrase-file.`;
+
+class Usage extends Error {}
+class Refused extends Error {}
+
+function parse(argv) {
+  const [cmd, ...rest] = argv;
+  const opts = { storage: [] };
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    if (!a.startsWith('--')) throw new Usage(`unexpected argument #${i + 2} (its text is not echoed: a secret pasted here must not reach a log)`); // RES-16
+    const eq = a.indexOf('=');
+    const name = a.slice(2, eq === -1 ? undefined : eq);
+    if (SECRET_FLAGS.has(name)) throw new Refused(`--${name} is refused: secrets and text never travel in argv. Use a 0600 file (--passphrase-file, --text-file) or stdin.`);
+    if (BOOL_FLAGS.has(name)) { opts[name] = true; continue; }
+    if (!VALUE_FLAGS.has(name)) throw new Usage(`unknown option --${name}`);
+    const val = eq === -1 ? rest[++i] : a.slice(eq + 1);
+    if (val === undefined) throw new Usage(`--${name} needs a value`);
+    if (name === 'storage') opts.storage.push(val); else opts[name] = val;
+  }
+  return { cmd, opts };
+}
+
+async function readText(spec) {
+  if (spec === '-') { const chunks = []; for await (const c of process.stdin) chunks.push(c); return Buffer.concat(chunks).toString('utf8'); }
+  return readFile(spec, 'utf8');
+}
+
+async function open(opts) {
+  const dir = resolve(opts.dir ?? process.cwd());
+  const { ownerKeys, refKey } = await loadKeys(dir, { passphraseFile: opts['passphrase-file'] });
+  const roots = opts.storage.map((s) => {
+    if (!s.startsWith('fs:') || !isAbsolute(s.slice(3))) throw new Usage('--storage must look like fs:/absolute/path');
+    return s.slice(3);
+  });
+  if (roots.length === 0) throw new Usage('at least one --storage fs:<path> is needed (a capsule is written to every copy)');
+  const sandboxRoot = `${dir}/sanctuary/sandboxes`;
+  const reserve = createReserve({ dir, ownerKeys, refKey, runtimes: { local: createLocalRuntime({ sandboxRoot, scan: scanForSecrets }) }, storage: roots.map((root, i) => createFsStorage({ root, name: `fs-${i + 1}` })) });
+  return { reserve, dir };
+}
+
+const out = (opts, human, data) => process.stdout.write(opts.json ? `${JSON.stringify(data)}\n` : `${human}\n`);
+
+async function run(argv) {
+  if (argv.length === 0 || argv[0] === '--help' || argv[0] === 'help') { process.stdout.write(`${HELP}\n`); return 0; }
+  const { cmd, opts } = parse(argv);
+  if (opts.help) { process.stdout.write(`${HELP}\n`); return 0; }
+  if (!COMMANDS.includes(cmd)) throw new Usage(`unknown command "${cmd}"`);
+  if (cmd === 'keys-init') {
+    const dir = resolve(opts.dir ?? process.cwd());
+    const r = await initKeys(dir, { passphraseFile: opts['passphrase-file'] });
+    out(opts, `${r.created ? 'created' : 'already there'}: owner public key ${r.ownerKeys.publicKey}`, { created: r.created, owner_public_key: r.ownerKeys.publicKey, recovery_public_key: r.ownerKeys.recoveryPublicKey });
+    return 0;
+  }
+  const agent = opts.agent;
+  const need = () => { if (!agent) throw new Usage('--agent <slug> is required'); return agent; };
+  // read-only commands read the registry file and need no key at all
+  if (cmd === 'public' || cmd === 'status') {
+    const data = readRegistrySync(`${resolve(opts.dir ?? process.cwd())}/sanctuary/reserve/registry.json`);
+    if (cmd === 'public') { process.stdout.write(`${JSON.stringify(buildPublicView(data, Date.now()), null, opts.json ? 0 : 2)}\n`); return 0; }
+    const list = Object.values(data?.agents ?? {}).sort((a, b) => (a.slug < b.slug ? -1 : 1)).filter((e) => !agent || e.slug === agent);
+    if (agent && list.length === 0) throw new ReserveError('unknown_agent', `no agent "${agent}" in this Reserve`);
+    out(opts, list.map((e) => `${e.slug}\t${e.state}\tlast verified restore: ${e.last_restore_verified_at ?? 'never'}`).join('\n') || '(no agents)', list.map((e) => ({ slug: e.slug, state: e.state, last_restore_verified_at: e.last_restore_verified_at })));
+    return 0;
+  }
+  if (cmd !== 'tick') need();
+  if (opts.storage.length === 0) throw new Usage('at least one --storage fs:<path> is needed (a capsule is written to every copy)');
+  const { reserve } = await open(opts);
+  if (cmd === 'rest') {
+    const approve = opts['approve-reclaim'] ? { scope: opts['approve-reclaim'] } : undefined;
+    const r = await reserve.rest(need(), { approveReclaim: approve });
+    out(opts, `${r.type} #${r.seq} copies ok ${r.copies.filter((c) => c.ok).length}/${r.copies.length}${r.reclaim ? ` · reclaimed ${r.reclaim.bytes} bytes` : ''}`, { type: r.type, seq: r.seq, id: r.id, copies_ok: r.copies.filter((c) => c.ok).length, reclaim: r.reclaim });
+    return r.type === 'rested' ? 0 : 1;
+  }
+  if (cmd === 'wake') {
+    const hydrate = opts.hydrate ?? 'full';
+    const req = reserve.makeWakeRequest({ agent: need(), from: { kind: 'owner', id: 'cli' }, door: opts.door ?? null, face: opts.face ?? null, project: opts.project ?? null, hydrate, session: opts.session ?? null });
+    const r = await reserve.wake(req);
+    out(opts, `${r.already_active ? 'already awake' : 'woke'} (${hydrate})${r.receipt ? ` · receipt #${r.receipt.seq}` : ''}`, { already_active: Boolean(r.already_active), receipt: r.receipt ? { seq: r.receipt.seq, id: r.receipt.id } : null });
+    return 0;
+  }
+  if (cmd === 'ask') {
+    if (!opts['text-file']) throw new Usage('--text-file <path|-> is required (text never travels in argv)');
+    const text = await readText(opts['text-file']);
+    const r = await reserve.ask(need(), { text, context: { actor: opts.as === 'owner' ? 'owner' : 'visitor', door: opts.door ?? null, session_ref: opts.session ? sha256Hex(opts.session) : null } });
+    out(opts, r.text, { text: r.text, events: r.events, refused: r.refused });
+    return 0;
+  }
+  if (cmd === 'tick') {
+    const receipts = await reserve.tick(opts.now);
+    out(opts, receipts.length ? receipts.map((r) => `${r.type} #${r.seq}`).join('\n') : 'nothing idle', receipts.map((r) => ({ type: r.type, seq: r.seq, id: r.id })));
+    return receipts.some((r) => r.type === 'rest_failed') ? 1 : 0;
+  }
+  if (cmd === 'drill') {
+    const r = await reserve.drill(need());
+    out(opts, `drill ${r.drill?.ok ? 'passed' : 'FAILED'} (#${r.seq})`, { type: r.type, seq: r.seq, ok: r.drill?.ok === true });
+    return r.drill?.ok ? 0 : 1;
+  }
+  throw new Usage(`unknown command "${cmd}"`);
+}
+
+run(process.argv.slice(2)).then((code) => process.exit(code), (e) => {
+  if (e instanceof Refused) { process.stderr.write(`reserve: refused: ${e.message}\n`); process.exit(3); }
+  if (e instanceof Usage) { process.stderr.write(`reserve: ${e.message}\n\n${HELP}\n`); process.exit(2); }
+  const code = e instanceof ReserveError ? e.code : 'error';
+  const law = ['key_perms', 'keys_exist', 'keys_incomplete', 'reclaim_not_approved', 'reclaim_not_allowed', 'bad_approval', 'reclaim_refused', 'path_escape', 'owner_mismatch'].includes(code);
+  process.stderr.write(`reserve: ${code}: ${e instanceof ReserveError ? e.message : 'unexpected failure'}\n`);
+  process.exit(law ? 3 : 1);
+});

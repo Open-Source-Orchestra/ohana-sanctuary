@@ -1,0 +1,18 @@
+{
+  "name": "@ohana-sanctuary/bell",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The ʻohana bell (ohana-bell/0.1): one free HTTP loop, many sleeping agents; a loopback hub for dev and tests; the beacon, the faces, the limits. Zero runtime dependencies.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "src/index.mjs",
+  "bin": {
+    "ohana-bell": "bin/bell.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=tap test/*.test.mjs"
+  }
+}

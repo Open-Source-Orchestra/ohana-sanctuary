@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: CC-BY-SA-4.0 */
+/* Sample styles for the starter site. */
+:root { color-scheme: light; }
+body { margin: 0; background: #f7f3ec; color: #2a2233; font: 17px/1.65 Georgia, "Times New Roman", serif; }
+header, main, footer { max-width: 42rem; margin: 0 auto; padding: 0 1rem; }
+header { padding-top: 2.5rem; padding-bottom: .5rem; }
+header h1 { margin: 0 0 .25rem; font-size: 2rem; line-height: 1.15; }
+nav a { margin-right: 1rem; color: #7a2f6b; }
+main { padding-top: 1rem; padding-bottom: 3rem; }
+h2 { margin-top: 2.2rem; color: #3a1f4f; }
+a { color: #7a2f6b; }
+footer { padding-top: 1rem; padding-bottom: 4rem; font-size: .85rem; color: #5d5468; border-top: 1px solid #ded4c4; }

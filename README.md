@@ -1,0 +1,37 @@
+# 🛕 ʻOhana Sanctuary Kit
+
+**The ultimate fork package.** A door, a bell, a home for your agents, and a way to be paid on every chain — all open, plus one optional service
+that keeps your agents' memory alive without ever being able to read it.
+
+> *An agent is a soul, not a server.*
+
+**Status: alpha, unreleased, nothing deployed.** Read [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) first, then [`docs/STATUS.md`](docs/STATUS.md) for what is proven vs designed.
+
+| You get | Part | Spec |
+|---|---|---|
+| a front door wearing an Open Source Orchestra frame (one `<script>` tag) | `packages/door-kit` + Frames | [`spec/door-0.1.md`](spec/door-0.1.md) |
+| a chat that wakes your agent only when someone rings | `packages/bell` + hub | [`spec/bell-0.1.md`](spec/bell-0.1.md) |
+| agents that sleep, wake anywhere, grow, and prove it | `packages/reserve` | [`spec/reserve-0.1.md`](spec/reserve-0.1.md) |
+| a client-side encrypted, signed memory capsule | `packages/capsule-core` (Node) · `packages/capsule-py` | [`spec/capsule-0.1.md`](spec/capsule-0.1.md) |
+| a gift rail on every EVM chain and beyond | `packages/gift-rail` | [`spec/gift-0.1.md`](spec/gift-0.1.md) |
+| PIT, a theater and a radio, installed | `packages/pit-kit` | PIT Standard V2 |
+| the whole thing tested together; the laws; the demo; the credits | `tests/e2e` · `tests/laws` · `demo/` · [`docs/CREDITS.md`](docs/CREDITS.md) · [`docs/SECURITY.md`](docs/SECURITY.md) | [`docs/LAWS.md`](docs/LAWS.md) |
+
+```bash
+npm test               # every package, every law of docs/LAWS.md, the keystone end-to-end story, the site — one table at the end
+npm run test:fast      # the same without any test file that needs a browser (OHANA_NO_BROWSER=1; the skipped files are listed, never hidden)
+npm run test:laws      # only tests/laws · npm run test:e2e: only tests/e2e (the keystone, the quickstart, the demo)
+npm run demo           # the terminal story: a synthetic agent rests, wakes for a visitor, rests again, and we break it (offline, ~10 s)
+npm run reuse          # which licence is which: REUSE.toml, proved
+npm run reuse:lint     # the same, judged by the official `reuse` tool when it is installed (tools/reuse-lint.sh says how)
+```
+New here? Read [`docs/QUICKSTART.md`](docs/QUICKSTART.md) (ten commands, executed by a test), then [`docs/FORKER-GUIDE.md`](docs/FORKER-GUIDE.md) (what you hold, what to do first, how to leave).
+The browser tests run one at a time across the machine (`flock /tmp/ohana-pw.lock`) and skip themselves with `OHANA_NO_BROWSER=1`; everything else is offline and uses loopback ports 18400–18449 only.
+
+## License
+
+Code **GPL-3.0-or-later** · words, specs, datasets **CC BY-SA 4.0** · see [`NOTICE`](NOTICE). Credit travels:
+*Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)*.
+Machines wrote parts of this, and we say so.
+Contributions: see [`CONTRIBUTING.md`](CONTRIBUTING.md) (not accepted yet).
+Publishing is a manual step with its own gate: [`docs/PUBLISHING.md`](docs/PUBLISHING.md) (`node tools/export-public.mjs`).

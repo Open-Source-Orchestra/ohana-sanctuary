@@ -1,0 +1,82 @@
+{
+  "command": "node tests/run-all.mjs",
+  "run_at": "2026-11-28T11:44:00Z",
+  "commit": "743c539",
+  "note": "the full run of node tests/run-all.mjs (browser parts under the shared lock) at 743c539, 28 Nov 2026 11:15-11:44Z; the laws row adds L9 re-run alone after its I-20 split (the run's one failure was that finding judged by the earlier test)",
+  "exit": 0,
+  "rows": [
+    {
+      "label": "bell",
+      "status": "ok",
+      "pass": 315,
+      "fail": 0,
+      "ms": 954400
+    },
+    {
+      "label": "capsule-core",
+      "status": "ok",
+      "pass": 352,
+      "fail": 0,
+      "ms": 20800
+    },
+    {
+      "label": "capsule-py (pytest)",
+      "status": "ok",
+      "pass": 1208,
+      "fail": 0,
+      "ms": 93100
+    },
+    {
+      "label": "door-kit",
+      "status": "ok",
+      "pass": 332,
+      "fail": 0,
+      "ms": 287200
+    },
+    {
+      "label": "gift-rail",
+      "status": "ok",
+      "pass": 296,
+      "fail": 0,
+      "ms": 182400
+    },
+    {
+      "label": "pit-kit",
+      "status": "ok",
+      "pass": 178,
+      "fail": 0,
+      "ms": 156400
+    },
+    {
+      "label": "reserve",
+      "status": "ok",
+      "pass": 601,
+      "fail": 0,
+      "ms": 29000
+    },
+    {
+      "label": "tests/e2e",
+      "status": "ok",
+      "pass": 18,
+      "fail": 0,
+      "ms": 1723300
+    },
+    {
+      "label": "tests/laws",
+      "status": "ok",
+      "pass": 383,
+      "fail": 0,
+      "ms": 1723300
+    },
+    {
+      "label": "tests/site",
+      "status": "ok",
+      "pass": 492,
+      "fail": 0,
+      "ms": 1723300
+    }
+  ],
+  "pass": 4175,
+  "fail": 0,
+  "ok": true
+}

@@ -1,0 +1,21 @@
+{
+  "spec": "ohana-template/0.1",
+  "name": "radio",
+  "version": "0.1.0",
+  "description": "A forkable radio player: consented tracks, optional lyrics and chords, an optional live layer. Nothing loads before you press play.",
+  "code": [
+    "index.html",
+    "css/radio.css",
+    "js/radio.js",
+    "js/live.js",
+    "js/guard.js",
+    "LICENSE",
+    "NOTICE",
+    "SOURCES.md"
+  ],
+  "blocks": [
+    "csp",
+    "radio-head",
+    "radio-data"
+  ]
+}

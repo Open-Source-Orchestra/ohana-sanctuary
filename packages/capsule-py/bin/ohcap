@@ -1,0 +1,17 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+"""Run ohcap from a checkout without installing it: ``python3 -I packages/capsule-py/bin/ohcap verify DIR``.
+
+(``python3 -I`` ignores PYTHONPATH and the current directory on purpose, so the checkout's package directory is added here,
+explicitly, from this file's own location — never from the environment.)"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+
+from ohcap.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

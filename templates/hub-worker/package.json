@@ -1,0 +1,9 @@
+{
+  "name": "ohana-hub-worker",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "A generalised pit-chat-protocol hub (one Cloudflare Worker + one Durable Object). Configuration only; nothing is built in.",
+  "license": "GPL-3.0-or-later",
+  "main": "worker.js"
+}

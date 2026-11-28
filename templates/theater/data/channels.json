@@ -1,0 +1,132 @@
+{
+  "schema": "ohana-theater-channels/0.1",
+  "updated": "2026-11-28T00:01:00.000Z",
+  "theater": "Sample pit (synthetic) · theater",
+  "ledger": "../pit/consent-ledger.json",
+  "protocol": {
+    "name": "PIT Standard V2 · pit-manifest/0.2",
+    "takedown": "mailto:takedown@example.invalid?subject=remove",
+    "growing": "Every recording appears here only after everyone in it has said yes. Takedown comes before questions."
+  },
+  "mediaOrigins": {
+    "video": [],
+    "audio": []
+  },
+  "halls": [
+    {
+      "id": "main",
+      "title": "Main hall",
+      "blurb": "The main room of the theater."
+    }
+  ],
+  "channels": [
+    {
+      "id": "welcome-tone",
+      "number": 1,
+      "hall": "main",
+      "kind": "audio",
+      "title": "Welcome tone · a synthetic sample",
+      "subtitle": "Sine waves with captions and word timing",
+      "lede": "A six-second melody made of sine waves. Nobody was recorded. Tap a line of the transcript to jump there; the lit word follows the sound.",
+      "recordedAt": "2026-11-28",
+      "dateLabel": "28 November 2026",
+      "durationSeconds": 6,
+      "durationLabel": "0:06",
+      "speakers": [
+        "Sample voice (a machine)"
+      ],
+      "speakersNote": "a synthetic voice that exists only as text",
+      "consent": {
+        "status": "published_with_consent",
+        "line": "Synthetic sample made of sine waves. No person is heard, so no one’s yes is needed; your own recordings need everyone’s yes.",
+        "confirmedBy": "The synthetic sample (nobody was recorded)",
+        "confirmedAt": "2026-11-28"
+      },
+      "media": {
+        "audio": {
+          "url": "media/welcome-tone.wav",
+          "type": "audio/wav",
+          "bytes": 48044,
+          "sha256": "ed30ac6ff16e623f0c3be35745d5a08a1eb990bfb9c5dc53474041c9c177adca"
+        },
+        "captions": "data/transcripts/welcome-tone.vtt",
+        "transcript": "data/transcripts/welcome-tone.words.json"
+      }
+    },
+    {
+      "id": "second-tone",
+      "number": 2,
+      "hall": "main",
+      "kind": "audio",
+      "title": "Second tone · captions without word timing",
+      "subtitle": "A second synthetic channel",
+      "lede": "Five seconds of arpeggio. This channel has captions but no word timing, so whole lines light up.",
+      "recordedAt": "2026-11-28",
+      "dateLabel": "28 November 2026",
+      "durationSeconds": 5,
+      "durationLabel": "0:05",
+      "speakers": [
+        "Sample voice (a machine)"
+      ],
+      "speakersNote": "a synthetic voice that exists only as text",
+      "consent": {
+        "status": "published_with_consent",
+        "line": "Synthetic sample made of sine waves. No person is heard.",
+        "confirmedBy": "The synthetic sample (nobody was recorded)",
+        "confirmedAt": "2026-11-28"
+      },
+      "media": {
+        "audio": {
+          "url": "media/second-tone.wav",
+          "type": "audio/wav",
+          "bytes": 40044,
+          "sha256": "3c93aad5f69e405e79906d160b2dd8fe34a3715d4d2e41772b8de58eb31216c5"
+        },
+        "captions": "data/transcripts/second-tone.vtt"
+      }
+    },
+    {
+      "id": "notes-demo",
+      "number": 3,
+      "hall": "main",
+      "kind": "audio",
+      "title": "A gathering whose recording stays private",
+      "subtitle": "Notes only",
+      "lede": "Public-safe notes exist for this gathering: a few themes, no names. There is no recording on this site, and the page does not hold a link to one.",
+      "recordedAt": "2026-11-20",
+      "dateLabel": "20 November 2026",
+      "consent": {
+        "status": "notes_only",
+        "line": "Public-safe notes exist. There is no recording here."
+      }
+    },
+    {
+      "id": "pending-demo",
+      "number": 4,
+      "hall": "main",
+      "kind": "audio",
+      "title": "A recording whose yes is on record",
+      "subtitle": "Consent confirmed · not hosted yet",
+      "lede": "Everyone in this recording has said yes. The file is not hosted here yet, so the page can only tell you that — it cannot play it.",
+      "recordedAt": "2026-11-21",
+      "dateLabel": "21 November 2026",
+      "consent": {
+        "status": "consent_confirmed_media_not_attached",
+        "line": "Everyone in the room said yes out loud at the start of the recording.",
+        "confirmedBy": "Everyone in the room, on the recording",
+        "confirmedAt": "2026-11-21"
+      }
+    },
+    {
+      "id": "takedown-demo",
+      "number": 5,
+      "hall": "main",
+      "kind": "audio",
+      "consent": {
+        "status": "revoked",
+        "line": "Taken down at someone’s request. The ledger keeps the fact of the takedown, never the recording.",
+        "revokedAt": "2026-11-28T00:01:00.000Z"
+      }
+    }
+  ]
+}

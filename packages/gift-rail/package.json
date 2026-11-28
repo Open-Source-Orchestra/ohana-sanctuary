@@ -1,0 +1,14 @@
+{
+  "name": "@ohana/gift-rail",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "ʻOhana gift rail — every Ethereum chain, and beyond: verified registry, read-only chain verifier, x402 manifests, owner-signed recipients (fork-wallet/0.1), mock facilitator, ask rail, and the browser gift card.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test --test-reporter=spec test/*.test.mjs",
+    "verify:offline": "node tools/verify-chains.mjs --offline test/fixtures/rpc-recorded.json",
+    "counts": "node tools/registry-counts.mjs"
+  }
+}
