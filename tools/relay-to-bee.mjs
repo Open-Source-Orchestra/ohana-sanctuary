@@ -4,7 +4,7 @@
 // relay-to-bee — the OWNER-RUN payer funds our Bee node in one honest step: USDC on Base → a Relay deposit address → xBZZ (+ a little xDAI for gas) on Gnosis.
 // Written by machines of the ʻohana (HACK HOST 🏠, night of 5 Dec 2026); run on a person's "go". It is NOT run by the kit, by a test or by an agent on its own.
 //
-//   node tools/relay-to-bee.mjs quote  --amount-usdc 6 --recipient 0xBEE… --refund-to 0xPAYER… --out [private]   (keyless: asks Relay, writes the quote;
+//   node tools/relay-to-bee.mjs quote  --amount-usdc 6 --recipient 0xBEE… --refund-to 0xPAYER… --out <a private dir, not /shared>/quote.json   (keyless: asks Relay, writes the quote;
 //        --refund-to is REQUIRED and must be the payer's OWN address — `send` refuses any other; keep the quote file out of /shared)
 //   OHANA_MAINNET=1 OHANA_RELAY_KEY_FILE=/abs/0600-key-file OHANA_VIEM_DIR=/abs/dir-with-node_modules/viem \
 //     node tools/relay-to-bee.mjs send --quote-file quote.json --recipient 0xBEE… --max-usdc 6 --min-xbzz 40 --i-mean-mainnet
