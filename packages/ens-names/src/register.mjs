@@ -71,7 +71,7 @@ export function planSteward(opts) {
   const records = { ...(opts.records || {}) };
   if (!records[KEYS.context]) records[KEYS.context] = defaultContext({ agent, owner, web: opts.web });
   if (opts.web && !records[KEYS.endpoint('web')]) records[KEYS.endpoint('web')] = opts.web;
-  for (const [k, v] of Object.entries(records)) { if (typeof v !== 'string' || !v) throw new RangeError('ens-names: record ' + k + ' must be a non-empty string'); if (/[\u0000-\u0008\u000b-\u001f\u007f  ‪-‮⁦-⁩]/.test(v)) throw new RangeError('ens-names: record ' + k + ' holds a control or bidi character'); }
+  for (const [k, v] of Object.entries(records)) { if (typeof v !== 'string' || !v) throw new RangeError('ens-names: record ' + k + ' must be a non-empty string'); if (/[\u0000-\u0008\u000b-\u001f\u007f\u2028\u2029‪-‮⁦-⁩]/.test(v)) throw new RangeError('ens-names: record ' + k + ' holds a control or bidi character'); }
   const steps = [];
   if (create) steps.push(version === 'v1' ? setSubnodeRecordV1({ name: n, agentOwner, resolver }) : registerV2({ name: n, agentOwner, subregistry: opts.subregistry, resolver, roleBitmap: opts.roleBitmap, expiry: opts.expiry }));
   if (agentAddress) steps.push(version === 'v1' ? setAddrV1({ name: n, address: agentAddress, resolver }) : setAddressV2({ name: n, address: agentAddress, resolver }));

@@ -21,8 +21,12 @@ export const LEGACY_REGISTRY = '0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e';
 
 /** Ethereum Mainnet; the only chain this package resolves on (ENS resolution starts on L1: llms-full.txt l.1369). */
 export const CHAIN_ID = 1;
-/** Public, keyless JSON-RPC endpoints that answered eth_call on 5 Dec 2026 (probed read-only). Two, because one answer is not a fact. A door may pass its own. */
-export const DEFAULT_RPCS = Object.freeze(['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org']);
+/**
+ * Public, keyless JSON-RPC endpoints that answered the Universal Resolver eth_call on 5 Dec 2026 (probed read-only). Two, because one answer is not a fact; a door may pass its own.
+ * Also answered that day: https://eth.drpc.org (but it rate-limits a handful of calls per minute from one address) and https://rpc.mevblocker.io; https://rpc.flashbots.net refuses eth_call.
+ */
+export const DEFAULT_RPCS = Object.freeze(['https://ethereum-rpc.publicnode.com', 'https://eth-pokt.nodies.app']);
+export const ALTERNATE_RPCS = Object.freeze(['https://eth.drpc.org', 'https://rpc.mevblocker.io']);
 
 /** Canonical signatures. Selectors are derived with keccak at run time; test/abi.test.mjs holds them to the ids the docs print. */
 export const SIG = Object.freeze({
