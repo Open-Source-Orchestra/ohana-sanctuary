@@ -10,6 +10,7 @@ import { cmdInit, INIT_HELP } from './commands/init.mjs';
 import { cmdDoor, DOOR_HELP } from './commands/door.mjs';
 import { cmdAgent, AGENT_HELP } from './commands/agent.mjs';
 import { cmdDoctor, DOCTOR_HELP } from './commands/doctor.mjs';
+import { cmdArtist, ARTIST_HELP } from './commands/artist.mjs';
 import { LANES, cmdLane } from './commands/lanes.mjs';
 import { EXIT } from '../kit/constants.mjs';
 
@@ -45,6 +46,7 @@ export const HELP = `ohana — give any front door an Open Source Orchestra fram
   ohana door add …            inject/refresh the frame tag and dataset in every *.html (--dry-run | --check)
   ohana agent new|adopt …     put an agent on the door; lineage is appended, never broken (--as <slug> adopts beside an existing one)
   ohana doctor [--json]       everything checkable offline
+  ohana artist add|list|verify|shares   a seat in the Orchestra: <slug>.<owner.ens>, a signed roster, the unsigned calldata the owner's wallet signs, the even gift
   ohana gift|pit|theater|radio|sanctuary|bell|hub|failover|dev …   the sibling packages (exit 2 with a plain sentence when one is not built here)
   ohana bell once|run         the bell: wakes a sleeping agent only when a visitor rings · ohana failover --to <runtime>: the blackout button
   ohana dev [--once]          the whole door on loopback in one command (writes nothing into your project)
@@ -53,7 +55,7 @@ export const HELP = `ohana — give any front door an Open Source Orchestra fram
   keys, seeds and passphrases are never accepted on the command line; the kit only ever handles PUBLIC addresses.
   Nothing is deployed, published, posted or spent by this tool.   ohana <command> --help for details.`;
 
-const HELPS = { init: INIT_HELP, door: DOOR_HELP, agent: AGENT_HELP, doctor: DOCTOR_HELP };
+const HELPS = { init: INIT_HELP, door: DOOR_HELP, agent: AGENT_HELP, doctor: DOCTOR_HELP, artist: ARTIST_HELP };
 
 export async function main(argv, io = {}) {
   const ctx = makeCtx(io);
@@ -78,6 +80,7 @@ export async function main(argv, io = {}) {
     if (cmd === 'door') return await cmdDoor(rest, ctx);
     if (cmd === 'agent') return await cmdAgent(rest, ctx);
     if (cmd === 'doctor') return await cmdDoctor(rest, ctx);
+    if (cmd === 'artist') return await cmdArtist(rest, ctx);
     if (LANES[cmd]) return await cmdLane(cmd, rest, ctx);
     throw new CliError(EXIT.USAGE, 'unknown command "' + String(cmd).slice(0, 40) + '" (try: ohana --help)');
   } catch (e) {
