@@ -156,11 +156,16 @@ export function copiesView(input) {
   return out;
 }
 
+// The global stylesheet paints `strong`, `a` and `code` near-white/gold for the dark page; the strip sits on cream. Its inks ride INLINE as well as in site.css, so a
+// visitor whose browser still holds an older site.css (the hosts cache it for minutes after a deploy) never sees white words on cream (live, 5 Dec 2026).
+export const INK = Object.freeze({ state: 'color:#1b7a3a', link: 'color:#0b5d55', test: 'color:#8a4b00', code: 'color:#2a1f1a;background:#fff1dc;border-color:#f2c49b' });
+
 /**
  * Draw a view with the page's own `h` (site/js/util.js: text only, never innerHTML). `onCopy(ref, button)` is the copy button's tap.
  * Pure over `h`, so Node tests draw it with a tiny tree builder — 0, 1 and 3 copies, the links and the buttons — without a browser.
+ * `still: true` draws the no-script version (copiesHtml): the whole reference in the code, no button (a button without a script would do nothing).
  */
-export function renderCopies(view, { h, onCopy = () => {} }) {
+export function renderCopies(view, { h, onCopy = () => {}, still = false }) {
   const kids = [];
   if (!view.items.length) kids.push(h('p', { class: 'copies-empty', text: `🌊 ${EMPTY_LINE}` }));
   else {
@@ -173,13 +178,13 @@ export function renderCopies(view, { h, onCopy = () => {} }) {
       h('p', { class: 'copy-what', text: i.what }),
       h('p', { class: 'copy-ref' },
         h('span', { class: 'copy-ref-k', text: `${i.refLabel} ` }),
-        h('code', { class: 'copy-ref-v', title: i.ref, text: i.refShort }), ' ',
-        h('button', { type: 'button', class: 'copy-btn', 'data-ref': i.ref, 'aria-label': `Copy the full ${i.refLabel} (${i.refShort})`, onclick: (e) => onCopy(i.ref, e.currentTarget), text: '⧉ copy' })),
-      i.read ? h('p', { class: 'copy-read' }, h('a', { href: i.read.href, rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: i.read.label })) : null,
+        h('code', { class: 'copy-ref-v', title: i.ref, style: INK.code, text: still ? i.ref : i.refShort }), ' ',
+        still ? null : h('button', { type: 'button', class: 'copy-btn', 'data-ref': i.ref, 'aria-label': `Copy the full ${i.refLabel} (${i.refShort})`, onclick: (e) => onCopy(i.ref, e.currentTarget), text: '⧉ copy' })),
+      i.read ? h('p', { class: 'copy-read' }, h('a', { href: i.read.href, rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', style: INK.link, text: i.read.label })) : null,
       i.readNote ? h('p', { class: 'copy-note', text: `🔒 ${i.readNote}` }) : null,
-      h('p', { class: 'copy-proof' }, h('strong', { class: 'copy-state', text: '✅ proven ' }), `${i.provenAt} — ${i.proof}; ${i.kept}.`),
+      h('p', { class: 'copy-proof' }, h('strong', { class: 'copy-state', style: INK.state, text: '✅ proven ' }), `${i.provenAt} — ${i.proof}; ${i.kept}.`),
       i.anchor
-        ? h('p', { class: `copy-anchor anchor-${i.anchor.network}` }, h('a', { href: i.anchor.href, rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: `${i.anchor.label}${i.anchor.at ? ` · ${i.anchor.at}` : ''} ↗` }))
+        ? h('p', { class: `copy-anchor anchor-${i.anchor.network}` }, h('a', { href: i.anchor.href, rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', style: i.anchor.network === 'mainnet' ? INK.link : INK.test, text: `${i.anchor.label}${i.anchor.at ? ` · ${i.anchor.at}` : ''} ↗` }))
         : h('p', { class: 'copy-anchor anchor-none', text: '⏳ no Hedera anchor yet for this copy' })))));
   }
   if (view.hidden || view.clipped || view.refused) {
@@ -191,4 +196,22 @@ export function renderCopies(view, { h, onCopy = () => {} }) {
   }
   kids.push(h('p', { class: 'copies-machine', text: `🤖 ${MACHINE_LINE} ${KEPT_LINE}` }));
   return kids;
+}
+
+export const HTML_START = '<!-- ohana:copies:start -->';
+export const HTML_END = '<!-- ohana:copies:end -->';
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/**
+ * The same strip as static HTML — the first paint and the no-script fallback, written between HTML_START and HTML_END in index.html by
+ * tools/copies-from-index.mjs --html (so a slow phone or a visitor without scripts reads the SAME proven list, never a stale "no copy yet").
+ * Every text and attribute escaped; no handler, no script, no button.
+ */
+export function copiesHtml(view) {
+  const t = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false) });
+  const out = (n) => {
+    if (typeof n === 'string') return esc(n);
+    const a = Object.entries(n.attrs).filter(([k, v]) => k !== 'text' && typeof v !== 'function' && v !== null && v !== undefined && v !== false).map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
+    return `<${n.tag}${a}>${n.attrs.text !== undefined ? esc(n.attrs.text) : ''}${n.kids.map(out).join('')}</${n.tag}>`;
+  };
+  return renderCopies(view, { h: t, still: true }).map(out).join('');
 }

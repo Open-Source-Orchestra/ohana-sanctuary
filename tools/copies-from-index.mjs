@@ -7,7 +7,9 @@
 //
 //   node tools/copies-from-index.mjs [--swarm-index F]… [--filecoin-index F]… [--anchors F]…
 //                                    [--capsule-layer synthetic|private-ciphertext] [--swarm-chain mainnet|testnet] [--filecoin-chain mainnet|calibration]
-//                                    (--out site/data/copies.json | --check site/data/copies.json) [--json]
+//                                    (--out site/data/copies.json | --check site/data/copies.json) [--html site/index.html] [--json]
+//   --html FILE   also writes (or, with --check, compares) the strip's STATIC block between <!-- ohana:copies:start --> and <!-- ohana:copies:end -->: the same
+//                 list as static HTML (site/js/copies.mjs copiesHtml) — the first paint and the no-script fallback say what the list says, never a stale "no copy yet".
 //
 // INPUT 1 — the copy driver's index files (tools/sanctuary-copy.mjs writes one ONLY after a full proof; read its code for the shape):
 //   swarm bundle   { written_at, network:'swarm', reference, sha256, cid, bytes, files, manifest_sha256, proof:{ reference, retrievable:true, gateway, … } }
@@ -34,7 +36,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
-import { SPEC, LIMITS, NETWORKS, SWARM_GATEWAY, checkCopy } from '../site/js/copies.mjs';
+import { SPEC, LIMITS, NETWORKS, SWARM_GATEWAY, HTML_START, HTML_END, checkCopy, copiesView, copiesHtml } from '../site/js/copies.mjs';
 import { parsePieceCidV2 } from '../packages/reserve/src/piece-cid.mjs';
 import { parseAnchor } from '../packages/hcs-anchor/src/envelope.mjs';
 
@@ -192,6 +194,13 @@ export function anchorFrom(r, where) {
   return a;
 }
 
+/** index.html with its static strip block set to `doc` (the same list as static HTML); refuses a page without exactly one pair of markers */
+export function withStaticBlock(html, doc) {
+  const a = html.split(HTML_START).length - 1; const b = html.split(HTML_END).length - 1;
+  if (a !== 1 || b !== 1 || html.indexOf(HTML_START) > html.indexOf(HTML_END)) throw new Refusal(`refused: the page has no single ${HTML_START} … ${HTML_END} block for the strip`);
+  return html.slice(0, html.indexOf(HTML_START) + HTML_START.length) + copiesHtml(copiesView(doc)) + html.slice(html.indexOf(HTML_END));
+}
+
 /** everything → the copies.json document (an object) + human lines. Pure over the files it is given. */
 export function buildCopies({ swarm = [], filecoin = [], anchors = [], capsuleLayer, swarmChain, filecoinChain } = {}) {
   const made = [];
@@ -229,19 +238,22 @@ export function main(argv = process.argv.slice(2), out = (s) => process.stdout.w
   try {
     ({ values: v } = parseArgs({ args: argv, strict: true, options: {
       'swarm-index': { type: 'string', multiple: true }, 'filecoin-index': { type: 'string', multiple: true }, anchors: { type: 'string', multiple: true },
-      'capsule-layer': { type: 'string' }, 'swarm-chain': { type: 'string' }, 'filecoin-chain': { type: 'string' }, out: { type: 'string' }, check: { type: 'string' }, json: { type: 'boolean' } } }));
+      'capsule-layer': { type: 'string' }, 'swarm-chain': { type: 'string' }, 'filecoin-chain': { type: 'string' }, out: { type: 'string' }, check: { type: 'string' }, html: { type: 'string' }, json: { type: 'boolean' } } }));
   } catch (e) { throw new Usage(e.message); }
   if (!v.out === !v.check) throw new Usage('say exactly one of --out FILE (write) or --check FILE (compare)');
   const r = buildCopies({
     swarm: (v['swarm-index'] ?? []).map((p) => readInput(p, '--swarm-index')), filecoin: (v['filecoin-index'] ?? []).map((p) => readInput(p, '--filecoin-index')),
     anchors: (v.anchors ?? []).map((p) => readInput(p, '--anchors')), capsuleLayer: v['capsule-layer'], swarmChain: v['swarm-chain'], filecoinChain: v['filecoin-chain'],
   });
+  const page = v.html ? (existsSync(v.html) ? readFileSync(v.html, 'utf8') : (() => { throw new Usage(`--html: no such file (${basename(v.html)})`); })()) : null;
+  const pageNext = page === null ? null : withStaticBlock(page, r.doc);
   if (v.check) {
-    const same = existsSync(v.check) && readFileSync(v.check, 'utf8') === r.text;
-    out(v.json ? JSON.stringify({ current: same, copies: r.doc.copies.length }) : `copies-from-index --check: ${basename(v.check)} is ${same ? 'current' : 'STALE (run with --out)'}`);
+    const same = existsSync(v.check) && readFileSync(v.check, 'utf8') === r.text && (page === null || page === pageNext);
+    out(v.json ? JSON.stringify({ current: same, copies: r.doc.copies.length }) : `copies-from-index --check: ${basename(v.check)}${page === null ? '' : ` + ${basename(v.html)}`} ${page === null ? 'is' : 'are'} ${same ? 'current' : 'STALE (run with --out)'}`);
     return same ? 0 : 1;
   }
   writeFileSync(v.out, r.text);
+  if (pageNext !== null) writeFileSync(v.html, pageNext);
   out(v.json ? JSON.stringify({ written: basename(v.out), copies: r.doc.copies.length }) : [`copies-from-index (a tool written by machines of the ʻohana): ${basename(v.out)} · ${r.doc.copies.length} proven ${r.doc.copies.length === 1 ? 'copy' : 'copies'}`, ...r.lines.map((l) => `  ${l}`)].join('\n'));
   return 0;
 }

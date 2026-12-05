@@ -56,9 +56,28 @@ describe('merge: indexes + anchors → copies.json, deterministic, shown by the 
     const v = copiesView(text);
     assert.deepEqual([v.items.length, v.hidden], [3, 0], 'the page shows every copy the tool writes');
     const chk = run('--swarm-index', f.swarmBundle, '--swarm-index', f.swarmCapsule, '--filecoin-index', f.filecoinCapsule, '--anchors', f.anchorMainnet, '--anchors', f.verifyTestnet, '--capsule-layer', 'synthetic', '--check', join(d, 'a.json'));
-    assert.equal(chk.status, 0, chk.stdout); assert.match(chk.stdout, /is current/);
+    assert.equal(chk.status, 0, chk.stdout); assert.match(chk.stdout, /a\.json is current/);
     const stale = run('--swarm-index', f.swarmBundle, '--capsule-layer', 'synthetic', '--check', join(d, 'a.json'));
     assert.equal(stale.status, 1); assert.match(stale.stdout, /STALE/);
+  });
+
+  test('--html writes the SAME list as the static block of index.html (first paint + no-script fallback); --check compares both; a page without the block is refused', () => {
+    const d = tmp(); const f = writeFixtures(d); const page = join(d, 'index.html');
+    writeFileSync(page, readFileSync(join(ROOT, 'site', 'index.html')));
+    const args = ['--swarm-index', f.swarmBundle, '--swarm-index', f.swarmCapsule, '--filecoin-index', f.filecoinCapsule, '--anchors', f.anchorMainnet, '--capsule-layer', 'synthetic'];
+    const w = run(...args, '--out', join(d, 'c.json'), '--html', page);
+    assert.equal(w.status, 0, w.stderr);
+    const html = readFileSync(page, 'utf8');
+    const still = html.slice(html.indexOf('<!-- ohana:copies:start -->'), html.indexOf('<!-- ohana:copies:end -->'));
+    assert.equal((still.match(/<li class="copy /g) || []).length, 3, 'the three proven copies, before any script runs');
+    assert.doesNotMatch(still, /No network copy yet/, 'never a stale "no copy yet" beside a proven list');
+    assert.equal(html.replace(still, ''), readFileSync(join(ROOT, 'site', 'index.html'), 'utf8').replace(/<!-- ohana:copies:start -->[\s\S]*?(?=<!-- ohana:copies:end -->)/, ''), 'nothing else on the page changed');
+    assert.equal(run(...args, '--check', join(d, 'c.json'), '--html', page).status, 0);
+    writeFileSync(page, html.replace('<li class="copy ', '<li class="copy x '));
+    assert.equal(run(...args, '--check', join(d, 'c.json'), '--html', page).status, 1, 'a static block that differs is STALE');
+    writeFileSync(page, '<html><body>no block</body></html>');
+    const r = run(...args, '--out', join(d, 'c2.json'), '--html', page);
+    assert.equal(r.status, 3); assert.match(r.stderr, /no single <!-- ohana:copies:start -->/);
   });
 
   test('a mainnet anchor wins over a testnet one for the same copy; anchors may come as an array in one file', () => {
