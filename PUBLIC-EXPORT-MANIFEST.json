@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "55ed8722a0296745beb1025c9569a5f4953d7c9e",
+    "head": "4d0280e3f8e0299dd96bec27cf01ae23d7e9d1fd",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 853,
-    "list_sha256": "65751f6f74356c221f02abe9f257bf6655c4de4c4f86fe87dbc927cf12faafd7"
+    "count": 858,
+    "list_sha256": "a44e08c166f09289263372fd3d88fd5db38c5fd1a53df4fa787f87fe24485513"
   },
   "left_out": {
     "count": 4,
@@ -39,9 +39,9 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 807,
+    "text_files": 812,
     "binary_files": 46,
-    "findings": 5,
+    "findings": 4,
     "excused_by_allowlist": 174,
     "stale_allowlist_entries": 0
   },
@@ -67,11 +67,6 @@
         "file": "packages/hcs-anchor/src/readback.mjs",
         "line": 5,
         "rule": "private-path"
-      },
-      {
-        "file": "packages/hcs-anchor/test/anchor.test.mjs",
-        "line": 38,
-        "rule": "email"
       }
     ],
     "latest_scan_findings_after": 0

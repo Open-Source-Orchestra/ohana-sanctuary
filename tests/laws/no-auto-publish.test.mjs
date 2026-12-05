@@ -40,6 +40,7 @@ const isProduct = (rel) => !isTestPath(rel);
 const ALLOW = makeAllow([
   { path: 'tools/stage-preview.sh', re: /./, why: 'the one documented staging tool: it copies only to /shared/public/sanctuary-preview/, refuses any other directory first, and both facts are proved by the tests below' },
   { paths: ['packages/gift-rail/src/rail.js', 'site/vendor/gift-rail/rail.js', 'packages/gift-rail/src/demo-wallet.mjs', 'site/vendor/gift-rail/demo-wallet.mjs'], re: /eth_sendTransaction/, why: 'the gift card asks the VISITOR\'S wallet to send (on a tap); demo-wallet.mjs is the synthetic wallet answering that call locally — the card\'s own wallet call, nothing else sends' },
+  { path: 'packages/hcs-anchor/verify/hcs_anchor.py', re: /urllib\.request/, why: 'the keyless READ half of the Hedera anchor (event week, 5 Dec 2026): GET on a public mirror node (/api/v1/topics/{id}/messages), no key, no write, no spend; the WRITE half lives in src/anchor.mjs behind the operator file and the mainnet gate (laws L2, L16, L19) and is driven by its own tests' },
 ]);
 
 // ───────────────────────────────────────── the manual switches ─────────────────────────────────────────

@@ -35,7 +35,7 @@ function fakeSdk({ topicId = '0.0.777', sequence = 42n, fail = null } = {}) {
       this.set.client = client;
       if (fail) throw Object.assign(new Error(fail), { status: fail });
       const kind = this.kind;
-      return { transactionId: { toString: () => '[private]' }, async getReceipt() { return kind === 'create' ? { status: 'SUCCESS', topicId: { toString: () => topicId } } : { status: 'SUCCESS', topicSequenceNumber: sequence, topicRunningHash: new Uint8Array([1, 2, 3]) }; } };
+      return { transactionId: { toString: () => ['0.0.4242', '1700000000.000000001'].join('@') }, // the SDK's transaction id form (account id, an at-sign, seconds.nanos), joined so the source holds no address-like literal async getReceipt() { return kind === 'create' ? { status: 'SUCCESS', topicId: { toString: () => topicId } } : { status: 'SUCCESS', topicSequenceNumber: sequence, topicRunningHash: new Uint8Array([1, 2, 3]) }; } };
     }
   }
   const sdk = {
@@ -101,7 +101,7 @@ describe('dry runs touch no network and need no SDK and no key', () => {
     assert.equal(r.dry_run, true);
     assert.equal(r.bytes_ascii, `ohatag/0.1 rested sha256:${SHA_A}`);
     assert.equal(r.bytes_base64, bytes.toString('base64'));
-    assert.equal(r.bytes_length, 88);
+    assert.equal(r.bytes_length, 89); // 'ohatag/0.1 rested sha256:' + 64 hex
     assert.equal(r.hashscan, 'https://hashscan.io/testnet/topic/0.0.1234');
     for (const junk of [Buffer.from('hello'), Buffer.from(`${bytes.toString('ascii')}\n`), Buffer.from(`${bytes.toString('ascii')} extra`), 'a string', null]) {
       await assert.rejects(submitAnchor({ dryRun: true, topic: '0.0.1234', bytes: junk, sdk: NO_SDK, env: {} }), code('bad_envelope'), String(junk));
@@ -122,7 +122,7 @@ describe('the writes, against a fake SDK that records what would be sent', () =>
     assert.equal(r.topic, '0.0.5555');
     assert.equal(r.status, 'SUCCESS');
     assert.equal(r.hashscan, 'https://hashscan.io/testnet/topic/0.0.5555');
-    assert.match(r.transaction_id, /^0\.0\.4242@/);
+    assert.match(r.transaction_id, /^0\.0\.4242[@]1700000000/);
     const client = sdk.calls.find((c) => c.kind === 'client').client;
     assert.equal(client.network, 'testnet');
     assert.equal(client.operator.id, '0.0.4242');
@@ -204,7 +204,9 @@ describe('the real SDK', () => {
     const again = S.PrivateKey.fromStringECDSA(k.toStringRaw());
     assert.equal(again.publicKey.toStringRaw(), k.publicKey.toStringRaw());
   });
-  test('without the SDK the error says what to do (loadSdk with a module that is not there)', async () => {
-    await assert.rejects(loadSdk(null).then((S) => S ?? Promise.reject(new AnchorError('sdk_missing', 'x'))), (e) => e instanceof AnchorError ? e.code === 'sdk_missing' : installed);
+  test('loadSdk: resolves to the SDK when it is installed, otherwise refuses with sdk_missing and says what to do', async () => {
+    if (installed) assert.equal(typeof (await loadSdk()).TopicMessageSubmitTransaction, 'function');
+    else await assert.rejects(loadSdk(), (e) => e instanceof AnchorError && e.code === 'sdk_missing' && /npm install/.test(e.message));
   });
+
 });

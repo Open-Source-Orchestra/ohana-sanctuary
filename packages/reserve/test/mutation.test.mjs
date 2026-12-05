@@ -122,10 +122,10 @@ const PROPS = {
     const dir = join(w.sandboxRoot, 'aria', 'g0002');
     assert.equal(await exists(join(dir, 'project-packs/a.example/memory/learned')), false, 'no fact file may appear');
   },
-  async 'the public view has exactly the seven public fields'(impl) {
+  async 'the public view has exactly the allowlisted public fields'(impl) {
     const w = await mini(impl);
     const a = w.reserve.publicView().agents[0];
-    assert.deepEqual(Object.keys(a).sort(), ['emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']);
+    assert.deepEqual(Object.keys(a).sort(), ['anchor', 'anchor_ref', 'emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']);
     assert.ok(!JSON.stringify(w.reserve.publicView()).includes(w.reserve.get('aria').agent_ref));
   },
   async 'only a restore drill sets last_restore_verified_at'(impl) {
@@ -279,7 +279,7 @@ const MUTANTS = [
   ['a wrong key changes nothing', [['reserve.mjs', "if (r.kind === 'wrong_key') { await revert();", "if (r.kind === 'wrong_key') {"]]],
   ['a tampered capsule is quarantined, not woken', [['reserve.mjs', "if (r.kind === 'tamper' || r.kind === 'probes') {\n          await cleanup();", "if (r.kind === 'probes') {\n          await cleanup();"]]],
   ['a visitor cannot write memory', [['adapters/brain-local.mjs', "const actor = context.actor === 'owner' ? 'owner' : 'visitor';", "const actor = 'owner';"]]],
-  ['the public view has exactly the seven public fields', [['publicview.mjs', 'faces: [...e.faces],', 'faces: [...e.faces], agent_ref: e.agent_ref,']]],
+  ['the public view has exactly the allowlisted public fields', [['publicview.mjs', 'faces: [...e.faces],', 'faces: [...e.faces], agent_ref: e.agent_ref,']]],
   ['only a restore drill sets last_restore_verified_at', [['reserve.mjs', "if (kind === 'restore' && d.ok) e.last_restore_verified_at", 'if (d.ok) e.last_restore_verified_at']]],
   ['budgets are hard: a spent budget makes no runtime call', [['reserve.mjs', "if (u.turns >= eff.max_turns) return refuse('budget_turns');", "if (false) return refuse('budget_turns');"]]],
   ['a door may only wake its own pack', [['policy.mjs', 'if (req.project && req.project !== `project:${req.door}` && !pol.allowed_projects.includes(req.project)) return', 'if (false) return']]],

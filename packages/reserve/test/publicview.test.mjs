@@ -47,7 +47,7 @@ describe('the public view of a real, busy registry', () => {
     assert.deepEqual(Object.keys(view).sort(), ['agents', 'generated', 'spec']);
     assert.equal(view.spec, 'ohana-reserve/0.1');
     assert.deepEqual(Object.keys(view.agents[0]).sort(), PUBLIC_KEYS);
-    assert.deepEqual(view.agents[0], { name: 'Aria', emoji: '🌺', role: 'door steward', state: 'awake', last_restore_verified_at: entry.last_restore_verified_at, lineage_root: 'shaka', faces: ['aria'] });
+    assert.deepEqual(view.agents[0], { name: 'Aria', emoji: '🌺', role: 'door steward', state: 'awake', last_restore_verified_at: entry.last_restore_verified_at, lineage_root: 'shaka', faces: ['aria'], anchor: 'none', anchor_ref: null });
     // every private leaf of the registry entry (paths, ids, tokens, budgets, doors…) must be absent
     const registryTokens = leaves(Object.fromEntries(Object.entries(entry).filter(([k]) => !PUBLIC_FIELDS_OF_ENTRY.has(k)))).map(([, v]) => v).filter((v) => v.length >= 5 && !/^\d{4}-\d\d-\d\d/.test(v) && !entry.lineage.includes(v)); // dates and the public lineage root appear in the view by design
     assert.ok(registryTokens.length > 30, `a rich fixture: ${registryTokens.length} private values`);

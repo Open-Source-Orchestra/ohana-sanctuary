@@ -139,8 +139,10 @@ describe('laws/forks-pay-themselves (L21) — a really generated door', () => {
   describe('mutations through the real command line (on copies of the door)', () => {
     const copy = async (name) => { const to = join(S.base, name); const r = await run('cp', ['-a', S.root, to]); assert.equal(r.code, 0); return to; };
     it('L21 · the control: the door itself is green — doctor and gift verify', async () => {
-      assert.equal((await ohana(['doctor', '-C', S.root])).code, 0);
-      assert.equal((await ohana(['gift', 'verify', '-C', S.root])).code, 0);
+      const doc = await ohana(['doctor', '-C', S.root]);
+      assert.equal(doc.code, 0, 'the doctor is not green:\n' + doc.out + doc.err);
+      const gv = await ohana(['gift', 'verify', '-C', S.root]);
+      assert.equal(gv.code, 0, 'gift verify is not green:\n' + gv.out + gv.err);
     });
     it('L21 · the originator\'s wallet in x402-bless.json → `ohana gift verify` exits 3 (and the doctor too)', async () => {
       const c = await copy('m-bless');

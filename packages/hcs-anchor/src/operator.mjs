@@ -18,7 +18,7 @@ export const KEY_TYPES = Object.freeze(['ecdsa', 'ed25519', 'der']);
 const HEX_RE = /^[0-9a-fA-F]+$/;
 
 /** The flags a CLI must refuse: a secret in argv is visible to every process on the host. */
-export const FORBIDDEN_ARGV = /^--?(?:operator-key|private-key|key|secret|passphrase|mnemonic|seed)(?:=|$)/i;
+export const FORBIDDEN_ARGV = /^--?(?:operator-key|private-key|key|secret|passphrase|password|token|api-key|mnemonic|seed)(?:=|$)/i;
 export function assertArgvHygiene(argv) {
   for (const a of argv) if (FORBIDDEN_ARGV.test(a)) throw new AnchorError('key_in_argv', `refusing: a key never travels in argv (${a.split('=')[0]}); use --operator-file <0600 file> or --operator-fd <n>`);
 }
