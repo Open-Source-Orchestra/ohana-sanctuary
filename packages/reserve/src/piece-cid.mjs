@@ -6,10 +6,14 @@
 //   is a minimal uvarint of at most 9 bytes; the digest is exactly that varint, the height byte and the root; height ≥ 2; the height is the smallest that
 //   holds the data (padding ≤ 127 when height = 2, otherwise padding < 2^(height-3) · 127). Data size = 2^(height-2) · 127 − padding.
 //   https://docs.filecoin.cloud/developer-guides/synapse/ (read 5 Dec 2026): "PieceCID: Starts with `bafkzcib`, 64-65 characters - this is what Synapse SDK uses".
-// What this gives the Reserve: the size a PieceCID CLAIMS can be checked against the bytes we sent, without trusting the service. It does NOT recompute
-// the root (that needs the fr32 padding and the sha256-trunc254 Merkle tree — CommP); the bytes themselves are checked with our own sha-256 (src/cid.mjs).
+// What this gives the Reserve: a PieceCID the service returns is RECOMPUTED from the bytes we sent (pieceCidOf: zero-pad to the tree's data size, fr32-pad, sha256-trunc254
+// binary Merkle tree — CommP), so the service is not trusted for it. Held to every payload case of FRC-0069 (0, 1, 64, 65, 127, 128, 508, 512, 513, 1016 bytes) and its two
+// empty-piece roots (32 GiB, 64 GiB) in test/filecoin.test.mjs. fr32 (each 127 bytes → 128): the 1016 input bits, read least-significant bit first, are cut into four
+// 254-bit runs and each run is written into its own 32-byte field whose two top bits stay zero; a tree node is sha-256(left ‖ right) with the two top bits of its last byte
+// cleared ("trunc254"). The bytes themselves are also checked with our own sha-256 (src/cid.mjs).
+import { createHash } from 'node:crypto';
 import { ReserveError } from './util.mjs';
-import { base32Decode } from './cid.mjs';
+import { base32Decode, base32Encode } from './cid.mjs';
 
 export const PIECE_MULTIHASH = 0x1011; // fr32-sha256-trunc254-padbintree (FRC-0069 §"fr32-sha256-trunc254-padbintree multihash")
 const CID_V1 = 0x01;
@@ -63,4 +67,58 @@ export function parsePieceCidV2(input) {
 /** True when `str` parses as a PieceCID v2 that claims exactly `bytes` bytes of data. Never throws. */
 export function pieceCidClaimsSize(str, bytes) {
   try { return parsePieceCidV2(str).dataSize === bytes; } catch { return false; }
+}
+
+function uvarintBytes(n) { const out = []; let v = BigInt(n); do { let b = Number(v & 0x7fn); v >>= 7n; if (v > 0n) b |= 0x80; out.push(b); } while (v > 0n); return out; }
+
+/** fr32: a whole number of 127-byte blocks → the same number of 128-byte blocks (four 254-bit runs, each in a 32-byte field with its two top bits zero). */
+export function fr32Pad(input) {
+  if (!(input instanceof Uint8Array) || input.length % 127 !== 0) throw new ReserveError('bad_bytes', 'fr32 takes whole 127-byte blocks');
+  const n = input.length / 127;
+  const out = Buffer.alloc(n * 128);
+  for (let q = 0; q < n; q++) {
+    const i0 = q * 127; const o0 = q * 128;
+    const at = (k) => (k < 127 ? input[i0 + k] : 0);
+    for (let m = 0; m < 32; m++) out[o0 + m] = at(m);
+    out[o0 + 31] &= 0x3f;                                                                               // bits 0..253
+    for (let m = 0; m < 32; m++) out[o0 + 32 + m] = ((at(31 + m) >> 6) | (at(32 + m) << 2)) & 0xff;     // bits 254..507 (254 = 31·8 + 6)
+    out[o0 + 63] &= 0x3f;
+    for (let m = 0; m < 32; m++) out[o0 + 64 + m] = ((at(63 + m) >> 4) | (at(64 + m) << 4)) & 0xff;     // bits 508..761 (508 = 63·8 + 4)
+    out[o0 + 95] &= 0x3f;
+    for (let m = 0; m < 32; m++) out[o0 + 96 + m] = ((at(95 + m) >> 2) | (at(96 + m) << 6)) & 0xff;     // bits 762..1015 (762 = 95·8 + 2)
+    out[o0 + 127] &= 0x3f;
+  }
+  return out;
+}
+
+const node = (a, b) => { const d = createHash('sha256').update(a).update(b).digest(); d[31] &= 0x3f; return d; };
+
+/** The root of a tree of `height` levels over zeros (an empty piece): the zero leaf hashed with itself `height` times. */
+export function zeroPieceRoot(height) {
+  let z = Buffer.alloc(32);
+  for (let h = 0; h < height; h++) z = node(z, z);
+  return z.toString('hex');
+}
+
+/** The PieceCID v2 of `bytes` (CommP + FRC-0069 encoding). Work is proportional to the data, not to the padded tree: all-zero subtrees use precomputed roots. */
+export function pieceCidOf(bytes) {
+  if (!(bytes instanceof Uint8Array)) throw new ReserveError('bad_bytes', 'pieceCidOf needs a Buffer or Uint8Array');
+  const size = bytes.length;
+  let height = 2;
+  while ((2 ** (height - 2)) * 127 < size) height++;
+  if (height > 50) throw new ReserveError('bad_bytes', 'too large for one piece');
+  const padding = (2 ** (height - 2)) * 127 - size;
+  const data = Buffer.alloc(Math.max(1, Math.ceil(size / 127)) * 127);
+  data.set(bytes);
+  const leaves = fr32Pad(data);
+  let level = [];
+  for (let i = 0; i < leaves.length; i += 32) level.push(leaves.subarray(i, i + 32));
+  let zero = Buffer.alloc(32);
+  for (let h = 0; h < height; h++) {
+    const next = [];
+    for (let i = 0; i < level.length; i += 2) next.push(node(level[i], i + 1 < level.length ? level[i + 1] : zero));
+    level = next; zero = node(zero, zero);
+  }
+  const digest = [...uvarintBytes(padding), height, ...level[0]];
+  return 'b' + base32Encode(Buffer.from([0x01, CODEC_RAW, ...uvarintBytes(PIECE_MULTIHASH), ...uvarintBytes(digest.length), ...digest]));
 }

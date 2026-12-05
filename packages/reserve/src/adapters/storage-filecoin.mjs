@@ -26,7 +26,8 @@
 //     (SIZE_CONSTANTS.MIN_UPLOAD_SIZE / MAX_UPLOAD_SIZE). A smaller object (a capsule.sig is) is padded with zero bytes to 127; the index keeps its true length
 //     and sha-256, and get() returns exactly the original bytes after checking that the padding is zeros;
 //   * no metadata is sent: data-set and piece metadata are public, on chain;
-//   * the PieceCID the service returns must parse as a v2 PieceCID (FRC-0069, src/piece-cid.mjs) that claims exactly the number of bytes we sent; beside it the
+//   * the PieceCID the service returns must parse as a v2 PieceCID (FRC-0069, src/piece-cid.mjs), claim exactly the number of bytes we sent AND be the one those bytes
+//     make — we recompute it (CommP: fr32 + the sha256-trunc254 tree, held to FRC-0069's own cases; `verifyPieceRoot: false` skips only the recomputation); beside it the
 //     index keeps OUR sha-256 and CIDv1 raw (src/cid.mjs), so anyone can check a downloaded copy with sha256sum; get() re-hashes and refuses `integrity`;
 //   * the index { [path]: { pieceCid, cid, sha256, bytes, padded_to?, complete, requested, copies: [{ providerId, dataSetId, pieceId, role }] } } is plain JSON
 //     (ids as decimal strings) that the OWNER persists; has()/list() answer from it only — honestly: without it a copy is still on Filecoin but cannot be named here;
@@ -35,7 +36,7 @@
 import { ReserveError } from '../util.mjs';
 import { asBytes, validateStoragePath, validateStoragePrefix } from './path.mjs';
 import { cidOfBytes, cidFromSha256Hex } from '../cid.mjs';
-import { parsePieceCidV2 } from '../piece-cid.mjs';
+import { parsePieceCidV2, pieceCidOf } from '../piece-cid.mjs';
 import { signDetached, verifyDetached } from '../../../capsule-core/src/index.mjs';
 
 export const FILECOIN_CONSENT_SPEC = 'ohana-filecoin-consent/0.1';
@@ -119,8 +120,9 @@ function checkIndexEntry(path, e) {
  *   network    'calibration' (default) | 'mainnet' (double lock: allowMainnet + env.OHANA_MAINNET === '1')
  *   index      optional plain object the owner persists (JSON-safe)
  *   copies     provider copies to ask the service for (omitted: the SDK's default, 2 today); minProviderCopies: below this a put is `put_failed` (default 1)
+ *   verifyPieceRoot  recompute the PieceCID from the bytes and refuse another one (default true)
  */
-export function createFilecoinStorage({ client, gate, network = 'calibration', name = 'filecoin', index = {}, allowMainnet = false, env = {}, copies, minProviderCopies = 1 } = {}) {
+export function createFilecoinStorage({ client, gate, network = 'calibration', name = 'filecoin', index = {}, allowMainnet = false, env = {}, copies, minProviderCopies = 1, verifyPieceRoot = true } = {}) {
   assertFilecoinNetwork({ network, allowMainnet, env });
   if (!client || typeof client !== 'object' || !client.storage || typeof client.storage.upload !== 'function' || typeof client.storage.download !== 'function') {
     throw new ReserveError('bad_adapter', 'filecoin storage needs a Synapse-shaped client: storage.upload(bytes, options) and storage.download({ pieceCid })');
@@ -166,6 +168,7 @@ export function createFilecoinStorage({ client, gate, network = 'calibration', n
       let pc;
       try { pc = parsePieceCidV2(res.pieceCid); } catch { throw new ReserveError('put_failed', 'filecoin upload: the answer carries no valid PieceCID'); }
       if (pc.dataSize !== payload.length) throw new ReserveError('put_failed', 'filecoin upload: the PieceCID claims another size than the bytes sent');
+      if (verifyPieceRoot !== false && pieceCidOf(payload) !== pc.string) throw new ReserveError('put_failed', 'filecoin upload: the PieceCID is not the one these bytes make');
       if (res.size !== undefined && res.size !== payload.length) throw new ReserveError('put_failed', 'filecoin upload: the reported size is not the size sent');
       const list = Array.isArray(res.copies) ? res.copies : [];
       const held = [];

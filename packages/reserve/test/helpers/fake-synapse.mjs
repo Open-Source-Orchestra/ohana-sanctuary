@@ -9,10 +9,11 @@
 //   * with `validate: true` (what the real download does: "The PieceCID is checked as the bytes flow through") an altered piece → `DownloadPieceError` (status 0);
 //     with `validate: false` the altered bytes come back, so the ADAPTER's own sha-256 check is what catches them;
 //   * the chain id is fixed when the fake is made (314159 calibration, 314 mainnet).
-// It is NOT Filecoin: its PieceCIDs are structurally valid v2 PieceCIDs (FRC-0069: codec raw, multihash 0x1011, the padding and height of the real size) whose
-// 32-byte "root" is a plain sha-256 of the bytes, not the fr32/sha256-trunc254 Merkle root (CommP). A test may assert a PieceCID's SHAPE and claimed size, never its root.
+// It is NOT Filecoin (no provider, no chain, no proof): its PieceCIDs are computed with src/piece-cid.mjs `pieceCidOf` — real CommP v2, held to FRC-0069's own cases —
+// unless `lieAboutRoot: true`, when it answers a structurally valid PieceCID of the right size whose root is a plain sha-256 (a service naming bytes it does not hold).
 import { createHash } from 'node:crypto';
 import { base32Encode } from '../../src/cid.mjs';
+import { pieceCidOf } from '../../src/piece-cid.mjs';
 
 const MIN = 127;
 const MAX = 68_182_605_824;
@@ -24,8 +25,11 @@ class NamedError extends Error {
 
 function uvarint(n) { const out = []; let v = BigInt(n); do { let b = Number(v & 0x7fn); v >>= 7n; if (v > 0n) b |= 0x80; out.push(b); } while (v > 0n); return out; }
 
-/** A structurally valid PieceCID v2 for `size` bytes (FRC-0069 padding/height rules) with a FAKE root. */
-export function fakePieceCid(bytes) {
+/** The PieceCID v2 the real service would name for these bytes (CommP). */
+export const fakePieceCid = (bytes) => pieceCidOf(bytes);
+
+/** A structurally valid PieceCID v2 for `size` bytes (FRC-0069 padding/height rules) with a WRONG root: sha-256 instead of CommP. */
+export function wrongRootPieceCid(bytes) {
   const size = BigInt(bytes.length);
   let height = 2;
   while ((1n << BigInt(height - 2)) * 127n < size) height++;
@@ -40,8 +44,9 @@ export function fakePieceCid(bytes) {
  * startFakeSynapse({ chainId, approved, funds, providers, validate })
  *   approved   FWSS operator approval given (default true)        funds      available USDFC in base units (default plenty)
  *   providers  how many providers can take a copy (default 2)     validate   download checks the PieceCID like the real SDK (default false)
+ *   lieAboutRoot  name a PieceCID of the right size but the wrong root
  */
-export function startFakeSynapse({ chainId = 314159, approved = true, funds = 10n ** 21n, providers = 2, validate = false } = {}) {
+export function startFakeSynapse({ chainId = 314159, approved = true, funds = 10n ** 21n, providers = 2, validate = false, lieAboutRoot = false } = {}) {
   const pieces = new Map(); // pieceCid → { bytes, original }
   const calls = [];
   let nextPiece = 1n;
@@ -58,7 +63,7 @@ export function startFakeSynapse({ chainId = 314159, approved = true, funds = 10
         if (state.providers < 1) throw new NamedError('NoEndorsedProviderError', 'no endorsed provider is reachable');
         state.funds -= FAKE_PER_UPLOAD;
         const bytes = Buffer.from(data);
-        const cidString = fakePieceCid(bytes);
+        const cidString = lieAboutRoot ? wrongRootPieceCid(bytes) : fakePieceCid(bytes);
         pieces.set(cidString, { bytes: Buffer.from(bytes), original: Buffer.from(bytes) });
         const requested = Number.isInteger(options.copies) ? options.copies : 2;
         const made = Math.min(requested, state.providers);

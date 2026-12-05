@@ -15,14 +15,14 @@ import {
   createFilecoinStorage, signFilecoinConsent, checkFilecoinConsent, filecoinConsentCanonical, assertFilecoinNetwork, describeFilecoinCopies,
   FILECOIN_CONSENT_SPEC, FILECOIN_NETWORKS, MIN_UPLOAD_SIZE, MAX_UPLOAD_SIZE, MAINNET_REFUSED,
 } from '../src/adapters/storage-filecoin.mjs';
-import { parsePieceCidV2, pieceCidClaimsSize, readUvarint } from '../src/piece-cid.mjs';
+import { parsePieceCidV2, pieceCidClaimsSize, readUvarint, pieceCidOf, fr32Pad, zeroPieceRoot } from '../src/piece-cid.mjs';
 import { signConsent as signSwarmConsent, createSwarmStorage } from '../src/adapters/storage-swarm.mjs';
 import { cidOfBytes, base32Encode } from '../src/cid.mjs';
 import { classify, makeSource } from '../src/copies.mjs';
 import { createMemStorage, createCountingStorage } from '../src/index.mjs';
 import { realCapsule } from '../src/capsule-bridge.mjs';
 import { generateOwnerKeys } from '../src/capsule-bridge.mjs';
-import { startFakeSynapse, fakePieceCid } from './helpers/fake-synapse.mjs';
+import { startFakeSynapse, fakePieceCid, wrongRootPieceCid } from './helpers/fake-synapse.mjs';
 import { startFakeBee } from './helpers/fake-bee.mjs';
 import { closeWorld, makeWorld, wakeA } from './helpers/world.mjs';
 import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
@@ -80,6 +80,27 @@ describe('piece-cid.mjs — PieceCID v2 parser held to FRC-0069\'s own test case
     assert.throws(() => parsePieceCidV2('b' + base32Encode(Buffer.concat([good, Buffer.from([0])]))), /consume the rest/, 'trailing bytes');
     assert.throws(() => parsePieceCidV2('b' + base32Encode(Buffer.from([0x01, 0x55, 0x91, 0x20, 0x23, 0xff, 0x00, 0x02, ...Buffer.alloc(32)]))), /minimally/, 'a padding varint with a redundant zero byte');
     assert.throws(() => readUvarint(Buffer.alloc(10, 0x80), 0), /9 bytes/);
+  });
+  test('pieceCidOf (CommP: fr32 + sha256-trunc254 tree) reproduces EVERY payload case of the FRC, and the two empty-piece roots', () => {
+    const seq = (n, f) => Buffer.from(Array.from({ length: n }, (_, i) => f(i)));
+    const q = (i) => Math.floor(i / 127);
+    const cases = [
+      [Buffer.alloc(0), 'bafkzcibcp4bdomn3tgwgrh3g532zopskstnbrd2n3sxfqbze7rxt7vqn7veigmy'],
+      [Buffer.alloc(1, 1), 'bafkzcibcpyba3vw24qoc65kvaeuvst5witskqqwpv6zrniwvsmq6hch6qsq6yly'],
+      [Buffer.alloc(64, 1), 'bafkzcibch4beda6pru25m2g5kbvsnsj3za7le45vcauwicz2wsmjs43q3dajkpy'],
+      [Buffer.alloc(65, 1), 'bafkzcibchybkmpf2ifpzvzxjq4hxunlb6hsgyy4tladusdjlvykymhwpdifkkny'],
+      [Buffer.alloc(127), 'bafkzcibcaabdomn3tgwgrh3g532zopskstnbrd2n3sxfqbze7rxt7vqn7veigmy'],
+      [Buffer.alloc(128), 'bafkzcibcpybwiktap34inmaex4wbs6cghlq5i2j2yd2bb2zndn5ep7ralzphkdy'],
+      [seq(508, q), 'bafkzcibcaaces3nobte6ezpp4wqan2age2s5yxcatzotcvobhgcmv5wi2xh5mbi'],                                   // 127 × 0s, 1s, 2s, 3s
+      [seq(1016, (i) => (i < 508 ? q(i) : 0)), 'bafkzcibcaac542av3szurbbscwuu3zjssvfwbpsvbjf6y3tukvlgl2nf5rha6pa'],          // … then 127 × 4 zeros
+      [seq(512, (i) => (i < 508 ? q(i) : 0)), 'bafkzcibd7abqlxticxolgseegik2stpfgkkuwyf6kufex3doorkvmzpjuxwe4dz4'],
+      [seq(513, (i) => (i < 508 ? q(i) : 0)), 'bafkzcibd64bqlxticxolgseegik2stpfgkkuwyf6kufex3doorkvmzpjuxwe4dz4'],
+    ];
+    for (const [bytes, want] of cases) assert.equal(pieceCidOf(bytes), want, `${bytes.length} bytes`);
+    assert.equal(parsePieceCidV2('bafkzcibcaapao7s73y24kcutaosvacpdjgfe5pw76ooefnyqw4ynr3d2y6x2mpq').root, zeroPieceRoot(30), 'the empty 32 GiB piece');
+    assert.equal(parsePieceCidV2('bafkzcibcaap6mqafu276g53zko4k23xzh4h4uecjwicbmvhsuqi7o4bhthhm4aq').root, zeroPieceRoot(31), 'the empty 64 GiB piece');
+    assert.equal(fr32Pad(Buffer.alloc(127, 0xff)).toString('hex'), ('ff'.repeat(31) + '3f').repeat(4), 'four 254-bit runs, two zero bits on top of each field');
+    assert.throws(() => fr32Pad(Buffer.alloc(100)), /127-byte blocks/);
   });
 });
 
@@ -219,6 +240,12 @@ describe('the adapter on the fake: round trip, the 127-byte floor, honest index,
       assert.match((await rejectsCode(ad.put(P(), bytes), 'put_failed')).message, re, why);
       assert.equal(await ad.has(P()), false, why);
     }
+    // a service that names bytes it does not hold (right size, wrong root): refused — and only `verifyPieceRoot: false` would believe it
+    const liar = startFakeSynapse({ lieAboutRoot: true });
+    const lied = createFilecoinStorage({ client: liar.client, gate: gateFor(keys) });
+    assert.match((await rejectsCode(lied.put(P(), obj(300)), 'put_failed')).message, /not the one these bytes make/);
+    assert.equal(await lied.has(P()), false);
+    assert.equal((await createFilecoinStorage({ client: liar.client, gate: gateFor(keys), verifyPieceRoot: false }).put(P(), obj(300))).bytes, 300, 'the opt-out skips only the recomputation');
     // something that only looks like bytes is refused before any call (the 68,182,605,824-byte ceiling itself is too big to allocate in a test: it is pinned to FRC-0069's 64 GiB vector above)
     const big = startFakeSynapse();
     const fcb = createFilecoinStorage({ client: big.client, gate: gateFor(keys) });
@@ -448,8 +475,21 @@ describe('mutation twins — break one line in a throw-away copy, the same prope
   test('twin 6: drop the PieceCID size check → an answer naming another piece would be recorded as stored (red)', async () => {
     const m = await mutant('adapters/storage-filecoin.mjs', "if (pc.dataSize !== payload.length) throw new ReserveError('put_failed', 'filecoin upload: the PieceCID claims another size than the bytes sent');", '');
     const lying = { chain: { id: 314159 }, storage: { upload: async () => ({ pieceCid: fakePieceCid(obj(999)), copies: [{ providerId: 1n, dataSetId: 1n, pieceId: 1n }] }), download: async () => new Uint8Array(0) } };
-    assert.equal((await m.createFilecoinStorage({ client: lying, gate: gateFor(keys) }).put(P(), obj(300))).bytes, 300, 'mutant believes it');
-    await rejectsCode(createFilecoinStorage({ client: lying, gate: gateFor(keys) }).put(P(), obj(300)), 'put_failed');
+    // the root recomputation would catch this too, so it is switched off on BOTH sides: the size rule alone is judged
+    assert.equal((await m.createFilecoinStorage({ client: lying, gate: gateFor(keys), verifyPieceRoot: false }).put(P(), obj(300))).bytes, 300, 'mutant believes it');
+    await rejectsCode(createFilecoinStorage({ client: lying, gate: gateFor(keys), verifyPieceRoot: false }).put(P(), obj(300)), 'put_failed');
+  });
+  test('twin 10: drop the PieceCID recomputation → a service naming the right size but other bytes would be believed (red)', async () => {
+    const m = await mutant('adapters/storage-filecoin.mjs', "if (verifyPieceRoot !== false && pieceCidOf(payload) !== pc.string) throw new ReserveError('put_failed', 'filecoin upload: the PieceCID is not the one these bytes make');", '');
+    const liar = startFakeSynapse({ lieAboutRoot: true });
+    assert.equal((await m.createFilecoinStorage({ client: liar.client, gate: gateFor(keys) }).put(P(), obj(300))).pieceCid, wrongRootPieceCid(obj(300)), 'mutant records the lie');
+    await rejectsCode(createFilecoinStorage({ client: liar.client, gate: gateFor(keys) }).put(P(), obj(300)), 'put_failed');
+  });
+  test('twin 11: break one shift of fr32 → the FRC\'s 0-1-2-3 case no longer matches (red)', async () => {
+    const m = await mutant('piece-cid.mjs', 'out[o0 + 32 + m] = ((at(31 + m) >> 6) | (at(32 + m) << 2)) & 0xff;', 'out[o0 + 32 + m] = ((at(31 + m) >> 5) | (at(32 + m) << 3)) & 0xff;', 'piece-cid.mjs');
+    const data = Buffer.from(Array.from({ length: 508 }, (_, i) => Math.floor(i / 127)));
+    assert.notEqual(m.pieceCidOf(data), 'bafkzcibcaaces3nobte6ezpp4wqan2age2s5yxcatzotcvobhgcmv5wi2xh5mbi');
+    assert.equal(pieceCidOf(data), 'bafkzcibcaaces3nobte6ezpp4wqan2age2s5yxcatzotcvobhgcmv5wi2xh5mbi');
   });
   test('twin 7: drop the padding check → a padded piece with a non-zero tail would pass as the object (red)', async () => {
     const m = await mutant('adapters/storage-filecoin.mjs', "if (e.padded_to !== undefined && buf.subarray(e.bytes).some((x) => x !== 0)) throw new ReserveError('integrity', 'filecoin copy: the padding is not zeros');", '');
