@@ -409,3 +409,20 @@ code.rk{display:block;padding:.8rem 1rem;background:#0f0b1d;border:1px solid #e8
 .doc-toc summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#f0d58f;font-weight:600}
 .doc-toc ol{margin:.3rem 0 0;padding-left:1.3rem;columns:1;font-size:.95rem}
 @media (min-width:760px){.doc-toc ol{columns:2}}
+
+/* the landing strip of a published door (tools/build-site.mjs --landing FILE renders it at the ohana:landing marker; site/ itself carries only the marker). Phone first:
+   one column, every link a ≥ 48 px button, no fixed widths, nothing may cover the words below (the frame audit runs over it). */
+.landing{position:relative;z-index:1;padding:1.6rem 0 1.2rem;background:#1b1530;border-bottom:1px solid rgba(232,196,118,.22)}
+.landing .wrap{text-align:left}
+.landing h2{margin:.15rem 0 .5rem;font-size:clamp(1.35rem,4.6vw,1.9rem);line-height:1.2}
+.landing .lede{margin:0 0 1rem}
+.landing-try{list-style:none;margin:0 0 1rem;padding:0;display:grid;gap:.8rem}
+.landing-try li{background:#231b40;border:1px solid rgba(232,196,118,.25);border-radius:14px;padding:.85rem}
+.landing-try .btn{width:100%}
+.landing-try p{margin:.55rem 0 0;font-size:.92rem;line-height:1.45;color:#d9cfa8}
+.landing-try strong{color:#f0d58f;font-weight:600}
+.landing-links{list-style:none;margin:0 0 .9rem;padding:0;display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))}
+.landing-links .btn{width:100%;font-size:.95rem;padding-inline:.8rem}
+.landing .credit{margin:.4rem 0 0;font-size:.92rem;color:#e9dfb9}
+.landing .machines{margin:.25rem 0 0;font-size:.85rem;color:#bdb08a}
+@media (min-width:52rem){.landing-try{grid-template-columns:repeat(3,1fr)}}

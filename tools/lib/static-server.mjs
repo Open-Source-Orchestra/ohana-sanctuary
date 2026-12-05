@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// A tiny static file server for the preview site (dev + tests): loopback only, `nosniff` like the hosted preview (so a wrong MIME type
+// A tiny static file server for the preview site (dev + tests): loopback only, optionally under a path prefix ({ prefix: '/sanctuary/' } — the root 404s, as on a host whose root is another site), `nosniff` like the hosted preview (so a wrong MIME type
 // fails here, not on the phone) and, with { headers: HOSTED_HEADERS }, the host's frame-ancestors / COOP / referrer headers, Range support for audio, no directory listings, no path escapes, dot-files are 404 (as on the host).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -19,8 +19,9 @@ const TYPES = {
 };
 
 /** @returns {Promise<{url:string, port:number, requests:string[], close():Promise<void>}>} */
-export async function startServer(root, { port = 18440, host = '127.0.0.1', maxPort = 18449, extra = null, headers = {} } = {}) {
+export async function startServer(root, { port = 18440, host = '127.0.0.1', maxPort = 18449, extra = null, headers = {}, prefix = '/' } = {}) {
   const base = resolve(root);
+  if (!/^\/(?:[^/]+\/)*$/.test(prefix)) throw new Error('static-server: prefix must be "/" or "/folder/" (ending in a slash)');
   const requests = [];
   const server = createServer(async (req, res) => {
     try {
@@ -30,6 +31,11 @@ export async function startServer(root, { port = 18440, host = '127.0.0.1', maxP
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { allow: 'GET, HEAD' }).end(); return; }
       let p;
       try { p = decodeURIComponent(u.pathname); } catch { res.writeHead(400).end(); return; }
+      if (prefix !== '/') { // a path-prefixed deploy (a project site under a domain whose root is another site): only the prefix is ours, the root is not us → 404
+        if (p + '/' === prefix) { res.writeHead(301, { location: prefix + (u.search || '') }).end(); return; }
+        if (!p.startsWith(prefix)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' }).end('not found (outside the site prefix)'); return; }
+        p = '/' + p.slice(prefix.length);
+      }
       if (p.includes('\0') || p.split('/').some((s) => s.startsWith('.'))) { res.writeHead(404, { 'content-type': 'text/plain' }).end('not found'); return; }
       let file = normalize(join(base, p));
       if (file !== base && !file.startsWith(base + sep)) { res.writeHead(403).end(); return; }

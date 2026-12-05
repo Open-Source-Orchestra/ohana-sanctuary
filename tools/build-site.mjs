@@ -9,6 +9,12 @@
 //   node tools/build-site.mjs                   build in place (site/), origin from tools/preview-origin.txt or $OHANA_SITE_ORIGIN
 //   node tools/build-site.mjs --check           exit 1 (and say what) when anything under site/ is stale against its sources
 //   node tools/build-site.mjs --out DIR --origin https://…   copy site/ to DIR and build there (what tools/stage-preview.sh does; site/ stays untouched)
+//   … --out DIR --origin https://host --base /sanctuary/     build a copy that is served under a PATH PREFIX (a GitHub Pages project site, a sub-folder of a
+//                                                            domain): the door's frame tag, dataset and door links carry the prefix (the kit's own site.base;
+//                                                            every other reference of the page is already relative). --out only — site/ itself is the root build.
+//   … --indexable                                            leave out <meta name="robots" content="noindex"> (a real door, blessed to be found) — --out only
+//   … --landing FILE.json                                    render the landing strip (renderLanding below) at <!-- ohana:landing --> of index.html — --out only;
+//                                                            the strip's words and links come from FILE, never from this repository, so a fork's door says its own
 //
 // Managed (regenerated, never hand-edited): site/vendor/**  site/previews/**  site/data/vectors/**  site/data/chains.json  site/licenses/**
 //   site/blueprint/**  site/spec/**  site/frames/**  site/ohana.config.json  site/NOTICE-ohana-sanctuary  and the <!-- ohana:frame --> block of every page.
@@ -140,8 +146,7 @@ function docPage(doc, md, ctx) {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${SITE_CSP}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<meta name="color-scheme" content="dark">
+${ctx && ctx.indexable ? '' : '<meta name="robots" content="noindex">\n'}<meta name="color-scheme" content="dark">
 <title>${esc(doc.title)} · ʻOhana Sanctuary Kit (alpha preview)</title>
 <link rel="stylesheet" href="${up}css/site.css">
 </head>
@@ -170,7 +175,47 @@ ${toc ? `  <nav class="doc-toc" aria-label="On this page"><details><summary>On t
 }
 
 // ── the whole build ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-async function collect(targetDir, origin) {
+export const BASE_RE = /^\/(?:(?!\.+\/)[a-z0-9._-]+\/)*$/;   // "/" or "/folder/" or "/a/b/": lower-case, each segment ends in a slash, no dot-only segment
+export const LANDING_MARK = '<!-- ohana:landing -->';
+const esca = (s) => esc(String(s ?? ''));
+const safeHref = (h) => { const v = String(h ?? ''); if (/^(#[A-Za-z0-9_-]+|https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[^\s"'<>]*)?|(?!\/)[a-z0-9._/-]+\/?(?:#[A-Za-z0-9_-]+)?)$/.test(v)) return v; throw new Error('build-site: landing link refused (only #anchor, https://…, or a relative path): ' + v.slice(0, 80)); };
+/** The landing strip: plain HTML, no script, no style attribute, every text escaped, every link checked (an https link gets rel=noopener; nothing opens a new window). */
+export function renderLanding(spec) {
+  if (!spec || typeof spec !== 'object') throw new Error('build-site: --landing needs a JSON object');
+  for (const k of ['kicker', 'title', 'lede', 'credit', 'machines']) if (typeof spec[k] !== 'string' || !spec[k].trim()) throw new Error('build-site: landing.' + k + ' must be a non-empty string');
+  if (!Array.isArray(spec.tries) || !spec.tries.length || !Array.isArray(spec.links) || !spec.links.length) throw new Error('build-site: landing.tries and landing.links must be non-empty arrays');
+  const tries = spec.tries.map((t) => `      <li><a class="btn primary" href="${esca(safeHref(t.href))}">${esca(t.emoji || '')} ${esca(t.label)}</a>
+        <p><strong>What you see:</strong> ${esca(t.see)}</p>
+        <p><strong>What is synthetic:</strong> ${esca(t.synthetic)}</p></li>`).join('\n');
+  const links = spec.links.map((l) => { const h = safeHref(l.href); const ext = /^https:/.test(h); return `      <li><a class="btn" href="${esca(h)}"${ext ? ' rel="noopener noreferrer"' : ''}>${esca(l.label)}</a></li>`; }).join('\n');
+  return `<section class="landing" id="landing" aria-labelledby="landing-h">
+  <div class="wrap">
+    <p class="kicker">${esca(spec.kicker)}</p>
+    <h2 id="landing-h">${esca(spec.title)}</h2>
+    <p class="lede">${esca(spec.lede)}</p>
+    <ol class="landing-try" aria-label="Three things to try">
+${tries}
+    </ol>
+    <ul class="landing-links" aria-label="Around this build">
+${links}
+    </ul>
+    <p class="credit">${esca(spec.credit)}</p>
+    <p class="machines">${esca(spec.machines)}</p>
+  </div>
+</section>`;
+}
+const NOINDEX_LINE = /^<meta name="robots" content="noindex">\n/m;
+export function publishPage(html, rel, { indexable = false, landing = null } = {}) {
+  let h = html;
+  if (indexable) h = h.replace(NOINDEX_LINE, '');
+  if (landing && rel === 'index.html') {
+    if (!h.includes(LANDING_MARK)) throw new Error('build-site: index.html has no ' + LANDING_MARK + ' marker for the landing strip');
+    h = h.replace(LANDING_MARK, () => renderLanding(landing));
+  }
+  return h;
+}
+
+async function collect(targetDir, origin, { base = '/', indexable = false, landing = null } = {}) {
   const out = new Outputs();
 
   // 1 · the Door Kit: the same pure generators the wizard imports — also the generators of THIS site's own door
@@ -228,9 +273,9 @@ async function collect(targetDir, origin) {
     if (!f.endsWith('.html')) continue;
     const top = f.split('/')[0];
     if (['vendor', 'previews', 'qa', 'node_modules'].includes(top) || MANAGED_DIRS.some((d) => f.startsWith(d + '/'))) continue;
-    pages.set(f, rdt(join(targetDir, f)));
+    pages.set(f, publishPage(rdt(join(targetDir, f)), f, { indexable, landing }));
   }
-  for (const d of DOCS) pages.set(d.dest, docPage(d, rdt(join(REPO, d.src)), {}));
+  for (const d of DOCS) pages.set(d.dest, docPage(d, rdt(join(REPO, d.src)), { indexable }));
 
   // 8 · dogfood: the site is a door. Its own config, dataset, NOTICE, the vendored frame and the one <script> tag come from buildKit.
   const frameAssets = new Map();
@@ -241,7 +286,7 @@ async function collect(targetDir, origin) {
   const cfgIn = {
     spec: kit.SPEC,
     site: {
-      name: 'ʻOhana Sanctuary Kit — alpha preview', origin, emoji: '🛕', accent: '#e8c476', languages: ['en'], dir: '.',
+      name: 'ʻOhana Sanctuary Kit — alpha preview', origin, emoji: '🛕', accent: '#e8c476', languages: ['en'], dir: '.', base,
       description: 'A staged alpha preview of the ʻOhana Sanctuary Kit: a door, a bell, a home for agents and a gift rail on every chain — synthetic data only.',
       ignore: IGNORE_FOR_FRAME,
     },
@@ -312,13 +357,18 @@ async function main() {
   if (!origin) { console.error('build-site: no origin — pass --origin https://… or write tools/preview-origin.txt'); process.exit(2); }
   const check = flag('--check');
   if (check && outDir) { console.error('build-site: --check works on site/ only'); process.exit(2); }
+  const base = opt('--base') || '/';
+  if (!BASE_RE.test(base)) { console.error('build-site: --base must look like /folder/ (lower-case, ending in a slash); got ' + JSON.stringify(base)); process.exit(2); }
+  const indexable = flag('--indexable');
+  const landing = opt('--landing') ? JSON.parse(rdt(resolve(opt('--landing')))) : null;
+  if ((base !== '/' || indexable || landing) && !outDir) { console.error('build-site: --base, --indexable and --landing build a COPY: pass --out DIR (site/ itself stays the root, noindex, no strip)'); process.exit(2); }
   if (outDir) {
     if (outDir === SITE || outDir.startsWith(SITE + sep) || SITE.startsWith(outDir + sep)) { console.error('build-site: --out must be outside site/'); process.exit(2); }
     rmSync(outDir, { recursive: true, force: true });
     mkdirSync(outDir, { recursive: true });
     for (const n of readdirSync(SITE)) if (!SKIP_COPY.has(n)) cpSync(join(SITE, n), join(outDir, n), { recursive: true });
   }
-  const { out, notes, warnings } = await collect(target, origin);
+  const { out, notes, warnings } = await collect(target, origin, { base, indexable, landing });
   const manifest = JSON.stringify(manifestOf(out), null, 2) + '\n';
   out.put('vendor/MANIFEST.json', manifest);
   const changes = purgeAndWrite(target, out, { dry: check });
