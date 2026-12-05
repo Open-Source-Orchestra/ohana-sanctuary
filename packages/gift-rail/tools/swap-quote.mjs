@@ -7,7 +7,7 @@
 // Without OHANA_LIVE=1 and without --offline it prints what it WOULD ask and exits 2: nothing leaves this machine by accident.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASE, BASE_PUBLIC_RPCS } from '../src/swap/addresses.mjs';
 import { quoteExactInputSingle, rpcSource, quoteCalldata, USER_AGENT } from '../src/swap/quote.mjs';
 import { routerSplit } from '../src/swap/split.mjs';
@@ -75,4 +75,5 @@ async function main() {
     process.stdout.write(`evidence → ${evidence}\n`);
   }
 }
-main().catch((e) => { process.stderr.write(`refused: ${e.code || e.name}: ${e.message}\n`); process.exitCode = 1; });
+// run only as a command (the tests import `recordedSource` from here without running anything)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { process.stderr.write(`refused: ${e.code || e.name}: ${e.message}\n`); process.exitCode = 1; });

@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "b923adb97b561fd2ecace2803800039522357c02",
+    "head": "a3870d0f3b15f6bb7135d01f62db734c7da8ad4d",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
@@ -41,7 +41,7 @@
     ],
     "text_files": 799,
     "binary_files": 46,
-    "findings": 3,
+    "findings": 1,
     "excused_by_allowlist": 176,
     "stale_allowlist_entries": 0
   },
@@ -52,16 +52,6 @@
         "file": "docs/STATUS.md",
         "line": 27,
         "rule": "private-path"
-      },
-      {
-        "file": "packages/gift-rail/test/swap.test.mjs",
-        "line": 121,
-        "rule": "email"
-      },
-      {
-        "file": "packages/gift-rail/test/swap.test.mjs",
-        "line": 121,
-        "rule": "secret"
       }
     ],
     "latest_scan_findings_after": 0

@@ -118,7 +118,9 @@ test('swap · a source never sends anything but eth_chainId / eth_blockNumber / 
   const s = swap.rpcSource('https://mainnet.base.org', { fetchImpl: async () => { throw new Error('must not be reached'); } });
   await assert.rejects(s.request('eth_sendTransaction', [{}]), (e) => e.code === 'not_read_only');
   await assert.rejects(s.request('eth_sendRawTransaction', ['0x']), (e) => e.code === 'not_read_only');
-  for (const bad of ['http://mainnet.base.org', 'https://user:[private]', 'https://127.0.0.1:8545', 'https://10.0.0.2', 'https://localhost', 'not a url']) assert.throws(() => swap.rpcSource(bad), TypeError, bad);
+  for (const bad of ['http://mainnet.base.org', 'https://127.0.0.1:8545', 'https://10.0.0.2', 'https://localhost', 'not a url']) assert.throws(() => swap.rpcSource(bad), TypeError, bad);
+  const withCredentials = new URL('https://mainnet.base.org'); withCredentials.username = 'someone'; withCredentials.password = 'something';   // built here, never typed as a URL literal (law L18)
+  assert.throws(() => swap.rpcSource(withCredentials.href), TypeError, 'credentials in the URL are refused');
   const p = swap.providerSource({ request: async ({ method }) => method }, 'wallet');
   assert.equal(await p.request('eth_chainId', []), 'eth_chainId');
   assert.throws(() => p.request('eth_sendTransaction', [{}]), (e) => e.code === 'not_read_only');
