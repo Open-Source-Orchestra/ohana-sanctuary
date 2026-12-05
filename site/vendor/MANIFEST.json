@@ -497,8 +497,8 @@
       "source": "packages/gift-rail/src/swap/quote.mjs"
     },
     "vendor/gift-rail/swap/simulate.mjs": {
-      "sha256": "63117fd6272974779e328611e8c22f05bdb005cbf8e221d8a5cb79ca7bfff18a",
-      "bytes": 11377,
+      "sha256": "8960189f4371fccae49373d9d7b08f66bce44b0dd8cc62e9635e6d0014833a47",
+      "bytes": 13634,
       "source": "packages/gift-rail/src/swap/simulate.mjs"
     },
     "vendor/gift-rail/swap/split.mjs": {

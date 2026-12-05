@@ -105,6 +105,34 @@ export function judgeSimulation({ result, tx, from, maxDeadlineAheadS = MAX_DEAD
   return v;
 }
 
+/**
+ * AFTER the giver's wallet sent it: the pure judge of a real receipt (eth_getTransactionReceipt's result) of a gift to `payees` → { ok, problems, usdcOut, split, block }.
+ * The same transfer rules as a rehearsal (one USDC transfer into the router, three out of it in the order artist · steward · even gift, exactly routerSplit,
+ * nothing else); a receipt carries no balances and no ETH trace, so those two checks belong to the rehearsal only.
+ */
+export function judgeReceipt({ receipt, payees } = {}) {
+  const problems = []; const v = { ok: false, problems, usdcOut: null, split: null, block: null };
+  if (!receipt || typeof receipt !== 'object') { problems.push('no receipt'); return v; }
+  if (receipt.status !== '0x1') problems.push('the transaction failed on chain (status ' + receipt.status + ')');
+  if (!sameAddress(receipt.to, BASE.universalRouter)) problems.push('the transaction was not sent to Uniswap\'s Universal Router');
+  try { v.block = BigInt(receipt.blockNumber); } catch { problems.push('the receipt has no block number'); }
+  const router = BASE.universalRouter;
+  const usdc = transfersOf(receipt.logs, BASE.usdc);
+  const into = usdc.filter((t) => sameAddress(t.to, router) && !sameAddress(t.from, router));
+  const out = usdc.filter((t) => sameAddress(t.from, router));
+  const stray = usdc.filter((t) => !sameAddress(t.to, router) && !sameAddress(t.from, router));
+  if (into.length !== 1 || out.length !== 3 || stray.length) { problems.push(`expected 1 USDC transfer in and 3 out of the router, saw ${into.length} in, ${out.length} out, ${stray.length} elsewhere`); return v; }
+  const T = into[0].amount; v.usdcOut = T;
+  const keys = ['artist', 'steward', 'even'];
+  keys.forEach((k, i) => { if (!payees || !sameAddress(out[i].to, payees[k])) problems.push(`transfer ${i + 1} went to ${out[i].to}, not to the configured ${k}`); });
+  v.split = { artist: out[0].amount, steward: out[1].amount, even: out[2].amount };
+  const predicted = routerSplit(T);
+  for (const k of keys) if (v.split[k] !== predicted[k]) problems.push(`${k} received ${v.split[k]}, the router's arithmetic predicts ${predicted[k]}`);
+  for (const p of splitProblems(T, v.split)) problems.push(p);
+  v.ok = problems.length === 0;
+  return v;
+}
+
 /** every source's verdict must pass, and there must be at least `minSources` of them → { ok, verdicts, problems } */
 export function judgeAll({ runs, tx, from, minSources = 2, maxDeadlineAheadS } = {}) {
   const list = Array.isArray(runs) ? runs : [];

@@ -209,3 +209,29 @@ test('WALLET SDK rule: wallets come from EIP-6963 discovery only — no MetaMask
   }
   assert.match(RAIL, /eip6963|EIP-6963/);
 });
+
+// ── after the send: the receipt judge (tools/swap-receipt.mjs) on a receipt made of the recorded rehearsal's own logs ─────────────────
+import { judgeReceipt } from '../src/swap/simulate.mjs';
+import { checkReceipt, RECEIPT_METHODS } from '../tools/swap-receipt.mjs';
+const receiptOf = (g, i = 0) => ({ status: '0x1', to: BASE.universalRouter, blockNumber: g.runs[i].result[0].number, logs: clone(execOf(g.runs[i].result).logs).filter((l) => l.address.toLowerCase() !== '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee') });
+test('the receipt judge passes the rehearsal\'s own transfers and refuses a failed, misdirected or mis-split receipt', async () => {
+  const g = (await gifts())[1];
+  const ok = judgeReceipt({ receipt: receiptOf(g), payees: REC.payees });
+  assert.equal(ok.ok, true, ok.problems.join(' | ')); assert.deepEqual(ok.split, routerSplit(ok.usdcOut));
+  assert.equal(judgeReceipt({ receipt: { ...receiptOf(g), status: '0x0' }, payees: REC.payees }).ok, false);
+  assert.equal(judgeReceipt({ receipt: { ...receiptOf(g), to: BASE.usdc }, payees: REC.payees }).ok, false);
+  assert.match(judgeReceipt({ receipt: receiptOf(g), payees: { ...REC.payees, steward: REC.payees.even, even: REC.payees.steward } }).problems.join(' | '), /not to the configured steward/);
+  const r = receiptOf(g); const s = r.logs.find((x) => x.topics[2] === topic(REC.payees.steward)); s.data = '0x' + (BigInt(s.data) + 1n).toString(16);
+  assert.equal(judgeReceipt({ receipt: r, payees: REC.payees }).ok, false);
+});
+test('tools/swap-receipt.mjs reads only (eth_chainId, eth_getTransactionReceipt), needs two sources that agree, and refuses a bad hash before any network', async () => {
+  assert.deepEqual([...RECEIPT_METHODS], ['eth_chainId', 'eth_getTransactionReceipt']);
+  const g = (await gifts())[1]; const rc = receiptOf(g);
+  const fake = (variant) => async (url, init) => { const b = JSON.parse(init.body); const result = b.method === 'eth_chainId' ? '0x2105' : (url.includes('b.example') && variant ? variant(clone(rc)) : rc); return { ok: true, json: async () => ({ jsonrpc: '2.0', id: b.id, result }) }; };
+  const urls = ['https://a.example', 'https://b.example'];
+  const tx = '0x' + 'ab'.repeat(32);
+  assert.equal((await checkReceipt({ tx, payees: REC.payees, urls, fetchImpl: fake() })).ok, true);
+  const dis = await checkReceipt({ tx, payees: REC.payees, urls, fetchImpl: fake((r) => { r.logs.pop(); return r; }) });
+  assert.equal(dis.ok, false); assert.match(dis.problems[0], /different receipts/);
+  await assert.rejects(checkReceipt({ tx: '0x1234', payees: REC.payees, urls, fetchImpl: () => { throw new Error('network touched'); } }), /transaction hash/);
+});
