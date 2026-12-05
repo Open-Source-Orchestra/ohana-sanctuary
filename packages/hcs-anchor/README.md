@@ -22,7 +22,7 @@ ohatag/0.1 rested sha256:393c88cd64df790457b5d54240b24bfe2dc30d99b117f637ed57afd
 
 `<network>` is `testnet` or `mainnet`. The mirror-node REST API is documented at https://docs.hedera.com/api-reference/topics/list-topic-messages-by-id; the message body is base64 — decode it and you see the line above.
 
-**No topic of the ʻohana exists yet** (status at the time of writing; see "Evidence" below once sysadmin has run the two commands). Until a topic id is written there, this README names the pattern, not a page.
+**A topic of the ʻohana exists on testnet since 5 Dec 2026:** `0.0.11738114` — https://hashscan.io/testnet/topic/0.0.11738114 (see "Evidence" below). Mainnet has never been written.
 
 ## Layout
 
@@ -113,12 +113,26 @@ Offline by default: the mirror is a loopback HTTP server that speaks the real RE
 
 * **Proven offline:** the envelope (both languages, shared vectors — which caught a real divergence: Python's `$` matched before a trailing newline, so `"rested\n"` was a valid kind there; fixed with `\Z`), the read-back and its verdicts, the mainnet gate, the operator rules, the Reserve hook, the CLI, the SDK call shape against a fake.
 * **Proven live, keyless:** mainnet mirror reads of a public topic (4 Dec and 5 Dec 2026); the 4 Dec evidence is in `verify/receipts/live-read-2026-12-04.json`.
-* **Not yet done — needs the funded testnet account (sysadmin's hands, the key in his vault):** `topic-create` and the live anchor. The code path is written against the documented SDK API and exercised against a fake; it has **not executed against the network** as of this writing. When it has, the topic id, the HashScan link and the mirror JSON go under "Evidence" below — not before.
+* **Proven live, with the operator key (5 Dec 2026, 02:06Z; the key read from a 0600 file in the operator's vault and never printed):** `topic-create` and two `anchor` runs on **testnet**, then a keyless `verify` that read them back → `ANCHORED`. The record is `verify/receipts/live-anchor-2026-12-05.json`; the facts are under "Evidence" below. The receipts anchored are **synthetic** (the fixtures' chain), not a real agent's.
 * **Never:** a mainnet write (refused by default, two signals needed, none given).
 
 ## Evidence
 
-_(empty until the two commands above have been run; sysadmin fills this with the topic id, the HashScan URL and the mirror-node JSON of the anchors, each with its own consensus timestamp)_
+From `verify/receipts/live-anchor-2026-12-05.json` (recorded 2026-12-05T02:06:55Z). **Network: testnet. Mainnet: never written.** Nothing in this section is secret; the operator's key never left its vault.
+
+| what | value |
+|---|---|
+| topic | `0.0.11738114` · submit key = the operator key (only the operator may write) · **no admin key** (nobody, the ʻohana included, can alter or delete it) |
+| HashScan | https://hashscan.io/testnet/topic/0.0.11738114 |
+| operator account | `0.0.11345896` (pays the network's fee for its own messages in HBAR; nothing of anyone else's passes through it) |
+| `topic-create` transaction | `0.0.11345896@1796436326.794341235` · status `SUCCESS` · memo `ohatag/0.1 receipt anchors - Ohana Sanctuary (Open Source Orchestra)` |
+| anchor 1 · sequence 1 | `ohatag/0.1 rested sha256:0ca9ec77778f40c235242a5ca1c23d8ffdae1450d9839a41fd9d91e24f816fd7` (89 bytes) · transaction `0.0.11345896@1796436336.676303421` · consensus `1796436342.897315572` · https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11738114/messages/1 |
+| anchor 2 · sequence 2 | `ohatag/0.1 drill sha256:e43dc2069c21c1b6f0aa3c2d37e417911c0c7cf31ba8bd5d84a37f05c5b0f88b` (88 bytes) · transaction `0.0.11345896@1796436392.025443641` · consensus `1796436396.777005289` · https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11738114/messages/2 |
+| keyless `verify` (sha256 `e43dc206…b0f88b`, kind `drill`) | verdict **`ANCHORED`** · scanned 2 messages, window not truncated (oldest 1, newest 2) · one anchor found at sequence 2, consensus `1796436396.777005289`, payer `0.0.11345896` |
+
+Both anchored receipts are **synthetic** (the fixtures' receipt chain), which is the point of a testnet run: the path is proven end to end with no real agent's memory anywhere near it. The verifier's own note stands: *an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload.*
+
+Re-read it yourself, keyless: `node bin/ohana-anchor.mjs verify --topic 0.0.11738114 --receipt <any receipts.jsonl>` — a receipt that was never anchored there answers `NOT_FOUND_IN_WINDOW`, never a verdict about an unscanned topic. Or decode the base64 `message` at the mirror URLs above and read the lines.
 
 ## Credit
 
