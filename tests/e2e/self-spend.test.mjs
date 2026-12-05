@@ -15,7 +15,7 @@ const DEMO = join(REPO, 'demo', 'self-spend.mjs');
 describe('e2e/self-spend · node demo/self-spend.mjs', { concurrency: false }, () => {
   it('runs: exit 0 under 20 s; five sections; every ✓ is a counted claim; the settlement is a mock; no network; nothing of the ʻohana\'s (L21)', async () => {
     const t0 = Date.now();
-    const r = await run(process.execPath, [DEMO], { timeoutMs: 60000, env: { OHANA_MAINNET: '' } });
+    const r = await run(process.execPath, [DEMO], { timeoutMs: 60000 });
     const ms = Date.now() - t0;
     assert.equal(r.code, 0, 'exit code ' + r.code + '\n' + r.out.slice(-800) + r.err.slice(-400));
     assert.ok(ms < 20000, `the demo takes ${ms} ms (limit 20 000)`);

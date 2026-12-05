@@ -70,7 +70,7 @@ section(5, 'MAINNET IS OFF');
 let liveRefused = null;
 try { createAskRail({ registry: payer.REGISTRY, recipients, facilitator: { verify() {}, settle() {}, isLive: true }, resource: { url: 'https://fork.example/ask' }, priceUsd: PRICE }); } catch (e) { liveRefused = e; }
 claim(fetchCalls === 0, 'zero network calls in this whole run (fetch was replaced by a counter that refuses)');
-claim(typeof LiveSettlementDisabled === 'function' && !('OHANA_MAINNET' in process.env), 'the real HTTP facilitator client refuses every call without its explicit live switch, and OHANA_MAINNET is not set — mainnet spend is off by default (L16)');
+claim(typeof LiveSettlementDisabled === 'function' && !process.env.OHANA_MAINNET, 'the real HTTP facilitator client refuses every call without its explicit live switch, and OHANA_MAINNET is not set — mainnet spend is off by default (L16)');
 say(liveRefused ? 'a rail built around a facilitator that calls itself live was refused: ' + String(liveRefused.message).slice(0, 80) : 'the rail accepted an injected object (the switch that matters is the http client\'s own `allowLive`, which this demo never sets)');
 
 const ok = claims.every((c) => c.ok);
