@@ -36,6 +36,9 @@ export function cliTable({ dir }) {
     { id: 'gift-sign', cmd: process.execPath, base: [gift('gift-sign.mjs')], sub: ['statement', '--artist', 'Example Owner', '--origin', 'https://aria-door.example.org', '--evm', addr], src: 'packages/gift-rail/tools/gift-sign.mjs', anchor: /^const FORBIDDEN_FLAGS/m },
     { id: 'gift-manifests', cmd: process.execPath, base: [gift('gift-manifests.mjs')], sub: ['--manifest', join(dir, 'artist.json'), '--origin', 'https://aria-door.example.org'], src: 'packages/gift-rail/tools/gift-manifests.mjs', anchor: /^const val = /m },
     { id: 'ohana-anchor', cmd: process.execPath, base: [ANCHOR_BIN], sub: ['dry-run', '--sha256', '0'.repeat(64), '--kind', 'rested'], src: 'packages/hcs-anchor/bin/ohana-anchor.mjs', anchor: /assertArgvHygiene\(argv\);/ },
+    // the OWNER-run tools of top-level tools/ that read a payer key from a 0600 file (PAʻA round 2, X5 · 5 Dec 2026): same law, same matrix; nothing reaches a network (refused first)
+    { id: 'swarm-x402', cmd: process.execPath, base: [join(REPO, 'tools', 'swarm-x402.mjs')], sub: ['quote', '--depth', '18', '--hours', '720', '--gateway', 'http://127.0.0.1:9'], src: 'tools/swarm-x402.mjs', anchor: /^const SECRET_FLAG/m },
+    { id: 'filecoin-live', cmd: process.execPath, base: [join(REPO, 'tools', 'filecoin-live.mjs')], sub: ['--check-only'], src: 'tools/filecoin-live.mjs', anchor: /^const SECRET_FLAG/m },
   ];
 }
 

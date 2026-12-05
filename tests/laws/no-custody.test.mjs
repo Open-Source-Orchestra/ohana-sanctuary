@@ -59,10 +59,19 @@ const ALLOW = makeAllow([
   { paths: ['packages/gift-rail/src/rail.js'], re: /insufficient_balance/, why: 'an error NAME the card shows when the visitor\'s own wallet cannot cover a gift; nothing is kept' },
   { paths: ['packages/hcs-anchor/src/mainnet.mjs'], re: /^balance$/, why: 'the mainnet preflight (mainnet day, 6 Dec 2026) READS the operator account\'s own PUBLIC balance from a mirror node (GET /api/v1/accounts/{id}, keyless) to say whether it covers the fees of the plan; nothing is kept, moved, pooled or held — tested in packages/hcs-anchor/test/mainnet.test.mjs' },
   { paths: ['packages/gift-rail/src/swap/simulate.mjs'], re: /^balance$/, why: 'the field name of an eth_simulateV1 state override (5 Dec 2026, uniswap-first-gift): a SIMULATED ETH balance for a throwaway address inside a read-only rehearsal that commits nothing; nothing is kept' },
+  { paths: ['tools/filecoin-live.mjs'], re: /^(?:deposit|DEPOSIT_CAP|depositNeeded|depositAmount|walletBalance)$/, why: 'the OWNER-run Filecoin check (top-level tools/, read by this lint since PAʻA round 2 X5, 5 Dec 2026): the owner\'s deposit into the owner\'s OWN Filecoin Pay account through the SDK, capped and printed first, and a read of the owner\'s own wallet balance — nothing of anyone else is kept; mainnet double-locked; the key comes from a 0600 file (law L2)' },
   { paths: ['packages/hcs-anchor/src/anchor.mjs', 'packages/hcs-anchor/src/operator.mjs'], re: /^(?:privateKey|PrivateKey|PRIVATE_KEY|private_key)$/, why: 'the Hedera OPERATOR key (event week, 5 Dec 2026): it signs the ʻohana\'s OWN Consensus Service messages and pays the network fee for them (testnet by default; mainnet refused without two explicit signals); it moves nobody else\'s funds — no transfer, no allowance, no balance is kept; how it is read (a 0600 file or an fd, never argv) is law L2\'s and tested in packages/hcs-anchor/test/operator.test.mjs' },
 ]);
 /** The owner's CAPSULE keys (Ed25519 signing, X25519 recovery: `privateKey`, `secretKey`) live in packages/capsule-core, capsule-py and reserve: they encrypt and sign memory and move no funds (law L2 governs how they are read). The rule for the keys of FUNDS covers everything else. */
 const KEY_SCOPE = (rel) => !/^packages\/(?:capsule-core|capsule-py|reserve)\//.test(rel);
+
+/** top-level tools/** source files (.mjs/.js/.py), read like product code by this lint */
+function topLevelTools() {
+  const out = [];
+  const walk = (abs, rel) => { for (const n of readdirSync(abs, { withFileTypes: true })) { if (n.isDirectory()) { if (!/^(?:node_modules|__pycache__|\.)/.test(n.name)) walk(join(abs, n.name), rel + n.name + '/'); } else if (/\.(?:mjs|js|py)$/.test(n.name)) out.push({ rel: rel + n.name, text: readFileSync(join(abs, n.name), 'utf8') }); } };
+  walk(join(REPO, 'tools'), 'tools/');
+  return out;
+}
 
 /** The custody lint (pure): → [violation]. `py` = the ast reading of a Python file when the caller batched it. */
 export function lintCustody(rel, text, { py } = {}) {
@@ -92,6 +101,10 @@ describe('laws/no-custody (L1) — (a) static: no code that keeps, approves, dep
   it('L1 · product code holds no deposit / escrow / withdraw / balance-keeping code, no contract deployment, no allowance call, no raw transaction, no wallet key or seed — outside an explicit, used allowlist', () => {
     const files = productFiles({ filter: (rel) => !/\.(?:md|txt)$/.test(rel) });
     assert.ok(files.length > 200, 'the lint saw the product code: ' + files.length + ' files');
+    // …and the OWNER-run tools of top-level tools/ (they read a payer key from a 0600 file and can pay: PAʻA round 2, X5) — same lint, same allowlist
+    const tools = topLevelTools();
+    assert.ok(tools.some((f) => f.rel === 'tools/swarm-x402.mjs') && tools.some((f) => f.rel === 'tools/lib/payer-signer.mjs'), 'the lint saw tools/: ' + tools.length + ' files');
+    files.push(...tools);
     const py = pyAnalyze(files.filter((f) => fileKind(f.rel, f.text) === 'py').map(({ rel, text }) => ({ rel, text })));
     const all = files.flatMap((f) => lintCustody(f.rel, f.text, { py: py[f.rel] }));
     assert.deepEqual(ALLOW.stale().map((e) => e.why), [], 'a stale allowlist entry matched nothing: delete it');

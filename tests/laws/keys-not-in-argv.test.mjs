@@ -75,7 +75,7 @@ describe('laws/keys-not-in-argv (L2)', () => {
   });
 
   // ───────────────────────────────────────── every command line, every form ─────────────────────────────────────────
-  for (const id of ['ohana', 'reserve', 'bell', 'capsule', 'ohcap', 'pit-kit', 'gift-sign', 'gift-manifests']) {
+  for (const id of ['ohana', 'reserve', 'bell', 'capsule', 'ohcap', 'pit-kit', 'gift-sign', 'gift-manifests', 'swarm-x402', 'filecoin-live']) {
     it(`L2 · ${id}: a secret behind ${SECRET_NAMES.map((n) => '--' + n).join(' ')} (as --x=V and --x V; after the command and before it) is REFUSED (exit 3), never echoed, and nothing is written`, async () => {
       const cli = S.table.find((c) => c.id === id);
       const groups = summarize(await matrix(cli));

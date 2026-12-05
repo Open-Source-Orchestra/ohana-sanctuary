@@ -41,12 +41,12 @@ async function world(seed = 'payer') {
   const env = { OHANA_MAINNET: '1', OHANA_X402_KEY_FILE: keyFile };
   const run = async (argv, { mod = tool, envOver } = {}) => {
     const lines = [];
-    const code = await mod.main({ argv, env: envOver ?? env, fetch: fetchGuard, out: (s) => lines.push(s), now: () => new Date(clock.ms) });
+    const code = await mod.main({ argv, env: envOver ?? env, fetch: fetchGuard, out: (s) => lines.push(s), now: () => new Date(clock.ms), sleep: async () => {} });
     return { code, text: lines.join('\n') };
   };
   const ledgerPath = join(dir, tool.LEDGER_NAME);
   const ledger = () => (existsSync(ledgerPath) ? readFileSync(ledgerPath, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-  const stampArgs = (extra = []) => ['stamp', '--depth', '18', '--hours', '720', '--max-usd', '1', '--i-mean-mainnet', '--gateway', w.gateway, ...extra];
+  const stampArgs = (extra = []) => ['stamp', '--depth', '18', '--hours', '720', '--max-usd', '1', '--i-mean-mainnet', '--gateway', w.gateway, '--rpc', w.rpcs, ...extra];
   const done = async () => { await w.close(); rmSync(dir, { recursive: true, force: true }); assert.deepEqual(outside, [], 'nothing left this machine'); };
   return { w, clock, dir, keyFile, keyHex, env, run, ledger, ledgerPath, stampArgs, done, payerAddress: createPayer(keyHex).address };
 }
@@ -187,6 +187,9 @@ describe('swarm-x402 · paying (synthetic key, loopback fake, nothing real)', ()
       assert.equal(s.value, 917462n);
       const rows = W.ledger();
       assert.deepEqual(rows.map((x) => x.status), ['sent', 'settled'], 'the intent is on disk before the paid request, the receipt after');
+      assert.equal(rows[1].verified_by.length, 2, 'settled = proven by two RPCs');
+      assert.match(rows[1].verified_block, /^\d+$/);
+      assert.match(r.text, /proven on Base at block \d+ by both RPCs/);
       const last = rows[1];
       assert.equal(last.amount_atomic, '917462');
       assert.equal(last.pay_to, LIVE.payTo);
@@ -212,7 +215,7 @@ describe('swarm-x402 · paying (synthetic key, loopback fake, nothing real)', ()
       const file = join(W.dir, 'capsule.bin');
       const bytes = randomBytes(4096);
       writeFileSync(file, bytes);
-      const up = await W.run(['upload', '--stamp', batch, '--file', file, '--max-usd', '0.05', '--i-mean-mainnet', '--gateway', W.w.gateway]);
+      const up = await W.run(['upload', '--stamp', batch, '--file', file, '--max-usd', '0.05', '--i-mean-mainnet', '--gateway', W.w.gateway, '--rpc', W.w.rpcs]);
       assert.equal(up.code, 0, up.text);
       const ref = W.ledger().at(-1).reference;
       assert.match(ref, /^[0-9a-f]{64}$/);
@@ -259,10 +262,10 @@ describe('swarm-x402 · paying (synthetic key, loopback fake, nothing real)', ()
   it('caps in code: above --max-usd, a --max-usd above $2, and a day past $5 are refused with nothing signed; the next UTC day is a new day', async () => {
     const W = await world();
     try {
-      const half = await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '0.5', '--i-mean-mainnet', '--gateway', W.w.gateway]);
+      const half = await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '0.5', '--i-mean-mainnet', '--gateway', W.w.gateway, '--rpc', W.w.rpcs]);
       assert.equal(half.code, 3, half.text);
       assert.match(half.text, /✗ \$0\.917462 is within --max-usd \$0\.500000/);
-      assert.equal((await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '3', '--i-mean-mainnet', '--gateway', W.w.gateway])).code, 3);
+      assert.equal((await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '3', '--i-mean-mainnet', '--gateway', W.w.gateway, '--rpc', W.w.rpcs])).code, 3);
       assert.equal(W.w.state.requests.filter((q) => q.paid).length, 0);
       for (let i = 0; i < 5; i++) assert.equal((await W.run(W.stampArgs())).code, 0, 'payment ' + (i + 1));
       const sixth = await W.run(W.stampArgs());
@@ -289,7 +292,7 @@ describe('swarm-x402 · paying (synthetic key, loopback fake, nothing real)', ()
       const W = await world();
       try {
         W.w.state.mode = mode;
-        const r = await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '2', '--i-mean-mainnet', '--gateway', W.w.gateway]);
+        const r = await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '2', '--i-mean-mainnet', '--gateway', W.w.gateway, '--rpc', W.w.rpcs]);
         assert.equal(r.code, 3, mode + '\n' + r.text);
         assert.equal(W.w.state.requests.filter((q) => q.paid).length, 0, mode);
         assert.equal(existsSync(W.ledgerPath), false, mode);
@@ -309,7 +312,7 @@ describe('swarm-x402 · paying (synthetic key, loopback fake, nothing real)', ()
         assert.equal(last.status, 'refused'); assert.equal(last.code, code);
         assert.equal(tool.spentOn(W.ledger(), '2026-12-06'), 917462n, 'counted (fail closed) until the chain says otherwise');
         W.clock.ms += 6 * 60 * 1000; // past validBefore
-        assert.equal((await W.run(['resolve', '--nonce', last.nonce, '--rpc', W.w.rpc])).code, 0);
+        assert.equal((await W.run(['resolve', '--nonce', last.nonce, '--rpc', W.w.rpcs])).code, 0);
         assert.equal(W.ledger().at(-1).status, 'expired-unused');
         assert.equal(tool.spentOn(W.ledger(), '2026-12-06'), 0n);
       } finally { await W.done(); }
@@ -331,7 +334,7 @@ describe('swarm-x402 · paying (synthetic key, loopback fake, nothing real)', ()
         assert.equal(again.code, 5, again.text);
         assert.equal(W.w.state.requests.length, before, 'refused before the network');
         const nonce = W.ledger().at(-1).nonce;
-        const res = await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpc]);
+        const res = await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpcs]);
         assert.equal(res.code, 0, res.text);
         assert.match(res.text, /USED \(the payment moved\)/);
         assert.match(W.ledger().at(-1).status, /^(?:used-onchain|settled)$/);
@@ -347,13 +350,105 @@ describe('swarm-x402 · paying (synthetic key, loopback fake, nothing real)', ()
       await W.run(W.stampArgs());
       const nonce = W.ledger().at(-1).nonce;
       W.w.state.chainUsed.delete(nonce);
-      const early = await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpc]);
+      const early = await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpcs]);
       assert.equal(early.code, 5, early.text);
       W.clock.ms += 301 * 1000;
-      assert.equal((await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpc])).code, 0);
+      assert.equal((await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpcs])).code, 0);
       assert.equal(W.ledger().at(-1).status, 'expired-unused');
       const l = await W.run(['ledger']);
       assert.match(l.text, /counted \$0\.000000 of \$5\.000000/);
+    } finally { await W.done(); }
+  });
+});
+
+describe('swarm-x402 · X1 "settled" only when Base itself proves it, twice · X2 a 5-minute cooldown per resource (PAʻA round 2)', () => {
+  it('the gateway\'s word is not enough: a made-up tx, a Transfer to another payee, a wrong amount, a failed tx, an unused nonce, or two RPCs that disagree → "unverified", exit 5, never printed or stored as settled, and nothing more is paid until resolve', async () => {
+    for (const mode of ['made-up-tx', 'other-payee', 'wrong-amount', 'status0', 'nonce-unused', 'rpc-disagree']) {
+      const W = await world();
+      try {
+        W.w.state.mode = mode;
+        const r = await W.run(W.stampArgs());
+        assert.equal(r.code, 5, mode + '\n' + r.text);
+        assert.equal(W.ledger().at(-1).status, 'unverified', mode);
+        assert.ok(!W.ledger().some((x) => x.status === 'settled'), mode + ': no settled line');
+        assert.doesNotMatch(r.text, /^receipt: |proven on Base/m, mode);
+        assert.match(r.text, /Not proven: do not pay again/, mode);
+        W.w.state.mode = '';
+        W.clock.ms += tool.COOLDOWN_MS + 1000;
+        const before = W.w.state.requests.length;
+        assert.equal((await W.run(W.stampArgs())).code, 5, mode + ': an unverified payment stops the next one');
+        assert.equal(W.w.state.requests.length, before, mode + ': before the network');
+        const l = await W.run(['ledger']);
+        assert.match(l.text, /UNRESOLVED unverified/, mode);
+      } finally { await W.done(); }
+    }
+  });
+
+  it('resolve re-reads the chain: a made-up tx stays unproven ("used-onchain": counted, closed, never "settled"); an honest one that lagged becomes "settled" with its block', async () => {
+    const W = await world();
+    try {
+      W.w.state.mode = 'made-up-tx';
+      await W.run(W.stampArgs());
+      const n1 = W.ledger().at(-1).nonce;
+      const r1 = await W.run(['resolve', '--nonce', n1, '--rpc', W.w.rpcs]);
+      assert.equal(r1.code, 0, r1.text);
+      assert.equal(W.ledger().at(-1).status, 'used-onchain');
+      assert.match(r1.text, /never anchored/);
+      W.w.state.mode = 'rpc-disagree';                 // b sees another block: unverified at payment time …
+      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 5);
+      const n2 = W.ledger().at(-1).nonce;
+      W.w.state.mode = '';                             // … the RPCs agree later: resolve proves it
+      const r2 = await W.run(['resolve', '--nonce', n2, '--rpc', W.w.rpcs]);
+      assert.equal(r2.code, 0, r2.text);
+      assert.equal(W.ledger().at(-1).status, 'settled');
+      assert.match(W.ledger().at(-1).verified_block, /^\d+$/);
+      assert.equal((await W.run(['resolve', '--nonce', n2, '--rpc', `${W.w.rpc},${W.w.rpc}`])).code, 2, 'two RPCs means two different ones');
+    } finally { await W.done(); }
+  });
+
+  it('a redirect is refused before any payment: the gateway answers 307 to another host → exit 3, nothing signed, no ledger line, the other host never contacted', async () => {
+    const W = await world();
+    try {
+      W.w.state.mode = 'redirect';
+      const r = await W.run(W.stampArgs());
+      assert.equal(r.code, 3, r.text);
+      assert.match(r.text, /a redirect is never followed; nothing was signed/);
+      assert.equal(W.w.state.requests.filter((q) => q.paid).length, 0);
+      assert.equal(W.w.state.readerHits, 0, 'the redirect target saw nothing');
+      assert.equal(existsSync(W.ledgerPath), false);
+      assert.notEqual((await W.run(['quote', '--depth', '18', '--hours', '720', '--gateway', W.w.gateway], { envOver: {} })).code, 0, 'a quote does not follow it either');
+      assert.equal(W.w.state.readerHits, 0);
+    } finally { await W.done(); }
+  });
+
+  it('X2: after a refusal the same resource is not signed for again for 5 minutes (no request at all); resolve or the 5 minutes clear it', async () => {
+    const W = await world();
+    try {
+      W.w.state.mode = 'budget429';
+      assert.equal((await W.run(W.stampArgs())).code, 4);
+      W.w.state.mode = '';
+      const before = W.w.state.requests.length;
+      const again = await W.run(W.stampArgs());
+      assert.equal(again.code, 3, again.text);
+      assert.match(again.text, /not signed for again before .* unless resolve --nonce/);
+      assert.equal(W.w.state.requests.length, before, 'refused before the network');
+      W.clock.ms += tool.COOLDOWN_MS - 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 3, 'still inside the 5 minutes');
+      W.clock.ms += 2000;
+      assert.equal((await W.run(W.stampArgs())).code, 0, 'the 5 minutes passed');
+      // resolve clears it inside the 5 minutes once the chain has answered: refuse once more …
+      W.w.state.mode = 'budget429';
+      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 4);
+      const n = W.ledger().at(-1).nonce;
+      W.w.state.mode = '';
+      assert.equal((await W.run(['resolve', '--nonce', n, '--rpc', W.w.rpcs])).code, 5, 'unused and still valid: resolve cannot clear it yet');
+      assert.equal((await W.run(W.stampArgs())).code, 3, 'still cooling');
+      W.w.state.chainUsed.add(n);                      // … the chain says the "refused" authorization was used after all
+      assert.equal((await W.run(['resolve', '--nonce', n, '--rpc', W.w.rpcs])).code, 0);
+      assert.equal(W.ledger().at(-1).status, 'used-onchain');
+      assert.equal((await W.run(W.stampArgs())).code, 0, 'cleared by resolve, 0 s later');
     } finally { await W.done(); }
   });
 });
@@ -431,7 +526,7 @@ describe('swarm-x402 · MUTATION twins of the tool (one line broken → the same
     const m = await T('if (capAtomic !== undefined) c(amt <= capAtomic,', 'if (capAtomic !== undefined) c(true,');
     const W = await world();
     try {
-      const args = ['stamp', '--depth', '18', '--hours', '720', '--max-usd', '0.5', '--i-mean-mainnet', '--gateway', W.w.gateway];
+      const args = ['stamp', '--depth', '18', '--hours', '720', '--max-usd', '0.5', '--i-mean-mainnet', '--gateway', W.w.gateway, '--rpc', W.w.rpcs];
       assert.equal((await W.run(args)).code, 3);
       assert.equal((await W.run(args, { mod: m })).code, 0);
     } finally { await W.done(); }
@@ -454,7 +549,62 @@ describe('swarm-x402 · MUTATION twins of the tool (one line broken → the same
       W.w.state.mode = 'unknown502';
       await W.run(W.stampArgs());
       W.w.state.mode = '';
+      W.clock.ms += tool.COOLDOWN_MS + 1000; // past the X2 cooldown: only the unresolved-outcome rule stands in the way now
       assert.equal((await W.run(W.stampArgs())).code, 5);
+      assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0);
+    } finally { await W.done(); }
+  });
+
+  it('X1 · chain proof bypassed → a made-up transaction is stored and printed as settled', async () => {
+    const m = await T('const v = await verifySettlement(ctx, rpcs, { tx, from: payer.address, to: j.entry.payTo, amount: j.amount, nonce });', "const v = { ok: true, block: '0', rpcs };");
+    const W = await world();
+    try {
+      W.w.state.mode = 'made-up-tx';
+      assert.equal((await W.run(W.stampArgs())).code, 5, 'the real tool: unverified');
+      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      const n = W.ledger().at(-1).nonce;
+      await W.run(['resolve', '--nonce', n, '--rpc', W.w.rpcs]);
+      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0, 'the twin believes the gateway');
+      assert.equal(W.ledger().at(-1).status, 'settled');
+    } finally { await W.done(); }
+  });
+
+  it('X1 · one RPC instead of two that agree → a fork only one RPC sees is stored as settled', async () => {
+    const m = await T('if (a.ok && b.ok && a.block === b.block && a.blockHash === b.blockHash)', 'if (a.ok)');
+    const W = await world();
+    try {
+      W.w.state.mode = 'rpc-disagree';
+      assert.equal((await W.run(W.stampArgs())).code, 5);
+      W.w.state.mode = '';
+      const n = W.ledger().at(-1).nonce;
+      await W.run(['resolve', '--nonce', n, '--rpc', W.w.rpcs]);
+      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      W.w.state.mode = 'rpc-disagree';
+      assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0);
+    } finally { await W.done(); }
+  });
+
+  it('X1 · redirect followed → the other host is contacted', async () => {
+    const m = await T("const res = await fetchFn(url, { redirect: 'error', ...init, signal: AbortSignal.timeout(ms) });", 'const res = await fetchFn(url, { ...init, signal: AbortSignal.timeout(ms) });');
+    const W = await world();
+    try {
+      W.w.state.mode = 'redirect';
+      await W.run(W.stampArgs());
+      assert.equal(W.w.state.readerHits, 0);
+      await W.run(W.stampArgs(), { mod: m });
+      assert.ok(W.w.state.readerHits > 0, 'the twin followed the redirect to another host');
+    } finally { await W.done(); }
+  });
+
+  it('X2 · cooldown removed → the same resource is signed for again right after a refusal', async () => {
+    const m = await T('const cool = cooling(rows, url, ctx.now().getTime());', 'const cool = null;');
+    const W = await world();
+    try {
+      W.w.state.mode = 'budget429';
+      await W.run(W.stampArgs());
+      W.w.state.mode = '';
+      assert.equal((await W.run(W.stampArgs())).code, 3);
       assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0);
     } finally { await W.done(); }
   });

@@ -8,7 +8,7 @@
 //   node tools/swarm-x402.mjs quote  --depth 18 --hours 720 [--bytes N]              keyless: GET /api/v1/pricing + the 402 challenge of an unpaid stamp request
 //   node tools/swarm-x402.mjs check  --stamp <batchID>                                keyless: GET /api/v1/stamps/<id>/check  (exit 0 only when can_upload is true)
 //   node tools/swarm-x402.mjs verify --ref <reference> --sha256 <hex>                 keyless, INDEPENDENT read: GET https://api.gateway.ethswarm.org/bzz/<ref>/
-//   node tools/swarm-x402.mjs resolve --nonce 0x<64 hex>                              keyless eth_call authorizationState(from, nonce) on Base for an UNKNOWN outcome
+//   node tools/swarm-x402.mjs resolve --nonce 0x<64 hex>                              keyless: authorizationState(from, nonce) on Base through TWO RPCs (and the tx receipt)
 //   node tools/swarm-x402.mjs ledger                                                  today's spend, receipts, anything unresolved (reads the ledger only)
 //   OHANA_MAINNET=1 OHANA_X402_KEY_FILE=/abs/0600-file node tools/swarm-x402.mjs stamp  --depth 18 --hours 720 --max-usd 1 --i-mean-mainnet [--label L]
 //   OHANA_MAINNET=1 OHANA_X402_KEY_FILE=/abs/0600-file node tools/swarm-x402.mjs upload --stamp <batchID> --file <path> --max-usd 0.05 --i-mean-mainnet [--type T]
@@ -28,7 +28,12 @@
 // app/x402/idempotency.py (`Idempotency-Key`: a retry with the same key is answered from the first result and the new payment is never settled), README
 // (400 STAMP_COST_EXCEEDS_LIMIT, 429 DAILY_SPEND_BUDGET_EXHAUSTED: refused, not charged; free tier `X-Payment-Mode: free`), ALPHA_NOTICE.md (real money, no refunds,
 // "set a per-payment cap in your client"). EIP-3009 `authorizationState(address,bytes32) returns (bool)`: https://eips.ethereum.org/EIPS/eip-3009 .
-// Exit codes: 0 ok · 1 failed · 2 usage · 3 refused by a law or a cap (nothing signed or sent) · 4 the gateway refused (it says nothing was charged) · 5 outcome UNKNOWN (run resolve).
+// "settled" is never the gateway's word alone (PAʻA round 2, X1): a payment is `settled` in the ledger only after the machine reads Base ITSELF through two public
+// RPCs that must agree — the settlement tx receipt with status 1 AND a USDC Transfer(from = the payer, to = the pinned payTo, value = the signed amount) log, AND
+// authorizationState(payer, nonce) == true. Anything less is `unverified`: it is never printed as settled, never offered for anchoring, and stops every payment
+// until `resolve`. A redirect is refused (fetch `redirect: 'error'`), so a 402 or a payment never follows the gateway to another host. After a `refused`,
+// `unknown` or `unverified` outcome the same resource is not signed for again for 5 minutes unless `resolve` cleared it (X2; the state is the 0600 ledger).
+// Exit codes: 0 ok · 1 failed · 2 usage · 3 refused by a law or a cap (nothing signed or sent) · 4 the gateway refused (it says nothing was charged) · 5 outcome UNKNOWN or UNVERIFIED (run resolve).
 import { readFileSync, lstatSync, existsSync, openSync, writeSync, fsyncSync, closeSync, unlinkSync } from 'node:fs';
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import { dirname, isAbsolute, join, basename } from 'node:path';
@@ -39,13 +44,15 @@ import { isAddress, toChecksumAddress } from '../packages/gift-rail/src/address.
 import { bytesToHex } from '../packages/gift-rail/src/bytes.mjs';
 import { recoverAddress } from '../packages/gift-rail/src/secp256k1.mjs';
 import { selector } from '../packages/gift-rail/src/evm.mjs';
+import { keccak256Hex } from '../packages/gift-rail/src/keccak.mjs';
 import { createPayer } from './lib/payer-signer.mjs';
 
 /** What a payment may be for. Anything a 402 says that differs from these is refused before anything is signed. */
 export const PINS = Object.freeze({
   gateway: 'https://provenance-gateway.datafund.io',  // README homepage of github.com/datafund/swarm_connect; /health version 0.831.f35ed5f (5 Dec 2026)
   reader: 'https://api.gateway.ethswarm.org',          // the Swarm Foundation's public gateway: the INDEPENDENT read (not the gateway that was paid)
-  rpc: 'https://mainnet.base.org',                     // Base's public RPC (the kit's registry checks: packages/gift-rail/registry/chains.json)
+  rpcs: Object.freeze(['https://mainnet.base.org', 'https://base-rpc.publicnode.com']), // TWO public Base RPCs that must agree (Base's own: the kit's registry
+                                                       // checks, packages/gift-rail/registry/chains.json; PublicNode's: keyless, read 5 Dec 2026)
   v1Network: 'base', caip2: 'eip155:8453', chainId: 8453,
   asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', // USDC on Base — https://developers.circle.com/stablecoins/usdc-contract-addresses (registry: source_url)
   eip712: Object.freeze({ name: 'USD Coin', version: '2' }), // the token's EIP-712 domain (registry eip712 + the 402's `extra`, 5 Dec 2026)
@@ -57,6 +64,10 @@ export const MIN_REMAINING_S = 120;          // the gateway's AUTHORIZATION_MIN_
 export const MAX_TIMEOUT_S = 600;            // a 402 asking for a longer-lived authorization is refused
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // the gateway's default upload cap
 export const LEDGER_NAME = 'swarm-x402-ledger.jsonl';
+export const COOLDOWN_MS = 5 * 60 * 1000;    // X2: after refused / unknown / unverified, the same resource waits 5 minutes (or a resolve)
+export const VERIFY_TRIES = 6;               // the receipt may lag behind the gateway's answer: up to 6 reads, 5 s apart, then `unverified`
+export const VERIFY_WAIT_MS = 5000;
+export const TRANSFER_TOPIC = keccak256Hex(new TextEncoder().encode('Transfer(address,address,uint256)')); // ERC-20 Transfer event, derived (never typed)
 export const UNKNOWN_CODES = new Set(['PAYMENT_SETTLEMENT_UNKNOWN', 'PAYMENT_AUTHORIZATION_OUTCOME_UNKNOWN', 'IDEMPOTENCY_KEY_SETTLEMENT_UNKNOWN', 'IDEMPOTENCY_KEY_SETTLED_PENDING',
   'IDEMPOTENCY_KEY_DELIVERED_NOT_STORED', 'IDEMPOTENCY_KEY_IN_PROGRESS', 'PAYMENT_SETTLEMENT_IN_PROGRESS', 'PAYMENT_STATE_UNAVAILABLE', 'DELIVERY_FAILED_AFTER_PAYMENT', 'PAYMENT_SETTLEMENT_UNAVAILABLE']);
 const BY = 'swarm-x402 (a tool written by machines of the ʻohana, run by its owner)';
@@ -74,11 +85,11 @@ const COMMANDS = {
   verify: ['--ref', '--sha256', '--reader'],
   resolve: ['--nonce', '--rpc'],
   ledger: [],
-  stamp: ['--depth', '--hours', '--label', '--max-usd', '--i-mean-mainnet', '--gateway'],
-  upload: ['--stamp', '--file', '--type', '--max-usd', '--i-mean-mainnet', '--gateway'],
+  stamp: ['--depth', '--hours', '--label', '--max-usd', '--i-mean-mainnet', '--gateway', '--rpc'],
+  upload: ['--stamp', '--file', '--type', '--max-usd', '--i-mean-mainnet', '--gateway', '--rpc'],
 };
 const BOOL = new Set(['--i-mean-mainnet', '--help']);
-const SECRET_FLAG = /^--?(?:key|private-key|privatekey|secret|seed|mnemonic|passphrase|password|token|wallet-key|payer-key)(?:=|$)/i;
+const SECRET_FLAG = /^--?(?:key|private-key|privatekey|api-key|apikey|secret|seed|mnemonic|passphrase|password|token|wallet-key|payer-key)(?:=|$)/i;
 const KEY_SHAPE = /^(?:0x)?[0-9a-fA-F]{64}$/;
 const HEX_VALUE_FLAGS = new Set(['--stamp', '--ref', '--sha256', '--nonce']); // public identifiers that are 64 hex by nature
 
@@ -114,6 +125,13 @@ export function usdToAtomic(text) {
 }
 export const atomicToUsd = (a) => { const s = BigInt(a).toString().padStart(7, '0'); return `$${s.slice(0, -6)}.${s.slice(-6)}`; };
 const hex64 = (v, name) => { const s = String(v ?? '').replace(/^0x/i, ''); if (!/^[0-9a-fA-F]{64}$/.test(s)) throw new ToolError(2, `--${name} needs 64 hex characters`); return s.toLowerCase(); };
+/** --rpc A,B → exactly two distinct RPC origins (default: the pinned two) */
+export function rpcPair(v) {
+  if (v === undefined) return [...PINS.rpcs];
+  const list = String(v).split(',').map((x) => baseUrl(x.trim(), undefined, 'rpc'));
+  if (list.length !== 2 || list[0] === list[1]) throw new ToolError(2, '--rpc needs two different RPC URLs, comma-separated (they must agree)');
+  return list;
+}
 /** an endpoint override: https anywhere, plain http only on this machine (the tests' loopback fakes) */
 export function baseUrl(v, fallback, name) {
   if (v === undefined) return fallback;
@@ -219,7 +237,12 @@ export function latestByNonce(rows) {
   return [...m.values()];
 }
 const COUNTED = (s) => s !== 'expired-unused';
-const OPEN = (s) => s === 'sent' || s === 'unknown';
+const OPEN = (s) => s === 'sent' || s === 'unknown' || s === 'unverified';
+const COOLING = (s) => s === 'refused' || s === 'unknown' || s === 'unverified';
+/** X2: the latest refused / unknown / unverified authorization for this resource that is younger than COOLDOWN_MS (a resolve replaces its status and clears it) */
+export function cooling(rows, endpoint, nowMs) {
+  return latestByNonce(rows).find((r) => r.endpoint === endpoint && COOLING(r.status) && nowMs - Date.parse(r.t) < COOLDOWN_MS) || null;
+}
 export function spentOn(rows, day) { return latestByNonce(rows).filter((r) => r.day === day && COUNTED(r.status)).reduce((a, r) => a + BigInt(r.amount_atomic || '0'), 0n); }
 export function unresolved(rows) { return latestByNonce(rows).filter((r) => OPEN(r.status)); }
 
@@ -231,12 +254,57 @@ function takeLock(dir) {
 
 // ───────────────────────────────────────── HTTP ─────────────────────────────────────────
 async function getJson(fetchFn, url, init = {}, ms = 30_000) {
-  const res = await fetchFn(url, { ...init, signal: AbortSignal.timeout(ms) });
+  const res = await fetchFn(url, { redirect: 'error', ...init, signal: AbortSignal.timeout(ms) }); // a redirect is an error, never followed (X1)
   const text = await res.text();
   let body = null; try { body = text ? JSON.parse(text) : null; } catch { body = null; }
   return { status: res.status, headers: res.headers, body, text };
 }
 const codeOf = (r) => (r.body && (r.body.code || (r.body.detail && r.body.detail.code))) || null;
+
+// ───────────────────────────────────────── the chain, read twice ─────────────────────────────────────────
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 ohana-sanctuary-swarm-x402/read-only';
+async function rpcCall(ctx, url, method, params) {
+  const r = await getJson(ctx.fetch, url, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': UA }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }, 20_000);
+  if (r.status !== 200 || !r.body || !('result' in r.body)) throw new Error(`${method}: HTTP ${r.status}${r.body && r.body.error ? ' ' + String(r.body.error.message).slice(0, 80) : ''}`);
+  return r.body.result;
+}
+const word = (addr) => '0x' + String(addr).slice(2).toLowerCase().padStart(64, '0');
+async function authorizationUsed(ctx, url, from, nonce) {
+  const data = selector('authorizationState(address,bytes32)') + word(from).slice(2) + nonce.slice(2);
+  const out = await rpcCall(ctx, url, 'eth_call', [{ to: toChecksumAddress(PINS.asset), data }, 'latest']);
+  if (typeof out !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(out)) throw new Error('authorizationState: not one word');
+  return BigInt(out) === 1n;
+}
+/** ONE RPC's verdict on a settlement: → { ok, why, block, blockHash } — status 1, the exact USDC Transfer log, the nonce used */
+export async function settlementOn(ctx, url, args) {
+  try { return await settlementOnUnsafe(ctx, url, args); } catch (e) { return { ok: false, why: `unreadable answer (${String(e && e.message || e).slice(0, 80)})` }; }
+}
+async function settlementOnUnsafe(ctx, url, { tx, from, to, amount, nonce }) {
+  let rc;
+  try { rc = await rpcCall(ctx, url, 'eth_getTransactionReceipt', [tx]); } catch (e) { return { ok: false, why: `no answer (${e.message})` }; }
+  if (!rc || typeof rc !== 'object') return { ok: false, why: 'no receipt for this transaction' };
+  if (String(rc.transactionHash).toLowerCase() !== tx.toLowerCase()) return { ok: false, why: 'the receipt is for another transaction' };
+  if (rc.status !== '0x1') return { ok: false, why: `status ${rc.status} (not 1)` };
+  const logs = Array.isArray(rc.logs) ? rc.logs : [];
+  const hit = logs.find((l) => l && same(l.address, PINS.asset) && Array.isArray(l.topics) && l.topics.length === 3 && String(l.topics[0]).toLowerCase() === TRANSFER_TOPIC
+    && String(l.topics[1]).toLowerCase() === word(from) && String(l.topics[2]).toLowerCase() === word(to) && typeof l.data === 'string' && /^0x[0-9a-fA-F]{1,64}$/.test(l.data) && BigInt(l.data) === BigInt(amount));
+  if (!hit) return { ok: false, why: 'no USDC Transfer(payer → pinned payTo, signed amount) in the receipt' };
+  let used;
+  try { used = await authorizationUsed(ctx, url, from, nonce); } catch (e) { return { ok: false, why: `authorizationState: ${e.message}` }; }
+  if (!used) return { ok: false, why: 'authorizationState(payer, nonce) is false' };
+  return { ok: true, why: 'ok', block: String(BigInt(rc.blockNumber)), blockHash: String(rc.blockHash).toLowerCase() };
+}
+/** both RPCs, retried while the receipt may still be on its way: → { ok, why, block, rpcs } — they must each pass AND agree on the block */
+export async function verifySettlement(ctx, rpcs, args, tries = VERIFY_TRIES) {
+  let last = 'not read';
+  for (let i = 0; i < tries; i++) {
+    if (i > 0) await ctx.sleep(VERIFY_WAIT_MS);
+    const [a, b] = await Promise.all(rpcs.map((u) => settlementOn(ctx, u, args)));
+    if (a.ok && b.ok && a.block === b.block && a.blockHash === b.blockHash) return { ok: true, why: 'ok', block: a.block, rpcs };
+    last = !a.ok ? `${rpcs[0]}: ${a.why}` : !b.ok ? `${rpcs[1]}: ${b.why}` : 'the two RPCs disagree on the block';
+  }
+  return { ok: false, why: last };
+}
 
 // ───────────────────────────────────────── the commands ─────────────────────────────────────────
 async function cmdQuote(o, ctx) {
@@ -291,25 +359,25 @@ async function cmdLedger(o, ctx) {
 }
 
 async function cmdResolve(o, ctx) {
-  const rpc = baseUrl(o.rpc, PINS.rpc, 'rpc');
+  const rpcs = rpcPair(o.rpc);
   const nonce = '0x' + hex64(o.nonce, 'nonce');
   const path = ledgerFile(ctx.env);
   const row = latestByNonce(readLedger(path)).find((r) => r.nonce === nonce);
   if (!row) throw new ToolError(2, 'no ledger line has this nonce');
-  const data = selector('authorizationState(address,bytes32)') + row.from.slice(2).toLowerCase().padStart(64, '0') + nonce.slice(2);
-  const call = async (method, params) => {
-    const r = await getJson(ctx.fetch, rpc, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (ohana-sanctuary swarm-x402; read-only)' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-    if (r.status !== 200 || !r.body || typeof r.body.result !== 'string') throw new ToolError(1, `${method} failed (HTTP ${r.status})`);
-    return r.body.result;
-  };
-  const block = await call('eth_blockNumber', []);
-  const used = await call('eth_call', [{ to: toChecksumAddress(PINS.asset), data }, block]);
-  if (!/^0x[0-9a-fA-F]{64}$/.test(used)) throw new ToolError(1, 'authorizationState answered something that is not one word');
-  const isUsed = BigInt(used) === 1n; const nowSec = Math.floor(ctx.now().getTime() / 1000);
-  ctx.out(`authorizationState(${row.from}, ${nonce.slice(0, 10)}…) at block ${BigInt(block)} → ${isUsed ? 'USED (the payment moved)' : 'not used'}`);
-  if (isUsed) { appendLine(path, { ...row, t: ctx.now().toISOString(), status: row.status === 'settled' ? 'settled' : 'used-onchain', block: String(BigInt(block)) }); return 0; }
+  let used;
+  try { used = await Promise.all(rpcs.map((u) => authorizationUsed(ctx, u, row.from, nonce))); } catch (e) { ctx.out(`an RPC did not answer (${e.message}): nothing changed; resolve again later`); return 5; }
+  if (used[0] !== used[1]) { ctx.out(`the two RPCs disagree on authorizationState (${rpcs.join(' / ')}): nothing changed; resolve again later`); return 5; }
+  const nowSec = Math.floor(ctx.now().getTime() / 1000);
+  ctx.out(`authorizationState(${row.from}, ${nonce.slice(0, 10)}…) on ${rpcs.length} RPCs → ${used[0] ? 'USED (the payment moved)' : 'not used'}`);
+  if (used[0]) {
+    let v = { ok: false, why: 'the ledger names no settlement transaction' };
+    if (row.tx) v = await verifySettlement(ctx, rpcs, { tx: row.tx, from: row.from, to: row.pay_to, amount: row.amount_atomic, nonce }, 1);
+    appendLine(path, { ...row, t: ctx.now().toISOString(), status: v.ok ? 'settled' : 'used-onchain', ...(v.ok ? { verified_block: v.block, verified_by: v.rpcs } : { why: v.why }) });
+    ctx.out(v.ok ? `settled — proven on Base at block ${v.block} by both RPCs: https://basescan.org/tx/${row.tx}` : `the money moved, but the settlement is not proven (${v.why}): counted, closed, never anchored`);
+    return 0;
+  }
   if (nowSec <= Number(row.valid_before)) { ctx.out(`still spendable until validBefore ${row.valid_before} (${new Date(Number(row.valid_before) * 1000).toISOString()}): wait, then resolve again. Do not pay again before that.`); return 5; }
-  appendLine(path, { ...row, t: ctx.now().toISOString(), status: 'expired-unused', block: String(BigInt(block)) });
+  appendLine(path, { ...row, t: ctx.now().toISOString(), status: 'expired-unused' });
   ctx.out('expired and never used: nothing moved; this authorization no longer counts against the day');
   return 0;
 }
@@ -321,6 +389,7 @@ async function cmdPay(cmd, o, ctx) {
   const cap = usdToAtomic(o['max-usd']);
   if (cap <= 0n || cap > HARD_MAX_ATOMIC) throw refuse(`--max-usd must be above $0 and at most ${atomicToUsd(HARD_MAX_ATOMIC)}`);
   const gw = baseUrl(o.gateway, PINS.gateway, 'gateway');
+  const rpcs = rpcPair(o.rpc);
   let path; let makeInit; let query = '';
   if (cmd === 'stamp') {
     const depth = int(o.depth, 'depth', 17, 30); const hours = int(o.hours, 'hours', 1, 24 * 366);
@@ -351,7 +420,10 @@ async function cmdPay(cmd, o, ctx) {
     const spent = spentOn(rows, day);
     ctx.out(`${cmd} · payer ${payer.address} (public; the key stays in its 0600 file) · today ${atomicToUsd(spent)} of ${atomicToUsd(DAILY_MAX_ATOMIC)} counted`);
     const url = gw + path + query;
-    const r1 = await getJson(ctx.fetch, url, makeInit());
+    const cool = cooling(rows, url, ctx.now().getTime());
+    if (cool) throw refuse(`a payment for this resource was ${cool.status} at ${cool.t}; it is not signed for again before ${new Date(Date.parse(cool.t) + COOLDOWN_MS).toISOString()} unless resolve --nonce ${cool.nonce} clears it (X2)`);
+    let r1;
+    try { r1 = await getJson(ctx.fetch, url, makeInit()); } catch (e) { throw refuse(`the unpaid request failed (${String(e && e.cause && e.cause.message || e && e.message || e).slice(0, 120)}) — a redirect is never followed; nothing was signed`); }
     if (r1.status !== 402) {
       ctx.out(`the unpaid request was answered ${r1.status} ${codeOf(r1) || ''}: ${String(r1.text).slice(0, 300)}`);
       return r1.status === 400 || r1.status === 429 || r1.status === 503 ? 4 : 1;
@@ -368,7 +440,8 @@ async function cmdPay(cmd, o, ctx) {
     appendLine(lpath, { ...base, status: 'sent' }); // counted from this moment, before a byte leaves
     ctx.out(`the wallet would say: transferWithAuthorization ${atomicToUsd(j.amount)} USDC on Base from ${payer.address} to ${base.pay_to}, valid until ${new Date(Number(base.valid_before) * 1000).toISOString()}, nonce ${nonce.slice(0, 10)}…`);
     let r2;
-    try { r2 = await getJson(ctx.fetch, url, makeInit({ 'X-PAYMENT': pay.header, 'Idempotency-Key': idem }), 180_000); } catch (e) {
+    try { r2 = await getJson(ctx.fetch, url, makeInit({ 'X-PAYMENT': pay.header, 'Idempotency-Key': idem }), 180_000); } catch (e) { // a redirect lands here too: never followed
+
       appendLine(lpath, { ...base, t: ctx.now().toISOString(), status: 'unknown', http: null, code: String(e && e.name || 'network') });
       ctx.out(`no answer (${e && e.name}): the outcome is UNKNOWN. Do not pay again. Run: node tools/swarm-x402.mjs resolve --nonce ${nonce}`);
       return 5;
@@ -379,12 +452,26 @@ async function cmdPay(cmd, o, ctx) {
     const tx = settle && typeof settle.transaction === 'string' && /^0x[0-9a-fA-F]{64}$/.test(settle.transaction) ? settle.transaction : null;
     if (r2.status >= 200 && r2.status < 300) {
       const out = cmd === 'stamp' ? { batch_id: r2.body && /^[0-9a-fA-F]{64}$/.test(String(r2.body.batchID)) ? String(r2.body.batchID).toLowerCase() : null } : { reference: r2.body && /^[0-9a-fA-F]{64}(?:[0-9a-fA-F]{64})?$/.test(String(r2.body.reference)) ? String(r2.body.reference).toLowerCase() : null };
-      const proven = settle && settle.success === true && tx && (!settle.payer || same(settle.payer, payer.address));
-      const row = { ...base, t: ctx.now().toISOString(), status: proven ? 'settled' : 'unknown', http: r2.status, tx, settle_network: settle && settle.network || null, ...out, expires_at: (r2.body && r2.body.expires_at) || null };
+      const said = settle && settle.success === true && tx && (!settle.payer || same(settle.payer, payer.address));
+      const gatewayRow = { ...base, http: r2.status, tx, settle_network: settle && settle.network || null, ...out, expires_at: (r2.body && r2.body.expires_at) || null };
+      if (!said) {
+        const row = { ...gatewayRow, t: ctx.now().toISOString(), status: 'unknown' };
+        appendLine(lpath, row);
+        ctx.out('UNKNOWN (no settlement proof from the gateway): ' + JSON.stringify(row));
+        ctx.out(`the work was done but no settlement proof came back: outcome UNKNOWN. Run: node tools/swarm-x402.mjs resolve --nonce ${nonce}`);
+        return 5;
+      }
+      ctx.out(`the gateway reports transaction ${tx}; reading Base itself through ${rpcs.length} RPCs …`);
+      const v = await verifySettlement(ctx, rpcs, { tx, from: payer.address, to: j.entry.payTo, amount: j.amount, nonce });
+      const row = { ...gatewayRow, t: ctx.now().toISOString(), status: v.ok ? 'settled' : 'unverified', ...(v.ok ? { verified_block: v.block, verified_by: v.rpcs } : { why: v.why }) };
       appendLine(lpath, row);
+      if (!v.ok) {
+        ctx.out('UNVERIFIED (the gateway\'s word only): ' + JSON.stringify(row));
+        ctx.out(`the chain did not prove this payment (${v.why}). Not proven: do not pay again; run: node tools/swarm-x402.mjs resolve --nonce ${nonce}`);
+        return 5;
+      }
       ctx.out('receipt: ' + JSON.stringify(row));
-      if (!proven) { ctx.out(`the work was done but no settlement proof came back: outcome UNKNOWN. Run: node tools/swarm-x402.mjs resolve --nonce ${nonce}`); return 5; }
-      ctx.out(`settled on Base: https://basescan.org/tx/${tx}`);
+      ctx.out(`settled — proven on Base at block ${v.block} by both RPCs: https://basescan.org/tx/${tx}`);
       return 0;
     }
     const isUnknown = r2.status >= 500 || UNKNOWN_CODES.has(code) || r2.headers.get('x-payment-status') === 'settlement_unknown' || r2.status === 409;
@@ -396,9 +483,9 @@ async function cmdPay(cmd, o, ctx) {
   } finally { release(); }
 }
 
-/** main({ argv, env, fetch, out, now, randomBytes, uuid }) → exit code. Nothing runs at import time; tests inject a loopback fetch and a clock. */
-export async function main({ argv = process.argv.slice(2), env = process.env, fetch: fetchFn = globalThis.fetch, out = (s) => process.stdout.write(s + '\n'), now = () => new Date(), randomBytes: rnd = randomBytes, uuid = randomUUID } = {}) {
-  const ctx = { env, fetch: fetchFn, out, now, randomBytes: rnd, uuid };
+/** main({ argv, env, fetch, out, now, randomBytes, uuid, sleep }) → exit code. Nothing runs at import time; tests inject a loopback fetch and a clock. */
+export async function main({ argv = process.argv.slice(2), env = process.env, fetch: fetchFn = globalThis.fetch, out = (s) => process.stdout.write(s + '\n'), now = () => new Date(), randomBytes: rnd = randomBytes, uuid = randomUUID, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)) } = {}) {
+  const ctx = { env, fetch: fetchFn, out, now, randomBytes: rnd, uuid, sleep };
   try {
     const { cmd, opts } = parseArgs(argv);
     if (cmd === 'help') { out(USAGE); return 0; }
