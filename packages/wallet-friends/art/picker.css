@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana */
+/* wallet-friends · picker.css — the picker and the lessons are IN-FLOW blocks (position static: they fold in place and never cover a page's
+   words — law L9), 44 px tap targets, box-sizing everywhere, literal colours, no fonts fetched. */
+.wf-picker,.wf-teach{box-sizing:border-box;position:static;max-width:100%;margin:0;padding:12px;border:1px solid #DCD6CC;border-radius:14px;background:#FFFDF8;color:#2A1F1A;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wf-picker *,.wf-teach *{box-sizing:border-box}
+.wf-picker [hidden],.wf-teach [hidden]{display:none!important}
+.wf-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.wf-picker-title{margin:0;font-size:17px;font-weight:650}
+.wf-x{flex:0 0 auto;min-width:44px;min-height:44px;border:1px solid #DCD6CC;border-radius:10px;background:#fff;color:#5B4F47;font-size:16px;line-height:1;cursor:pointer;touch-action:manipulation}
+.wf-x:hover,.wf-x:focus-visible{background:#F4EFE7;outline:2px solid #3B5BDB;outline-offset:1px}
+.wf-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.wf-row{margin:0}
+.wf-pick{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:6px 10px;border:1px solid #DCD6CC;border-radius:12px;background:#fff;color:inherit;text-align:left;text-decoration:none;cursor:pointer;touch-action:manipulation;font:inherit}
+.wf-pick:hover,.wf-pick:focus-visible{border-color:#3B5BDB;background:#F7F9FF;outline:2px solid #3B5BDB;outline-offset:1px}
+.wf-cell{flex:0 0 56px;width:56px;height:56px;display:inline-flex;align-items:center;justify-content:center;font-size:30px;line-height:1}
+.wf-words{display:grid;gap:1px;min-width:0}
+.wf-name{font-weight:650}
+.wf-person,.wf-hint,.wf-note{font-size:13px;color:#5B4F47}
+.wf-twin{font-size:13px;color:#A14D00}
+.wf-machine{font-size:12px;color:#7A6E66}
+.wf-row--new .wf-pick{border-style:dashed}
+.wf-row--copy{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wf-copy{min-height:44px;padding:0 14px;border:1px solid #DCD6CC;border-radius:10px;background:#fff;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+.wf-copy:hover,.wf-copy:focus-visible{border-color:#3B5BDB;outline:2px solid #3B5BDB;outline-offset:1px}
+.wf-empty{display:grid;gap:4px;padding:8px 4px}
+.wf-line{margin:10px 0 0;font-size:13px;color:#5B4F47;text-align:center}
+
+/* ── lessons ─────────────────────────────────────────────────────────────── */
+.wf-teach{display:grid;gap:14px}
+.wf-lesson{margin:0;padding:10px 12px;border:1px solid #EAE4DA;border-radius:12px;background:#fff}
+.wf-eyebrow{margin:0 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7A6E66}
+.wf-lesson h3{margin:0 0 6px;font-size:17px}
+.wf-lesson p{margin:0 0 8px}
+.wf-says{display:flex;gap:10px;align-items:flex-start;margin:6px 0 8px;padding:8px 10px;border-left:4px solid #FFD166;background:#FFF9EC;border-radius:0 10px 10px 0}
+.wf-says .wf-who{flex:0 0 auto;font-weight:650;font-size:13px}
+.wf-says p{margin:0;font-style:italic}
+.wf-quiz{display:grid;gap:6px}
+.wf-q{margin:0;font-weight:650}
+.wf-opt{min-height:44px;padding:8px 12px;border:1px solid #DCD6CC;border-radius:10px;background:#fff;color:inherit;text-align:left;font:inherit;cursor:pointer;touch-action:manipulation}
+.wf-opt:hover,.wf-opt:focus-visible{border-color:#3B5BDB;outline:2px solid #3B5BDB;outline-offset:1px}
+.wf-opt[data-answer=right]{border-color:#2E7D32;background:#EEF8EE}
+.wf-opt[data-answer=wrong]{border-color:#A14D00;background:#FFF3E8}
+.wf-quiz .wf-note{min-height:1.4em;margin:0}
+.wf-scam{padding:10px 12px;border:1px dashed #A14D00;border-radius:12px;background:#FFF8F2}
+.wf-popup{margin:8px 0;padding:10px;border:1px solid #DCD6CC;border-radius:10px;background:#fff;display:grid;gap:8px}
+.wf-popup .wf-bar{display:flex;gap:6px;align-items:center;font-size:13px;color:#5B4F47}
+.wf-popup .wf-dot{width:8px;height:8px;border-radius:50%;background:#2E7D32;display:inline-block}
+.wf-popup input{min-height:44px;padding:8px 10px;border:1px solid #DCD6CC;border-radius:10px;font:inherit}
+.wf-verdict{margin:8px 0 0;padding:10px;border-radius:10px;background:#FFE9E3;color:#5A1B0B}
+.wf-visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

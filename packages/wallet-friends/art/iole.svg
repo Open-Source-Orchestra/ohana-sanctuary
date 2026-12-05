@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="iole">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- ʻIole the small brave mouse · an original character inspired by the Brave wallet, not its logo or mascot (which is a lion — ours is a mouse on purpose) · not affiliated · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="180" rx="44" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <path d="M136 166 C160 170 172 156 166 140" fill="none" stroke="#9E9EB4" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="100" cy="146" rx="40" ry="32" fill="#B8B8C8" stroke="#8F8FA6" stroke-width="2"/>
+  <ellipse cx="100" cy="154" rx="22" ry="16" fill="#E6E6EE"/>
+  <path d="M74 132 C82 126 92 126 100 132 C108 126 118 126 126 132" fill="none" stroke="#FF7043" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="86" cy="178" rx="12" ry="5" fill="#F2A3A3" stroke="#D98B8B" stroke-width="2"/>
+  <ellipse cx="114" cy="178" rx="12" ry="5" fill="#F2A3A3" stroke="#D98B8B" stroke-width="2"/>
+  <g class="wf-head">
+    <g class="wf-ear wf-ear-l"><circle cx="66" cy="70" r="20" fill="#B8B8C8" stroke="#8F8FA6" stroke-width="2"/><circle cx="66" cy="70" r="12" fill="#F7B7C8"/></g>
+    <g class="wf-ear wf-ear-r"><circle cx="134" cy="70" r="20" fill="#B8B8C8" stroke="#8F8FA6" stroke-width="2"/><circle cx="134" cy="70" r="12" fill="#F7B7C8"/></g>
+    <ellipse cx="100" cy="100" rx="38" ry="32" fill="#B8B8C8" stroke="#8F8FA6" stroke-width="2"/>
+    <g class="wf-eyes"><circle cx="86" cy="96" r="4.5" fill="#2A1F1A"/><circle cx="114" cy="96" r="4.5" fill="#2A1F1A"/><circle cx="87.5" cy="94.5" r="1.4" fill="#fff"/><circle cx="115.5" cy="94.5" r="1.4" fill="#fff"/></g>
+    <ellipse cx="100" cy="110" rx="5" ry="3.5" fill="#F2A3A3"/>
+    <path class="wf-mouth" d="M94 116 Q100 121 106 116" fill="none" stroke="#2A1F1A" stroke-width="2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M94 116 Q100 127 106 116 Z" fill="#2A1F1A" opacity="0"/>
+    <path d="M70 108 L52 104 M70 112 L52 116 M130 108 L148 104 M130 112 L148 116" stroke="#8F8FA6" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M78 84 L92 88 M122 84 L108 88" stroke="#2A1F1A" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  <g class="wf-arm"><path d="M136 142 C150 136 156 126 154 114" fill="none" stroke="#B8B8C8" stroke-width="11" stroke-linecap="round"/><path d="M136 142 C150 136 156 126 154 114" fill="none" stroke="#8F8FA6" stroke-width="13" stroke-linecap="round" opacity=".35"/><circle cx="154" cy="112" r="7" fill="#F2A3A3" stroke="#D98B8B" stroke-width="2"/></g>
+</g>
+<g class="wf-shield" opacity="0"><circle cx="152" cy="118" r="20" fill="#3B5BDB" stroke="#fff" stroke-width="3"/><path d="M142 118 L150 126 L163 110" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

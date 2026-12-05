@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="kai">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Kai the blue circle with a smile · an original character inspired by Coinbase Wallet / Base, not its logo or mascot · not affiliated · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="180" rx="50" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <g class="wf-head">
+    <circle cx="100" cy="106" r="66" fill="#1E63FF"/>
+    <circle cx="100" cy="106" r="66" fill="none" stroke="#1750D6" stroke-width="3"/>
+    <path d="M52 86 A54 54 0 0 1 86 50" fill="none" stroke="#5E8DFF" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+    <g class="wf-eyes"><ellipse cx="80" cy="98" rx="6" ry="7" fill="#FFFFFF"/><ellipse cx="120" cy="98" rx="6" ry="7" fill="#FFFFFF"/><circle cx="81" cy="99" r="3" fill="#0B2A6F"/><circle cx="121" cy="99" r="3" fill="#0B2A6F"/></g>
+    <ellipse cx="68" cy="116" rx="7" ry="4" fill="#8FB3FF" opacity=".5"/>
+    <ellipse cx="132" cy="116" rx="7" ry="4" fill="#8FB3FF" opacity=".5"/>
+    <path class="wf-mouth" d="M78 122 Q100 142 122 122" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M78 122 Q100 152 122 122 Z" fill="#FFFFFF" opacity="0"/>
+    <path d="M70 150 q10 -8 20 0 t20 0 t20 0" fill="none" stroke="#5E8DFF" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+  </g>
+  <g class="wf-arm"><path d="M160 128 C174 122 180 112 178 100" fill="none" stroke="#1E63FF" stroke-width="12" stroke-linecap="round"/><path d="M160 128 C174 122 180 112 178 100" fill="none" stroke="#1750D6" stroke-width="14" stroke-linecap="round" opacity=".35"/><circle cx="178" cy="98" r="8" fill="#1E63FF" stroke="#1750D6" stroke-width="2"/></g>
+  <g class="wf-arm-l"><path d="M40 128 C26 122 20 112 22 100" fill="none" stroke="#1E63FF" stroke-width="12" stroke-linecap="round"/><circle cx="22" cy="98" r="8" fill="#1E63FF" stroke="#1750D6" stroke-width="2"/></g>
+</g>
+<g class="wf-shield" opacity="0"><circle cx="152" cy="118" r="20" fill="#3B5BDB" stroke="#fff" stroke-width="3"/><path d="M142 118 L150 126 L163 110" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+// wallet-friends: vendored unchanged from lanes/inbox/jokufr-door (3 Dec 2026) except these three header lines — see ../../NOTICE.
+/*!
+ * JoKuFr 🦊 fox.css — GENERATED from fox.js by build-css.mjs. Do not edit by hand.
+ * Load it instead of letting fox.js inject its <style> — just give the tag
+ * id="jokufr-fox-style" and fox.js detects it and skips injection.
+ * Code GPL-3.0-or-later · Character art CC BY-SA 4.0
+ * Built by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
+ * MARKER: jokufr-fox-style
+ */
+.jf-wrap{display:inline-block;line-height:0;position:relative;vertical-align:middle}
+.jf-wrap--auto{width:100%;aspect-ratio:1/1}
+.jf{display:block;width:100%;height:100%;overflow:visible}
+.jf g{transform-box:view-box}
+
+/* ── idle: breathing, tail swish, ear flicks, blink ───────────────────── */
+.jf-halo{opacity:.5;animation:jf-halo 7s ease-in-out infinite}
+.jf-shadow{opacity:.16}
+
+.jf-body{transform-origin:100px 178px;animation:jf-breathe 3.6s ease-in-out infinite}
+.jf-tail{transform-origin:120px 162px;animation:jf-sway 4.6s ease-in-out infinite}
+
+.jf-ear-l{transform-origin:84px 56px;animation:jf-flick 7.3s ease-in-out infinite}
+.jf-ear-r{transform-origin:116px 56px;animation:jf-flick 9.1s ease-in-out infinite;animation-delay:-3.4s}
+
+.jf-head{transform-origin:100px 100px;animation:jf-headidle 5.6s ease-in-out infinite}
+.jf-eyes{transform-origin:100px 63px;animation:jf-blink var(--jf-blink,5.2s) steps(1,end) infinite;
+         animation-delay:var(--jf-blink-delay,0s)}
+.jf-mouthopen{opacity:0;transform-origin:100px 91px;transform-box:view-box}
+
+.jf-uke{transform:translate(85px,153px) rotate(-31deg);transform-origin:0 0;
+        transition:transform .34s cubic-bezier(.34,1.28,.42,1)}
+.jf-guard{opacity:0}
+.jf-ripple{opacity:0;transform-origin:5px 0px;transform-box:view-box}
+
+/* ── talk ─────────────────────────────────────────────────────────────── */
+.jf[data-state=talk] .jf-head{animation:jf-nod 1.05s ease-in-out infinite}
+.jf[data-state=talk] .jf-mouthopen{animation:jf-chat .34s steps(1,end) infinite}
+.jf[data-state=talk] .jf-mouth{opacity:0}
+.jf[data-state=talk] .jf-uke{animation:jf-rock 1.05s ease-in-out infinite}
+.jf[data-state=talk] .jf-ear-l{animation-duration:5.2s}
+
+/* ── cheer ────────────────────────────────────────────────────────────── */
+.jf[data-state=cheer] .jf-figure{transform-origin:100px 176px;
+        animation:jf-hop .62s cubic-bezier(.34,1.5,.5,1) infinite}
+.jf[data-state=cheer] .jf-shadow{animation:jf-shadowhop .62s ease-in-out infinite}
+.jf[data-state=cheer] .jf-head{animation:jf-nod .62s ease-in-out infinite}
+.jf[data-state=cheer] .jf-mouthopen{animation:jf-chat .5s steps(1,end) infinite}
+.jf[data-state=cheer] .jf-mouth{opacity:0}
+.jf[data-state=cheer] .jf-tail{animation:jf-sway 1.1s ease-in-out infinite}
+.jf[data-state=cheer] .jf-uke{animation:jf-rockfast .62s ease-in-out infinite}
+.jf[data-state=cheer] .jf-ear-r{animation:jf-flick 2.2s ease-in-out infinite}
+
+/* ── shield: ukulele up, head shakes NO ───────────────────────────────── */
+.jf[data-state=shield] .jf-uke{transform:translate(88px,141px) rotate(-39deg) scale(1.05)}
+.jf[data-state=shield] .jf-head{animation:jf-shake .46s ease-in-out infinite}
+.jf[data-state=shield] .jf-eyes{animation:none;transform:scaleY(.6)}
+.jf[data-state=shield] .jf-mouthopen{opacity:0;transform-origin:100px 91px;transform-box:view-box}
+.jf[data-state=shield] .jf-mouth{transform-origin:100px 91px;transform:scaleY(.5)}
+.jf[data-state=shield] .jf-ear-l,.jf[data-state=shield] .jf-ear-r{animation:none;
+        transform:rotate(4deg)}
+.jf[data-state=shield] .jf-ear-r{transform:rotate(-4deg)}
+.jf[data-state=shield] .jf-tail{animation:jf-sway 6.4s ease-in-out infinite;
+        transform:rotate(5deg)}
+.jf[data-state=shield] .jf-body{animation-duration:5.2s}
+.jf[data-state=shield] .jf-guard{animation:jf-guard 2.6s ease-in-out infinite}
+
+/* ── one-shot strum ───────────────────────────────────────────────────── */
+.jf--strum .jf-strum-paw{animation:jf-strum .52s cubic-bezier(.3,.7,.4,1)}
+.jf--strum .jf-uke{animation:jf-strumuke .52s ease-out}
+.jf--strum .jf-r1{animation:jf-ripple .72s ease-out}
+.jf--strum .jf-r2{animation:jf-ripple .72s ease-out .08s}
+.jf--strum .jf-r3{animation:jf-ripple .72s ease-out .16s}
+
+/* ── badge size (JS sets .jf-wrap--badge below 160px) ─────────────────── */
+.jf-wrap--badge .jf-strapmark{display:none}
+.jf-wrap--badge .jf-frets path:nth-child(even){display:none}
+
+/* ── keyframes (transform / opacity only) ─────────────────────────────── */
+@keyframes jf-halo{0%,100%{opacity:.42}50%{opacity:.6}}
+@keyframes jf-breathe{0%,100%{transform:translateY(0) scale(1,1)}
+                      50%{transform:translateY(-.8px) scale(1.006,1.016)}}
+@keyframes jf-sway{0%,100%{transform:rotate(-4.5deg)}50%{transform:rotate(4.5deg)}}
+@keyframes jf-flick{0%,88%,100%{transform:rotate(0)}
+                    91%{transform:rotate(-8deg)}94%{transform:rotate(3deg)}}
+@keyframes jf-headidle{0%,100%{transform:rotate(-.7deg) translateY(0)}
+                       50%{transform:rotate(.7deg) translateY(-.9px)}}
+@keyframes jf-blink{0%,94%{transform:scaleY(1)}96%,98%{transform:scaleY(.06)}
+                    100%{transform:scaleY(1)}}
+@keyframes jf-nod{0%,100%{transform:rotate(-1.6deg) translateY(0)}
+                  50%{transform:rotate(1.6deg) translateY(1.6px)}}
+@keyframes jf-chat{0%,49%{opacity:0;transform:scale(.7)}50%,100%{opacity:1;transform:scale(1)}}
+@keyframes jf-rock{0%,100%{transform:translate(85px,153px) rotate(-31deg)}
+                   50%{transform:translate(85px,153px) rotate(-28.5deg)}}
+@keyframes jf-rockfast{0%,100%{transform:translate(85px,153px) rotate(-32deg)}
+                       50%{transform:translate(85px,153px) rotate(-26deg)}}
+@keyframes jf-hop{0%,100%{transform:translateY(0)}
+                  45%{transform:translateY(-9px)}
+                  70%{transform:translateY(0) scale(1.02,.97)}}
+@keyframes jf-shadowhop{0%,100%{opacity:.16;transform:scale(1)}
+                        45%{opacity:.09;transform:scale(.86)}}
+@keyframes jf-shake{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes jf-guard{0%,100%{opacity:.14;transform:scale(1) rotate(0deg)}50%{opacity:.4;transform:scale(1.06) rotate(4deg)}}
+@keyframes jf-strum{0%,100%{transform:translate(0,0)}
+                    35%{transform:translate(-1px,7px)}60%{transform:translate(1px,-2px)}}
+@keyframes jf-strumuke{0%,100%{transform:translate(85px,153px) rotate(-31deg)}
+                       30%{transform:translate(85px,153px) rotate(-33.5deg)}
+                       65%{transform:translate(85px,153px) rotate(-29deg)}}
+@keyframes jf-ripple{0%{opacity:.95;transform:scale(.42)}
+                     70%{opacity:.45}100%{opacity:0;transform:scale(2.35)}}
+
+/* ── reduced motion: still, or a whisper of opacity ───────────────────── */
+@media (prefers-reduced-motion:reduce){
+  .jf *{animation:none!important}
+  .jf-halo{opacity:.5}
+  .jf-uke{transition-duration:.12s}
+  .jf[data-state=talk] .jf-mouthopen{opacity:.85;transform:scale(1)}
+  .jf[data-state=cheer] .jf-mouthopen{opacity:.85;transform:scale(1)}
+  .jf[data-state=shield] .jf-guard{opacity:.22}
+  .jf--strum .jf-r1,.jf--strum .jf-r2,.jf--strum .jf-r3{animation:jf-ripple-still .5s ease-out!important}
+}
+@keyframes jf-ripple-still{0%{opacity:.6}100%{opacity:0}}

@@ -1,0 +1,14 @@
+{
+  "name": "@ohana/wallet-friends",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "ʻOhana wallet friends — one picker where every wallet is equal (EIP-6963 discovery, phone deep links, no proprietary SDKs) and every wallet has an original character that sparkles, waves, cheers and shields — and teaches.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test --test-reporter=spec test/*.test.mjs",
+    "build:art": "node tools/build-art.mjs",
+    "demo": "node tools/serve-demo.mjs"
+  }
+}

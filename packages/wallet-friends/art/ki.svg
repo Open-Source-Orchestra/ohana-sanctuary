@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="ki">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Kī the little key · an original character inspired by the Enkrypt wallet, not its logo · not affiliated · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="180" rx="40" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <rect x="90" y="110" width="20" height="60" rx="6" fill="#E9B949" stroke="#B8891F" stroke-width="2"/>
+  <path d="M110 134 h14 v8 h-14 M110 150 h10 v8 h-10" fill="#E9B949" stroke="#B8891F" stroke-width="2" stroke-linejoin="round"/>
+  <ellipse cx="100" cy="176" rx="14" ry="5" fill="#E9B949" stroke="#B8891F" stroke-width="2"/>
+  <g class="wf-head">
+    <circle cx="100" cy="80" r="40" fill="#F7D774" stroke="#B8891F" stroke-width="3"/>
+    <circle cx="100" cy="80" r="40" fill="none" stroke="#FFF3C4" stroke-width="4" stroke-dasharray="20 160" stroke-dashoffset="30" stroke-linecap="round" opacity=".9"/>
+    <circle cx="100" cy="56" r="7" fill="#F7F3EC" stroke="#B8891F" stroke-width="2"/>
+    <g class="wf-eyes"><circle cx="86" cy="80" r="4.5" fill="#2A1F1A"/><circle cx="114" cy="80" r="4.5" fill="#2A1F1A"/><circle cx="87.5" cy="78.5" r="1.4" fill="#fff"/><circle cx="115.5" cy="78.5" r="1.4" fill="#fff"/></g>
+    <ellipse cx="78" cy="92" rx="6" ry="3.5" fill="#FF9F80" opacity=".55"/><ellipse cx="122" cy="92" rx="6" ry="3.5" fill="#FF9F80" opacity=".55"/>
+    <path class="wf-mouth" d="M92 94 Q100 102 108 94" fill="none" stroke="#2A1F1A" stroke-width="2.4" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M92 94 Q100 108 108 94 Z" fill="#2A1F1A" opacity="0"/>
+  </g>
+  <g class="wf-arm"><path d="M130 118 C146 118 156 110 158 98" fill="none" stroke="#E9B949" stroke-width="9" stroke-linecap="round"/><path d="M130 118 C146 118 156 110 158 98" fill="none" stroke="#B8891F" stroke-width="11" stroke-linecap="round" opacity=".4"/><circle cx="158" cy="96" r="6" fill="#E9B949" stroke="#B8891F" stroke-width="2"/></g>
+  <g class="wf-arm-l"><path d="M70 118 C54 118 44 110 42 98" fill="none" stroke="#E9B949" stroke-width="9" stroke-linecap="round"/><circle cx="42" cy="96" r="6" fill="#E9B949" stroke="#B8891F" stroke-width="2"/></g>
+</g>
+<g class="wf-shield" opacity="0"><circle cx="152" cy="118" r="20" fill="#3B5BDB" stroke="#fff" stroke-width="3"/><path d="M142 118 L150 126 L163 110" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

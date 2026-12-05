@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="honu">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Honu the sea turtle · an original character inspired by Trust Wallet, not its logo or mascot · not affiliated · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="180" rx="56" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <g class="wf-flip wf-flip-bl"><path d="M66 160 C50 170 40 176 36 176 C44 168 52 158 66 150 Z" fill="#5BA86A" stroke="#3E7F4C" stroke-width="2"/></g>
+  <g class="wf-flip wf-flip-br"><path d="M134 160 C150 170 160 176 164 176 C156 168 148 158 134 150 Z" fill="#5BA86A" stroke="#3E7F4C" stroke-width="2"/></g>
+  <path d="M46 150 A54 44 0 0 1 154 150 Z" fill="#2F7D4F" stroke="#215C39" stroke-width="3"/>
+  <path d="M100 108 L82 120 L86 142 L114 142 L118 120 Z" fill="#3E9A62" stroke="#215C39" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M82 120 L62 128 L66 148 L86 142 M118 120 L138 128 L134 148 L114 142 M62 128 L54 148 M138 128 L146 148" fill="none" stroke="#215C39" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="44" y="148" width="112" height="10" rx="5" fill="#F2D59B" stroke="#C9A96A" stroke-width="2"/>
+  <ellipse cx="78" cy="166" rx="18" ry="8" fill="#5BA86A" stroke="#3E7F4C" stroke-width="2"/>
+  <ellipse cx="122" cy="166" rx="18" ry="8" fill="#5BA86A" stroke="#3E7F4C" stroke-width="2"/>
+  <g class="wf-head">
+    <ellipse cx="100" cy="94" rx="30" ry="26" fill="#6CBF7A" stroke="#3E7F4C" stroke-width="2"/>
+    <g class="wf-eyes"><circle cx="88" cy="90" r="5" fill="#2A1F1A"/><circle cx="112" cy="90" r="5" fill="#2A1F1A"/><circle cx="89.5" cy="88.5" r="1.6" fill="#fff"/><circle cx="113.5" cy="88.5" r="1.6" fill="#fff"/></g>
+    <ellipse cx="78" cy="102" rx="5" ry="3" fill="#F2A3A3" opacity=".5"/>
+    <ellipse cx="122" cy="102" rx="5" ry="3" fill="#F2A3A3" opacity=".5"/>
+    <path class="wf-mouth" d="M92 104 Q100 112 108 104" fill="none" stroke="#2A1F1A" stroke-width="2.2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M92 104 Q100 118 108 104 Z" fill="#2A1F1A" opacity="0"/>
+    <circle cx="96" cy="98" r="1.2" fill="#3E7F4C"/><circle cx="104" cy="98" r="1.2" fill="#3E7F4C"/>
+  </g>
+  <g class="wf-arm"><path d="M150 134 C164 124 168 112 166 100" fill="none" stroke="#5BA86A" stroke-width="12" stroke-linecap="round"/><path d="M150 134 C164 124 168 112 166 100" fill="none" stroke="#3E7F4C" stroke-width="14" stroke-linecap="round" opacity=".35"/><ellipse cx="166" cy="98" rx="9" ry="6" fill="#5BA86A" stroke="#3E7F4C" stroke-width="2"/></g>
+</g>
+<g class="wf-shield" opacity="0"><circle cx="152" cy="118" r="20" fill="#3B5BDB" stroke="#fff" stroke-width="3"/><path d="M142 118 L150 126 L163 110" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

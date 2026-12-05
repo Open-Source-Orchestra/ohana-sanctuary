@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana */
+/* wallet-friends · friends.css — how the family comes alive. COMPOSITOR LAW: every keyframe below moves ONLY transform and opacity; the
+   drawing itself (art/<friend>.svg) is static. 0 requestAnimationFrame, 0 requests, literal colours. Reduced motion = a still pose (the
+   base rules ARE the still pose; the shield still shows, by opacity, without an animation). Sparkles are separate tiny layers (.wf-sp),
+   three per friend, so the drawing never repaints. The fox (JoKuFr) keeps its own fox.css. */
+.wf-wrap{display:inline-block;position:relative;line-height:0;vertical-align:middle;box-sizing:border-box;touch-action:manipulation;outline-offset:4px}
+.wf-wrap:focus-visible{outline:3px solid #3B5BDB;border-radius:12px}
+.wf-wrap--auto{width:100%;aspect-ratio:1/1}
+.wf{display:block;width:100%;height:100%;overflow:visible}
+.wf g,.wf path,.wf ellipse,.wf circle,.wf rect{transform-box:fill-box}
+
+/* ── idle: breathe, blink, ears flick, arm rests ─────────────────────────── */
+.wf-body{transform-origin:50% 100%;animation:wf-breathe 3.8s ease-in-out infinite}
+.wf-head{transform-origin:50% 60%}
+.wf-eyes{transform-origin:50% 50%;animation:wf-blink var(--wf-blink,5.4s) steps(1,end) infinite;animation-delay:var(--wf-blink-delay,0s)}
+.wf-ear{transform-origin:50% 100%;animation:wf-flick 7.9s ease-in-out infinite}
+.wf-ear-r{animation-duration:9.3s;animation-delay:-3.1s}
+.wf-arm{transform-origin:10% 100%}
+.wf-arm-l{transform-origin:90% 100%}
+.wf-flip{transform-origin:100% 0}
+.wf-flip-br{transform-origin:0 0}
+.wf-cloud{animation:wf-drift 6.5s ease-in-out infinite}
+.wf-drops{animation:wf-drip 2.8s ease-in infinite}
+.wf-plant{transform-origin:50% 100%;animation:wf-sway 5.2s ease-in-out infinite}
+.wf-shield{opacity:0;transform-origin:50% 50%;transform:scale(.6);transition:opacity .25s ease,transform .3s cubic-bezier(.34,1.4,.5,1)}
+.wf-mouth-open{opacity:0}
+
+/* ── wave: hover, keyboard focus, or data-state=wave ─────────────────────── */
+.wf-wrap:hover .wf-arm,.wf-wrap:focus-within .wf-arm,.wf-wrap[data-state=wave] .wf-arm{animation:wf-wave .9s ease-in-out infinite}
+.wf-wrap:hover .wf-head,.wf-wrap:focus-within .wf-head,.wf-wrap[data-state=wave] .wf-head{animation:wf-tilt 1.8s ease-in-out infinite}
+
+/* ── cheer: the wallet connected — hop, open mouth, both arms, sparkles burst ─ */
+.wf-wrap[data-state=cheer] .wf-body{animation:wf-hop .64s cubic-bezier(.34,1.5,.5,1) infinite}
+.wf-wrap[data-state=cheer] .wf-shadow{animation:wf-shadowhop .64s ease-in-out infinite}
+.wf-wrap[data-state=cheer] .wf-head{animation:wf-nod .64s ease-in-out infinite}
+.wf-wrap[data-state=cheer] .wf-arm{animation:wf-wave .32s ease-in-out infinite}
+.wf-wrap[data-state=cheer] .wf-arm-l{animation:wf-wave-l .32s ease-in-out infinite}
+.wf-wrap[data-state=cheer] .wf-mouth{opacity:0}
+.wf-wrap[data-state=cheer] .wf-mouth-open{animation:wf-chat .5s steps(1,end) infinite}
+.wf-wrap[data-state=cheer] .wf-eye-x{animation:wf-wink 1.2s steps(1,end) infinite}
+.wf-wrap[data-state=cheer] .wf-ear{animation:wf-flick 1.4s ease-in-out infinite}
+.wf-wrap[data-state=cheer] .wf-sp{animation:wf-burst 1.1s ease-out infinite}
+
+/* ── shield: a page asked for a seed phrase — badge up, head shakes NO, eyes narrow, no sparkle ─ */
+.wf-wrap[data-state=shield] .wf-shield{opacity:1;transform:scale(1)}
+.wf-wrap[data-state=shield] .wf-head{animation:wf-shake .46s ease-in-out infinite}
+.wf-wrap[data-state=shield] .wf-eyes{animation:none;transform:scaleY(.55)}
+.wf-wrap[data-state=shield] .wf-mouth{transform:scaleY(-.6);transform-origin:50% 50%}
+.wf-wrap[data-state=shield] .wf-arm{animation:none;transform:rotate(-55deg)}
+.wf-wrap[data-state=shield] .wf-ear{animation:none;transform:rotate(6deg)}
+.wf-wrap[data-state=shield] .wf-ear-r{transform:rotate(-6deg)}
+.wf-wrap[data-state=shield] .wf-sp{animation:none;opacity:0}
+
+/* ── sparkles: three tiny separate layers, transform/opacity only ─────────── */
+.wf-sp{position:absolute;width:14%;height:14%;pointer-events:none;opacity:0;transform-origin:50% 50%;animation:wf-twinkle 3.6s ease-in-out infinite}
+.wf-sp1{left:6%;top:14%;animation-delay:0s}
+.wf-sp2{right:8%;top:8%;animation-delay:-1.2s;animation-duration:4.1s}
+.wf-sp3{left:16%;bottom:14%;animation-delay:-2.3s;animation-duration:3.1s}
+.wf-sp path{fill:#FFD166;stroke:#FFFFFF;stroke-width:1}
+
+@keyframes wf-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.015,1.03)}}
+@keyframes wf-blink{0%,92%,100%{transform:scaleY(1)}94%,98%{transform:scaleY(.08)}}
+@keyframes wf-flick{0%,88%,100%{transform:rotate(0)}91%{transform:rotate(-9deg)}95%{transform:rotate(5deg)}}
+@keyframes wf-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-38deg)}}
+@keyframes wf-wave-l{0%,100%{transform:rotate(0)}50%{transform:rotate(38deg)}}
+@keyframes wf-tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg)}}
+@keyframes wf-hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-9%)}}
+@keyframes wf-shadowhop{0%,100%{transform:scaleX(1);opacity:.14}45%{transform:scaleX(.8);opacity:.08}}
+@keyframes wf-nod{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes wf-shake{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}
+@keyframes wf-chat{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes wf-wink{0%,70%,100%{transform:scaleY(1)}75%,95%{transform:scaleY(.1)}}
+@keyframes wf-drift{0%,100%{transform:translateX(0)}50%{transform:translateX(2%)}}
+@keyframes wf-drip{0%{transform:translateY(0);opacity:.7}80%{transform:translateY(8%);opacity:0}100%{transform:translateY(0);opacity:0}}
+@keyframes wf-sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes wf-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(0)}40%{opacity:.95;transform:scale(1) rotate(25deg)}70%{opacity:.5;transform:scale(.8) rotate(45deg)}}
+@keyframes wf-burst{0%{opacity:0;transform:scale(.3) translateY(0)}30%{opacity:1;transform:scale(1.3) translateY(-20%)}100%{opacity:0;transform:scale(.6) translateY(-60%)}}
+
+/* ── reduced motion: nothing moves; the base rules are the still pose; shield still shows (opacity, no animation) ── */
+@media (prefers-reduced-motion:reduce){
+  .wf-wrap *{animation:none!important;transition:none!important}
+  .wf-sp{opacity:.6;transform:scale(.8)}
+  .wf-wrap[data-state=shield] .wf-shield{opacity:1;transform:scale(1)}
+}
