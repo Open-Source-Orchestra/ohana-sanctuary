@@ -1,0 +1,17 @@
+{
+ "recorded_at": "2026-12-05T18:34:20.226Z",
+ "network": "mainnet",
+ "timestamp": "1796493659.198129104",
+ "current": {
+  "cent_equivalent": 135832,
+  "hbar_equivalent": 30000,
+  "expiration_time": 1796497200,
+  "usd_per_hbar": "0.045277"
+ },
+ "next": {
+  "cent_equivalent": 139203,
+  "hbar_equivalent": 30000,
+  "expiration_time": 1796500800,
+  "usd_per_hbar": "0.046401"
+ }
+}

@@ -66,12 +66,29 @@ describe('reading the operator', () => {
   });
   test('a malformed body is refused with a reason that never echoes the value', () => {
     const cases = [
-      ['', 'empty'], ['ACCOUNT_ID=0.0.1\n', 'no key'], [`PRIVATE_KEY=${HEX}\n`, 'no account'], [`ACCOUNT_ID=1234\nPRIVATE_KEY=${HEX}\n`, 'bad account'],
+      ['', 'empty'], ['ACCOUNT_ID=0.0.1\n', 'no key'], [`PRIVATE_KEY=${HEX}\nKEY_TYPE=ed25519\n`, 'no account for an Ed25519 key (only ECDSA resolves by its EVM address)'], [`PRIVATE_KEY=${HEX}\nEVM_ADDRESS=0x1234\n`, 'a short EVM address'], [`ACCOUNT_ID=1234\nPRIVATE_KEY=${HEX}\n`, 'bad account'],
       [`ACCOUNT_ID=0.0.1\nPRIVATE_KEY=zz${HEX.slice(2)}\n`, 'not hex'], [`ACCOUNT_ID=0.0.1\nPRIVATE_KEY=${HEX.slice(0, 62)}\n`, '31 bytes'], [`ACCOUNT_ID=0.0.1\nPRIVATE_KEY=${HEX}\nKEY_TYPE=rsa\n`, 'bad type'],
       [`ACCOUNT_ID=0.0.1\nPRIVATE_KEY=${HEX}\nKEY_TYPE=der\n`, 'der that is not der'], [`ACCOUNT_ID=0.0.1\nPRIVATE_KEY=${HEX}\nPRIVATE_KEY=${HEX}\n`, 'duplicate'], [`ACCOUNT_ID=0.0.1\nPRIVATE_KEY=${HEX}\nEXTRA=1\n`, 'unknown field'],
       ['{"account_id":"0.0.1"}', 'json without key'], ['{not json', 'bad json'], ['[]', 'json array'], ['ACCOUNT_ID 0.0.1', 'no ='],
     ];
     for (const [text, why] of cases) assert.throws(() => readOperator({ file: file(text) }), (e) => e.code === 'bad_operator_file' && !e.message.includes(HEX), why);
+  });
+});
+
+describe('mainnet day: an ECDSA operator file may leave ACCOUNT_ID out (resolved from the mirror by its EVM address)', () => {
+  test('PRIVATE_KEY alone (0x hex, the form an EVM wallet exports) → ecdsa, accountId null; EVM_ADDRESS is kept lower-case', () => {
+    const op = readOperator({ file: file(`# mainnet operator\nPRIVATE_KEY=0x${HEX}\nKEY_TYPE=ecdsa\nEVM_ADDRESS=0x${'Ab'.repeat(20)}\n`) });
+    assert.equal(op.accountId, null);
+    assert.equal(op.keyType, 'ecdsa');
+    assert.equal(op.evmAddress, `0x${'ab'.repeat(20)}`);
+    assert.equal(op.privateKey, HEX);
+    const steward = readOperator({ file: file(`ACCOUNT_ID=\nPRIVATE_KEY=0x${HEX}\nKEY_TYPE=ecdsa\nEVM_ALIAS=0x${'Cd'.repeat(20)}\nNETWORK=mainnet\n`) }); // the vault's schema, 5 Dec 2026
+    assert.equal(steward.accountId, null); assert.equal(steward.evmAddress, `0x${'cd'.repeat(20)}`); assert.equal(steward.network, 'mainnet');
+    assert.throws(() => readOperator({ file: file(`PRIVATE_KEY=${HEX}\nEVM_ALIAS=0x${'cd'.repeat(20)}\nEVM_ADDRESS=0x${'ce'.repeat(20)}\n`) }), (e) => e.code === 'bad_operator_file' && /disagree/.test(e.message));
+    assert.throws(() => readOperator({ file: file(`PRIVATE_KEY=${HEX}\nNETWORK=mainet\n`) }), (e) => e.code === 'bad_operator_file');
+    const j = readOperator({ file: file(JSON.stringify({ private_key: HEX, key_type: 'ecdsa' })) });
+    assert.equal(j.accountId, null);
+    assert.equal(j.evmAddress, null);
   });
 });
 
