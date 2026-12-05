@@ -52,7 +52,7 @@ async function equalityContract(mod) {
   d = mod.discover({ win, manifest, settleMs: 10 });
   rows = mod.rowsFor(await d.settled, manifest);
   assert.deepEqual(rows.map((r) => r.rdns), FIVE.map(([r]) => r), 'announce order, no favourite');
-  assert.deepEqual(rows.map((r) => r.friendId), ['jokufr', 'lapaki', 'anuenue', 'kai', 'po']);
+  assert.deepEqual(rows.map((r) => r.friendId), ['kujo', 'lapaki', 'anuenue', 'kai', 'po']);
   // 5 in a DIFFERENT order, announced AFTER the picker started listening: still their order
   const shuffled = [FIVE[4], FIVE[1], FIVE[3], FIVE[0], FIVE[2]];
   win = fakeWindow(); d = mod.discover({ win, manifest, settleMs: 10 }); for (const [r, n] of shuffled) win.announce(r, n);
@@ -84,7 +84,7 @@ describe('wallet-friends · picker (every wallet equal)', () => {
     await tick();
     assert.equal(d.wallets.length, 2, 'the look-alike is listed, not dropped');
     assert.ok(d.wallets.every((w) => w.twin), 'both rows are marked');
-    assert.deepEqual(d.wallets.map((w) => w.friendId), ['jokufr', 'jokufr'], 'the rdns chooses only a drawing');
+    assert.deepEqual(d.wallets.map((w) => w.friendId), ['kujo', 'kujo'], 'the rdns chooses only a drawing');
   });
 
   it('garbage announcements are not listed; late announcements still arrive (the listener is never removed)', async () => {
@@ -117,9 +117,9 @@ describe('wallet-friends · picker (every wallet equal)', () => {
     assert.equal(P.friendIdFor('me.rainbow', manifest), 'anuenue');
     assert.equal(P.friendIdFor('com.coinbase.wallet', manifest), 'kai');
     assert.equal(P.friendIdFor('com.okex.wallet', manifest), 'po');
-    assert.equal(P.friendIdFor('io.metamask', manifest), 'jokufr');
+    assert.equal(P.friendIdFor('io.metamask', manifest), 'kujo');
     for (const bad of ['xyz.unknown', '', null, undefined, 'not an rdns', 'IO.METAMASK.', '__proto__', 'constructor']) assert.equal(P.friendIdFor(bad, manifest), manifest.generic, String(bad));
-    assert.equal(Object.values(manifest.rdns).filter((e) => e.friend === 'jokufr').length, 1);
+    assert.equal(Object.values(manifest.rdns).filter((e) => e.friend === 'kujo').length, 1);
   });
 
   it('the manifest: schema, every rdns reverse-DNS shaped with a source URL and a verified date, every friend with ≥ 2 lessons; a broken one is refused', () => {
@@ -146,7 +146,7 @@ describe('wallet-friends · picker (every wallet equal)', () => {
     assert.equal(android.at(-1).id, 'trust');
     assert.ok(android.at(-1).href.startsWith('https://link.trustwallet.com/open_url?coin_id=8453&url='));
     for (const l of [...ios, ...android]) { assert.ok(l.href.includes(encodeURIComponent(url)) || l.href.includes('door.example/gift/'), 'the link carries the page: ' + l.id); assert.ok(l.friendId, 'a friend on every link'); }
-    assert.equal(P.phoneLinks(url, { manifest }).find((l) => l.id === 'metamask').friendId, 'jokufr');
+    assert.equal(P.phoneLinks(url, { manifest }).find((l) => l.id === 'metamask').friendId, 'kujo');
     assert.equal(P.isPhone({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' }), true);
     assert.equal(P.isPhone({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' }), false);
   });

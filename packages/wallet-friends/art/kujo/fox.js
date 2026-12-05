@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// wallet-friends: vendored unchanged from lanes/inbox/jokufr-door (3 Dec 2026) except these three header lines — see ../../NOTICE.
+// wallet-friends: vendored unchanged from the 3 Dec 2026 fox door lane except these three header lines — see ../../NOTICE.
 /*!
- * JoKuFr 🦊 — the fox with an ukulele
+ * KuJo 🦊 — the fox with an ukulele
  * An original character (NOT MetaMask's fox). Hand-drawn SVG, zero dependencies.
  *
  * Code:      GPL-3.0-or-later
@@ -101,7 +101,7 @@ const MARKUP = `
     <text class="jf-strapmark" font-size="4.7" font-weight="700" letter-spacing="1.05"
           fill="#FDF6E7" opacity=".92"
           font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
-      <textPath href="#jfStrap-__U__" xlink:href="#jfStrap-__U__" startOffset="14%">JoKuFr</textPath>
+      <textPath href="#jfStrap-__U__" xlink:href="#jfStrap-__U__" startOffset="14%">KuJo</textPath>
     </text>
   </g>
 
@@ -390,9 +390,9 @@ let uidCounter = 0;
 let styleInjected = false;
 
 function ensureStyle(doc) {
-  if (styleInjected || doc.getElementById('jokufr-fox-style')) { styleInjected = true; return; }
+  if (styleInjected || doc.getElementById('kujo-fox-style')) { styleInjected = true; return; }
   const s = doc.createElement('style');
-  s.id = 'jokufr-fox-style';
+  s.id = 'kujo-fox-style';
   s.textContent = CSS;
   doc.head.appendChild(s);
   styleInjected = true;
@@ -428,7 +428,7 @@ export function mountFox(el, options = {}) {
     + 'xmlns="' + NS + '" xmlns:xlink="http://www.w3.org/1999/xlink" data-state="' + (STATES.includes(state) ? state : 'idle') + '" '
     + (decorative
         ? 'aria-hidden="true" focusable="false"'
-        : 'role="img" aria-label="JoKuFr, the fox with an ukulele"')
+        : 'role="img" aria-label="KuJo, the fox with an ukulele"')
     + '>' + MARKUP.replace(/__U__/g, uid) + '</svg>';
 
   const svg = wrap.firstElementChild;

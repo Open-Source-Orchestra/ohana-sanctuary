@@ -3,7 +3,7 @@
 /* wallet-friends · friends.css — how the family comes alive. COMPOSITOR LAW: every keyframe below moves ONLY transform and opacity; the
    drawing itself (art/<friend>.svg) is static. 0 requestAnimationFrame, 0 requests, literal colours. Reduced motion = a still pose (the
    base rules ARE the still pose; the shield still shows, by opacity, without an animation). Sparkles are separate tiny layers (.wf-sp),
-   three per friend, so the drawing never repaints. The fox (JoKuFr) keeps its own fox.css. */
+   three per friend, so the drawing never repaints. The fox (KuJo) keeps its own fox.css. */
 .wf-wrap{display:inline-block;position:relative;line-height:0;vertical-align:middle;box-sizing:border-box;touch-action:manipulation;outline-offset:4px}
 .wf-wrap:focus-visible{outline:3px solid #3B5BDB;border-radius:12px}
 .wf-wrap--auto{width:100%;aspect-ratio:1/1}

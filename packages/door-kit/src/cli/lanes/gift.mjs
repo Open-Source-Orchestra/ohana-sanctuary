@@ -26,7 +26,7 @@ const FRIENDS_SRC = () => join(packageDir(), '..', 'wallet-friends');
 // the wallet-friends files rail.js imports from `friends.base` (packages/wallet-friends, 5 Dec 2026): drawings, the picker, the lessons, the fox, the
 // not-affiliated NOTICE. Copied verbatim beside the card so the page makes no request off its own origin. The manifest maps rdns → drawing and holds no
 // address (law L21: payees come from the owner's gift config, never from here); a forker extends it by editing gift/friends/friends.json + src/art.mjs.
-export const FRIENDS_FILES = Object.freeze(['friends.json', 'NOTICE', 'src/picker.mjs', 'src/friends.mjs', 'src/teach.mjs', 'src/art.mjs', 'src/lessons.json', 'art/jokufr/fox.js', 'art/jokufr/fox.css']);
+export const FRIENDS_FILES = Object.freeze(['friends.json', 'NOTICE', 'src/picker.mjs', 'src/friends.mjs', 'src/teach.mjs', 'src/art.mjs', 'src/lessons.json', 'art/kujo/fox.js', 'art/kujo/fox.css']);
 export const haveFriends = () => existsSync(join(FRIENDS_SRC(), 'friends.json'));
 /** The wallet-friends copy a door carries, verbatim, as Map<'friends/<rel>', text>; empty when the package is not built. */
 export function friendsBundle() {

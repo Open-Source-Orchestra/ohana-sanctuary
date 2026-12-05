@@ -420,7 +420,7 @@ export function mount(o = {}) {
       if (problems.length) return null;
       if (!root.getElementById('wf-style')) {                                                         // the card lives in a shadow root: its styles must live there too
         const css = (await import(b + 'src/art.mjs'));
-        const fox = await (await doFetch(b + 'art/jokufr/fox.css')).text();
+        const fox = await (await doFetch(b + 'art/kujo/fox.css')).text();
         root.append(h('style', { id: 'wf-style', text: css.FRIENDS_CSS + '\n' + css.PICKER_CSS + '\n' + fox }));
       }
       friends = { picker, art, teach, manifest, mountFriend: (el, id, opts) => art.mountFriend(el, id, { ...opts, manifest }) };

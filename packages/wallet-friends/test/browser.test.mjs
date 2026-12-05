@@ -75,7 +75,7 @@ test('wallet-friends · browser: family, picker order, ✕, zero foreign request
         for (const l of links) assert.ok(!(await page.$$eval('#picker .wf-row--link a', (as) => as.some((a) => !a.getAttribute('href').startsWith('https://')))), 'real https links');
       }
       // the family
-      const family = await page.$$eval('#family .wf-wrap, #family .jf-wrap', (els) => els.map((e) => ({ friend: e.dataset.friend || 'jokufr', label: e.getAttribute('aria-label') || (e.querySelector('svg') && e.querySelector('svg').getAttribute('aria-label')) || '' })));
+      const family = await page.$$eval('#family .wf-wrap, #family .jf-wrap', (els) => els.map((e) => ({ friend: e.dataset.friend || 'kujo', label: e.getAttribute('aria-label') || (e.querySelector('svg') && e.querySelector('svg').getAttribute('aria-label')) || '' })));
       assert.equal(family.length, ids.length, label + ': every friend is on the page');
       for (const f of family) assert.match(f.label, /machines of the ʻohana/, label + ': ' + f.friend + ' says it is made by machines');
       // the picker: five in order, then an unknown

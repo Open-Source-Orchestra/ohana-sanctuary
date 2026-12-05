@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// wallet-friends · teach.mjs — every friend teaches. The words live in src/lessons.json (shared: JoKuFr's five lessons and the scam test,
+// wallet-friends · teach.mjs — every friend teaches. The words live in src/lessons.json (shared: KuJo's five lessons and the scam test,
 // plus gas and positive-sum); a friend carries the lesson ids listed under `teaches` in friends.json. Pure helpers are exported for Node
 // tests; the DOM renderers are in-flow sections (law L9) and never fetch anything.
 //   lessonsFor(friend, lessons)         → the friend's lessons, in the friend's order

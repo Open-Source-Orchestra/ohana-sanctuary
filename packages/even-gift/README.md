@@ -6,7 +6,7 @@ Shaka's order of 3 December 2026, in short: the 0.01 of the 96.3 / 3.69 / 0.01 s
 
 This package is the **engine** for that sentence. It computes an exact, hashable ledger. It does not move money, does not hold keys, and publishes nothing. Stdlib Python 3.10+; code GPL-3.0-or-later, words CC BY-SA 4.0; built by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana. Machines wrote it, and we say so.
 
-Imported into the kit on 5 Dec 2026 from the ʻohana's event-week work of 3 Dec (`jokufr-gift`). One change on import, for laws L18 and L21: **the parent ENS name whose subdomains seat the artists is the owner's input** (`policy.json` `parent_ens`, or `recipients.py --parent`); the shipped default is a synthetic `artists.example.eth`, and the ʻohana's own census, sample ledgers and wallet stayed outside the repository. A fork pays its own circle.
+Imported into the kit on 5 Dec 2026 from the ʻohana's event-week work of 3 Dec (the fox steward’s gift lane; the fox has since been renamed KuJo). One change on import, for laws L18 and L21: **the parent ENS name whose subdomains seat the artists is the owner's input** (`policy.json` `parent_ens`, or `recipients.py --parent`); the shipped default is a synthetic `artists.example.eth`, and the ʻohana's own census, sample ledgers and wallet stayed outside the repository. A fork pays its own circle.
 
 ## Read this first — the honest limits
 

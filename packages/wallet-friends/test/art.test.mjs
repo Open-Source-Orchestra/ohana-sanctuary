@@ -61,8 +61,8 @@ describe('wallet-friends · art law', () => {
     for (const f of SVGS) assert.ok(size('art/' + f) <= 8 * KB, `${f} is ${size('art/' + f)} bytes`);
     assert.ok(size('art/friends.css') <= 8 * KB, 'friends.css ' + size('art/friends.css'));
     assert.ok(size('art/picker.css') <= 8 * KB, 'picker.css ' + size('art/picker.css'));
-    assert.ok(size('art/jokufr/fox.css') <= 8 * KB && size('art/jokufr/fox.js') <= 32 * KB, 'the fox as drawn');
-    assert.match(manifest.friends.jokufr.reused, /reused as drawn, not redrawn/);
+    assert.ok(size('art/kujo/fox.css') <= 8 * KB && size('art/kujo/fox.js') <= 32 * KB, 'the fox as drawn');
+    assert.match(manifest.friends.kujo.reused, /reused as drawn, not redrawn/);
   });
 
   it('reduced motion → no animation rule stays active (friends.css and fox.css); the shield still shows by opacity', () => {
@@ -70,20 +70,20 @@ describe('wallet-friends · art law', () => {
     assert.ok(hasReducedMotionStop(css), 'friends.css stops every animation under prefers-reduced-motion');
     assert.match(css, /prefers-reduced-motion:reduce\)\s*\{[\s\S]*transition:none!important/);
     assert.match(css, /prefers-reduced-motion:reduce\)\s*\{[\s\S]*\[data-state=shield\] \.wf-shield\{opacity:1/);
-    assert.ok(hasReducedMotionStop(read('art/jokufr/fox.css')), 'fox.css too');
+    assert.ok(hasReducedMotionStop(read('art/kujo/fox.css')), 'fox.css too');
   });
 
   it('compositor law: every keyframe animates only transform/opacity; no requestAnimationFrame in src/ art/ demo/', () => {
     assert.deepEqual(keyframeProblems(read('art/friends.css')), []);
-    assert.deepEqual(keyframeProblems(read('art/jokufr/fox.css')), []);
-    for (const dir of ['src', 'art', 'demo', 'art/jokufr']) for (const f of readdirSync(join(PKG, dir))) {
+    assert.deepEqual(keyframeProblems(read('art/kujo/fox.css')), []);
+    for (const dir of ['src', 'art', 'demo', 'art/kujo']) for (const f of readdirSync(join(PKG, dir))) {
       const p = join(dir, f); if (statSync(join(PKG, p)).isDirectory()) continue;
       assert.ok(!/requestAnimationFrame|setInterval\s*\(/.test(stripComments(read(p))), `${p} has no frame loop`);
     }
   });
 
   it('zero external requests in art/, src/, demo/ (xmlns and comments excepted); the demo CSP forbids connections', () => {
-    for (const dir of ['src', 'art', 'demo', 'art/jokufr']) for (const f of readdirSync(join(PKG, dir))) {
+    for (const dir of ['src', 'art', 'demo', 'art/kujo']) for (const f of readdirSync(join(PKG, dir))) {
       const p = join(dir, f); if (statSync(join(PKG, p)).isDirectory()) continue;
       assert.deepEqual(externalRequests(read(p)), [], p);
     }

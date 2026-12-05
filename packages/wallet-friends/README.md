@@ -12,7 +12,7 @@ One picker where every wallet is equal, and every wallet has an original charact
 
 | friend | for | rdns (self-attested, EIP-6963) | lessons it carries |
 |---|---|---|---|
-| 🦊 JoKuFr, a fox with an ukulele | MetaMask | `io.metamask` | wallet · seed · key · signing · first day |
+| 🦊 KuJo, a fox with an ukulele | MetaMask | `io.metamask` | wallet · seed · key · signing · first day |
 | 🐰 Lāpaki, a rabbit | Rabby Wallet (open source, MIT) | `io.rabby` | signing · key |
 | 🌈 Ānuenue, a rainbow with a face | Rainbow (extension GPL-3.0) | `me.rainbow` | positive-sum · wallet |
 | 🔵 Kai, a blue circle with a smile | Coinbase Wallet / Base | `com.coinbase.wallet` | gas · wallet |
@@ -26,7 +26,7 @@ One picker where every wallet is equal, and every wallet has an original charact
 | ✨ Hoa, a soft star | any wallet we have not met yet | *(every other rdns)* | wallet · positive-sum |
 | 🦉 Kumu, a teaching owl | people without a wallet yet | — | all of them |
 
-The table is prose; the truth is `friends.json` (rdns → friend, with the URL where each rdns string was read and the date). The characters are independent — inspired by each wallet, never its logo or mascot; `NOTICE` carries the not-affiliated clause for each one, and we rename or remove a friend the same day a company asks. The fox is reused as drawn on 3 Dec 2026 (`art/jokufr/`), not redrawn.
+The table is prose; the truth is `friends.json` (rdns → friend, with the URL where each rdns string was read and the date). The characters are independent — inspired by each wallet, never its logo or mascot; `NOTICE` carries the not-affiliated clause for each one, and we rename or remove a friend the same day a company asks. The fox is reused as drawn on 3 Dec 2026 (`art/kujo/`), not redrawn.
 
 ## How the picker works (and what it refuses to do)
 
@@ -59,7 +59,7 @@ States: `idle` (breathe, blink, ears) · `wave` (also on hover / keyboard focus)
 
 ## Teaching
 
-`src/lessons.json` holds the words, shared by every friend: JoKuFr's five lessons (what a wallet is · the seed phrase · the private key · signing — say what the wallet will say before it does · your first day) and the scam test, plus two new ones (gas · why Ethereum is positive-sum). Each lesson has a title, plain paragraphs, what the friend says, and a one-right-answer quiz. `renderLessons()` and `renderScamTest()` render them in flow; a right answer makes the friend cheer, the scam test makes it shield.
+`src/lessons.json` holds the words, shared by every friend: KuJo's five lessons (what a wallet is · the seed phrase · the private key · signing — say what the wallet will say before it does · your first day) and the scam test, plus two new ones (gas · why Ethereum is positive-sum). Each lesson has a title, plain paragraphs, what the friend says, and a one-right-answer quiz. `renderLessons()` and `renderScamTest()` render them in flow; a right answer makes the friend cheer, the scam test makes it shield.
 
 ## Add a friend (for a forker)
 

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// wallet-friends: vendored unchanged from lanes/inbox/jokufr-door (3 Dec 2026) except these three header lines — see ../../NOTICE.
+// wallet-friends: vendored unchanged from the 3 Dec 2026 fox door lane except these three header lines — see ../../NOTICE.
 /*!
- * JoKuFr 🦊 fox.css — GENERATED from fox.js by build-css.mjs. Do not edit by hand.
+ * KuJo 🦊 fox.css — GENERATED from fox.js by build-css.mjs. Do not edit by hand.
  * Load it instead of letting fox.js inject its <style> — just give the tag
- * id="jokufr-fox-style" and fox.js detects it and skips injection.
+ * id="kujo-fox-style" and fox.js detects it and skips injection.
  * Code GPL-3.0-or-later · Character art CC BY-SA 4.0
  * Built by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
- * MARKER: jokufr-fox-style
+ * MARKER: kujo-fox-style
  */
 .jf-wrap{display:inline-block;line-height:0;position:relative;vertical-align:middle}
 .jf-wrap--auto{width:100%;aspect-ratio:1/1}

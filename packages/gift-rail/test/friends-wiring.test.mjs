@@ -83,7 +83,7 @@ test('friends · rail.js wiring (static): the friends load only inside connect()
 });
 
 test('friends · the files rail.js imports from `base` exist in packages/wallet-friends and are the door bundle (friends.json, src/*.mjs, lessons, the fox, NOTICE)', () => {
-  const need = ['friends.json', 'NOTICE', 'src/picker.mjs', 'src/friends.mjs', 'src/teach.mjs', 'src/art.mjs', 'src/lessons.json', 'art/jokufr/fox.js', 'art/jokufr/fox.css'];
+  const need = ['friends.json', 'NOTICE', 'src/picker.mjs', 'src/friends.mjs', 'src/teach.mjs', 'src/art.mjs', 'src/lessons.json', 'art/kujo/fox.js', 'art/kujo/fox.css'];
   for (const f of need) assert.ok(existsSync(join(FRIENDS, f)), f);
   for (const m of RAIL.matchAll(/b \+ '([a-z/.-]+)'/g)) assert.ok(need.includes(m[1]), `rail.js loads ${m[1]} — it must be in the door bundle`);
   const manifest = JSON.parse(readFileSync(join(FRIENDS, 'friends.json'), 'utf8'));
