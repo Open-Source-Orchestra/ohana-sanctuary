@@ -56,6 +56,7 @@ const ALLOW_ORIGINATOR = makeAllow([
     why: 'the vendored frames, byte for byte: the upstream gift piece hard-wires the ʻohana wallet (SPEC-NOTES F-2 / F-13); the kit never emits a gift:true door and doctor.l21 proves it' },
   { paths: ['packages/gift-rail/proposals/frames-gift-v2.patch', 'packages/gift-rail/proposals/frames-gift-v2.on-hotfix.patch', 'packages/gift-rail/test/fixtures/frames/gift.v0.1.12.js', 'packages/gift-rail/test/fixtures/frames/gift.v1-hotfix.js'], rule: 'originator', re: /./, why: 'the proposal (two patches, one per frames base) that REMOVES the hard-wired wallet from the frames gift piece, and the two verbatim pieces it is tested against (the tripwire fixtures: frames main v0.1.12 and the hotfix branch)' },
   { path: 'docs/FRAMES-V02-HANDOFF.md', rule: 'originator', re: /publicinform\.com|devconpit\.com|blessingpool\.com|osoartist\.eth/, why: 'the frames v0.2 hand-off note names the ʻohana\'s OWN doors and its ENS name as the places the branch was compared on and the card that stays byte for byte for them — a document in the originator\'s repository, not a file a fork receives' },
+  { paths: ['docs/EVENT-WEEK-SPRINT.md', 'docs/EVENT-WEEK-BRIEFS.md'], rule: 'originator', re: /osoartist\.eth/, why: 'a verbatim record of the event-week plan/brief (5 Dec 2026); it names the ʻohana\'s own name as the live test case of the ens lane, not as a default a fork receives' },
   { path: 'docs/SPEC-NOTES.md', rule: 'originator', re: /· F-(?:2|13) ·/, why: 'documents findings F-2 and F-13 (the frames gift piece hard-wires the ʻohana wallet) by naming the rail, never an address' },
 ]);
 const OK_EMAILS = ['aloha@myagentohana.com', 'contribute@opensourceorchestra.org'];
@@ -66,6 +67,8 @@ const ALLOW_PII = makeAllow([
   { paths: ['anuenue', 'hoa', 'honu', 'iole', 'kaha', 'kai', 'ki', 'kumu', 'lapaki', 'lehua', 'po', 'puka'].map((id) => `packages/wallet-friends/art/${id}.svg`).concat(['packages/wallet-friends/src/art.mjs']), rule: 'phone',
     re: /<(?:path|polygon|polyline|ellipse|circle|rect|g|svg)\b|\b(?:d|points)="/,
     why: 'SVG drawing coordinates of the wallet friends (5 Dec 2026): three numbers of a 0 0 200 200 viewBox in a row are the geometry of an original character, not a phone number; src/art.mjs is those same drawings folded into one module by tools/build-art.mjs' },
+  { paths: ['packages/hcs-anchor/README.md', 'packages/hcs-anchor/verify/receipts/live-anchor-2026-12-05.json'], rule: 'email', re: /\b0\.0\.[0-9]+@[0-9]{10}\.[0-9]{9}\b/,
+    why: 'a Hedera transaction id (`<account>@<seconds>.<nanos>`, e.g. the operator account at a consensus-clock instant) in the live testnet evidence of 5 Dec 2026: the network\'s own identifier format, not an e-mail address' },
   { paths: ['packages/pit-kit/test/consent-flow.test.mjs', 'packages/pit-kit/test/scan.test.mjs'], rule: 'phone', re: new RegExp(frag('\\+66 81 2', '34 5678')), why: 'a made-up number (the digits count up 1-2-3-4-5-6-7-8) typed as the INPUT of a test that proves pit-kit refuses phone numbers in captions' },
 ]);
 const ALLOW_DEMO = makeAllow([
