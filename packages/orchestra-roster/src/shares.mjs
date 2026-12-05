@@ -20,7 +20,7 @@ export function parseAmountToMicro(text) {
   if (frac.length > 6) throw refuse('"' + s + '" has more than 6 decimals — USDC has 6; nothing here rounds an input');
   return BigInt(whole || '0') * MICRO + BigInt((frac + '000000').slice(0, 6));
 }
-/** micro-units → "1234.567890" (always 6 decimals). */
+/** micro-units → "0.024391" (always 6 decimals). */
 export function formatMicro(m) { const v = BigInt(m); return (v / MICRO).toString() + '.' + (v % MICRO).toString().padStart(6, '0'); }
 
 /** Equal shares that differ by at most one micro-unit and sum to `total`; the `rem` extra units go to indexes rotate, rotate+1, … (mod n). */
@@ -78,7 +78,7 @@ export function sharesText(g) {
   const $ = formatMicro;
   const L = ['EVEN GIFT — flow ' + $(g.flow) + ' USDC → artist lane 96.30 % ' + $(g.lanes.artist) + ' · compute lane 3.69 % ' + $(g.lanes.compute) + ' · GIFT BUCKET 0.01 % ' + $(g.lanes.gift) + '  (GIFT-0.01-SPEC §3.3; integers, nothing rounded)'];
   if (!g.seats.length) { L.push('No seat on the roster: the bucket ' + $(g.held) + ' is HELD, not burned (§3.3 no_members_holds_the_bucket). Nothing is paid by this tool.'); return L.join('\n'); }
-  L.push('One equal slice per seat (' + g.seats.length + '), the odd micro-units walking from seat ' + (g.rotate + 1) + ' (rotate ' + g.rotate + '): 70 % to the wallet, 30 % to the compute of the first two agents.');
+  L.push('One equal slice per seat (' + g.seats.length + '), the odd micro-units walking from seat ' + (g.rotate + 1) + ' (rotate ' + g.rotate + '): 70 % to the wallet, 30 % to the compute of at most ' + AGENT_SLOTS + ' agents.');
   for (const s of g.seats) L.push('  ' + s.name.padEnd(40) + ' slice ' + $(s.slice) + '  wallet ' + $(s.wallet) + '  agents ' + s.agents.map($).join(' + ') + '  → ' + s.addr);
   L.push('Checks: ' + Object.entries(g.checks).map(([k, v]) => k + '=' + (v ? 'ok' : 'FAIL')).join(' · '));
   L.push('This is arithmetic, not a transfer: the 0.01 % lane is paid by the giver\'s wallet in the gift transaction (gift-rail), and this tool sends nothing.');

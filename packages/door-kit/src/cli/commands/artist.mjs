@@ -188,7 +188,7 @@ ohana artist list [--json]  ·  ohana artist verify [--live [--rpc URL,URL]] [--
   add     appends a signed seat (Ed25519 by the owner key in sanctuary/keys/, hash-linked like the Reserve's receipts) to orchestra/roster.json, rewrites the public view
           public/.well-known/ohana-orchestra.json (slugs + count, nothing private) and, with --resolver, prints the UNSIGNED transactions the owner's wallet would sign:
           create the subname, set its address. Always a dry run of the chain part — this tool signs nothing and sends nothing. Refuses a bad slug (a–z0–9-, ≤ 32),
-          a duplicate seat, an address without its EIP-55 checksum, more than two agents.
+          a duplicate seat, an address without its EIP-55 checksum, more agents than the even gift funds (at most 2 agents).
   verify  checks every receipt against the owner PUBLIC key you hold (law L22) and the public view against the roster; --live reads each name through two public RPCs
           that must agree (keyless, read-only). exit 0 ok · 1 a problem.
-  shares  the even gift of one round: 0.01 % of --amount split evenly over the seats, 70 % wallet / 30 % the first two agents' compute, in integers (GIFT-0.01-SPEC §3).`;
+  shares  the even gift of one round: 0.01 % of --amount split evenly over the seats, 70 % wallet / 30 % the compute of the first agent slots (at most 2 agents), in integers (GIFT-0.01-SPEC §3).`;
