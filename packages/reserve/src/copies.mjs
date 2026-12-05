@@ -17,6 +17,7 @@ const INTEGRITY = new Set([
   'capsule-id-mismatch', 'signature-invalid', 'signature-malformed', 'header-malformed', 'manifest-hash-mismatch', 'manifest-decrypt-failed',
   'manifest-malformed', 'chunk-hash-mismatch', 'chunk-decrypt-failed', 'chunk-length-mismatch', 'stream-length-mismatch', 'file-hash-mismatch',
   'chunk-count-mismatch', 'chunk-unexpected', 'unexpected-entry', 'unsafe-path', 'path-collision', 'owner-untrusted', 'stale-copy', 'previous-mismatch', 'previous-invalid',
+  'copy-integrity', // the Reserve's own class: a storage adapter (swarm, filecoin) refused bytes that do not hash to what it stored — see makeSource()
 ]);
 
 /** capsule-core error class → what the Reserve does about it. */
@@ -47,24 +48,26 @@ export async function replicate({ adapter, base, dir, rels, failpoint }) {
   }
 }
 
-/** Download a copy's objects into destDir. Returns { ok, missing:[rel] }. */
+/** Download a copy's objects into destDir. Returns { ok, missing:[rel], tampered:[rel] } — `tampered`: the adapter itself refused the bytes as not matching their hash. */
 export async function downloadCopy({ adapter, base, rels, destDir }) {
   const missing = [];
+  const tampered = [];
   for (const rel of rels) {
     let bytes = null;
-    try { bytes = await adapter.get(`${base}/${rel}`); } catch { bytes = null; }
+    try { bytes = await adapter.get(`${base}/${rel}`); } catch (e) { bytes = null; if (e?.code === 'integrity') tampered.push(rel); }
     if (bytes === null) { missing.push(rel); continue; }
     const p = join(destDir, rel);
     await mkdir(dirname(p), { recursive: true, mode: 0o700 });
     await writeFile(p, bytes, { mode: 0o600 });
   }
-  return { ok: missing.length === 0, missing };
+  return { ok: missing.length === 0, missing, tampered };
 }
+const notDownloaded = (dl) => (dl.tampered.length ? { ok: false, class: 'integrity', detail: 'copy-integrity' } : { ok: false, class: 'missing', detail: 'object-missing' });
 
 /** Re-read one copy from its adapter and verify header + signature + trust + (deep) every chunk. */
 export async function verifyCopy({ capsule, adapter, base, rels, tmpDir, expectedOwnerPub, openers, previousDir }) {
   const dl = await downloadCopy({ adapter, base, rels, destDir: tmpDir });
-  if (!dl.ok) return { ok: false, class: 'missing', detail: 'object-missing' };
+  if (!dl.ok) return notDownloaded(dl);
   let last = null;
   for (const recipient of openers) {
     const v = await capsule.verifyCapsule({ dir: tmpDir, expectedOwnerPub, deep: { recipient }, ...(previousDir ? { previousDir } : {}) });
@@ -83,7 +86,7 @@ export async function verifyCopy({ capsule, adapter, base, rels, tmpDir, expecte
 /** Key-free verification of one copy: signed header, capsule_id, signature, trusted owner, manifest hash, EVERY chunk file's hash, chunk count. */
 export async function verifyCopyShallow({ capsule, adapter, base, rels, tmpDir, expectedOwnerPub, previousDir }) {
   const dl = await downloadCopy({ adapter, base, rels, destDir: tmpDir });
-  if (!dl.ok) return { ok: false, class: 'missing', detail: 'object-missing' };
+  if (!dl.ok) return notDownloaded(dl);
   const v = await capsule.verifyCapsule({ dir: tmpDir, expectedOwnerPub, ...(previousDir ? { previousDir } : {}) });
   if (v.ok) return { ok: true, verified_sha256: sha256Hex(await readFile(join(tmpDir, 'capsule.json'))), objects: rels.length };
   const first = v.errors[0]?.class ?? 'unknown';
@@ -93,7 +96,15 @@ export async function verifyCopyShallow({ capsule, adapter, base, rels, tmpDir, 
 /** A capsule `source` over one adapter, bound to the head capsule: a copy holding another capsule is refused as stale. */
 export function makeSource({ adapter, base, capsuleId, capsule }) {
   return async (rel) => {
-    const bytes = await adapter.get(`${base}/${rel}`);
+    let bytes;
+    try {
+      bytes = await adapter.get(`${base}/${rel}`);
+    } catch (e) {
+      // An adapter that re-hashes what it fetched (swarm, filecoin) refuses altered bytes with `integrity` BEFORE the engine sees them. That is a tampered
+      // copy, not an internal error: say so in the engine's own terms, so a restore where no copy is good quarantines (spec §8) instead of "restore_failed".
+      if (e?.code === 'integrity') throw new capsule.CapsuleError('copy-integrity', 'a storage adapter refused a copy whose bytes do not match the hash they were stored under');
+      throw e;
+    }
     if (bytes === null) return null;
     if (rel === 'capsule.json') {
       let h = null;
