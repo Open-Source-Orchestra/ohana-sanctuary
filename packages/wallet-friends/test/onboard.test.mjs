@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import * as C from '../onboard/onboard-core.mjs';
 import { discover, checkManifest, friendIdFor } from '../src/picker.mjs';
 import { checkLessons } from '../src/teach.mjs';
-import { rewrite, withOlelo, buildOnboard, FILES, SIZE_CAP, OLELO_HOST } from '../tools/build-onboard.mjs';
+import { createHash } from 'node:crypto';
+import { rewrite, withOlelo, buildOnboard, guardHash, FILES, SIZE_CAP, OLELO_HOST } from '../tools/build-onboard.mjs';
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(PKG, p), 'utf8');
@@ -260,7 +261,13 @@ describe('onboard · the page and its files', () => {
       assert.throws(() => buildOnboard({ out: dir }), /not empty/);
       const r2 = buildOnboard({ out: dir, force: true, olelo: true });
       const html2 = readFileSync(join(dir, 'index.html'), 'utf8');
-      assert.match(html2, /if \(window\.innerWidth >= 560\)/); assert.match(html2, new RegExp(`script-src 'self' ${OLELO_HOST.replace(/[.]/g, '\\.')};`)); assert.equal(r2.olelo, true);
+      assert.match(html2, /if \(window\.innerWidth >= 560\)/); assert.equal(r2.olelo, true);
+      // the CSP admits that one host and that one inline script by its sha256 — never 'unsafe-inline' (the live door's console showed the guard blocked without the hash, 5 Dec 2026)
+      const body = html2.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/)[1];
+      const hash = "'sha256-" + createHash('sha256').update(body).digest('base64') + "'";
+      assert.equal(hash, guardHash());
+      assert.match(html2, new RegExp(`script-src 'self' ${hash.replace(/[+/=']/g, '\\$&')} ${OLELO_HOST.replace(/[.]/g, '\\.')};`), 'the hash in the CSP is the hash of the guard on the page');
+      assert.ok(!/unsafe-inline'[^;]*;\s*style-src/.test(html2.replace(/style-src[^;]*;/, '')) && !/script-src[^;]*unsafe-inline/.test(html2), 'no unsafe-inline for scripts');
       assert.equal(withOlelo('<html><head><meta content="script-src \'self\';"></head><body></body></html>').match(/<script>/g).length, 1);
       assert.throws(() => buildOnboard({ out: join(PKG, 'onboard', 'x') }), /inside the package/);
       assert.throws(() => buildOnboard({}), /--out/);

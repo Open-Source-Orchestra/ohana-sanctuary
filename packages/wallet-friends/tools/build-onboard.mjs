@@ -12,7 +12,8 @@
 //   onboard/index.html → index.html         onboard/onboard.mjs, onboard-core.mjs, onboard.css → ./        src/{picker,friends,teach,art}.mjs → src/
 //   src/lessons.json → src/                 friends.json → ./                                               art/kujo/fox.js → art/kujo/   NOTICE → NOTICE
 // Paths that said `../src/`, `../friends.json`, `../NOTICE` inside onboard/ become `./…`; src/friends.mjs keeps `../art/kujo/fox.js` (the layout matches).
-import { mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,16 +32,18 @@ export function rewrite(rel, text) {
   return text.replace(/(['"(])\.\.\/(src\/|friends\.json|NOTICE)/g, '$1./$2');
 }
 
-/** The ʻŌlelo tag with kujo's guard, and the CSP line that admits that one host. */
-export function withOlelo(html) {
-  const csp = html.replace(/script-src 'self';/, `script-src 'self' ${OLELO_HOST};`);
-  const tag = `<script>
+/** The inline guard, byte for byte (its sha256 goes into the CSP — the page keeps `script-src` without 'unsafe-inline'). */
+export const OLELO_GUARD = `
   /* ʻŌLELO — loaded on wide screens only, as on KuJo: on a 360 px phone the globe sat on top of lesson text (measured 3 Dec 2026).
      NO-COVERED-TEXT outranks the tag until the widget folds on a narrow column. Added by tools/build-onboard.mjs --olelo; the repository copy has no tag. */
   if (window.innerWidth >= 560) { var _ol = document.createElement('script'); _ol.src = '${OLELO_HOST}/lang.js'; _ol.async = true; document.head.appendChild(_ol); }
-</script>
-</body>`;
-  return csp.replace('</body>', tag);
+`;
+export const guardHash = () => "'sha256-" + createHash('sha256').update(OLELO_GUARD).digest('base64') + "'";
+
+/** The ʻŌlelo tag with kujo's guard, and the CSP line that admits that one host and that one inline script (by hash). */
+export function withOlelo(html) {
+  const csp = html.replace(/script-src 'self';/, `script-src 'self' ${guardHash()} ${OLELO_HOST};`);
+  return csp.replace('</body>', `<script>${OLELO_GUARD}</script>\n</body>`);
 }
 
 export function buildOnboard({ out, force = false, olelo = false } = {}) {
