@@ -1,3 +1,4 @@
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana — holder line of this repository (law L15: machines hold no copyright); everything below this line is the review as it was sent, verbatim, under its own header -->
 <!--
 SPDX-License-Identifier: CC-BY-SA-4.0
 Copyright (C) 2026 Open Source Orchestra / My Agent ʻOhana

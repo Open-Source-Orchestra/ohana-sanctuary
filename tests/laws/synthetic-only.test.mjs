@@ -58,6 +58,7 @@ const ALLOW_ORIGINATOR = makeAllow([
   { path: 'docs/FRAMES-V02-HANDOFF.md', rule: 'originator', re: /publicinform\.com|devconpit\.com|blessingpool\.com|osoartist\.eth/, why: 'the frames v0.2 hand-off note names the ʻohana\'s OWN doors and its ENS name as the places the branch was compared on and the card that stays byte for byte for them — a document in the originator\'s repository, not a file a fork receives' },
   { paths: ['docs/EVENT-WEEK-SPRINT.md', 'docs/EVENT-WEEK-BRIEFS.md'], rule: 'originator', re: /osoartist\.eth/, why: 'a verbatim record of the event-week plan/brief (5 Dec 2026); it names the ʻohana\'s own name as the live test case of the ens lane, not as a default a fork receives' },
   { path: 'docs/SPEC-NOTES.md', rule: 'originator', re: /· F-(?:2|13) ·/, why: 'documents findings F-2 and F-13 (the frames gift piece hard-wires the ʻohana wallet) by naming the rail, never an address' },
+  { path: 'docs/FEEDBACK-OHANA-REVIEW-2026-12-05.md', rule: 'originator', re: /osoartist\.eth/, why: 'the ʻohana review of 5 Dec 2026, copied verbatim (docs/CREDITS.md): the reviewers name the ʻohana\'s own steward name as the one they want shown on a gift receipt — a document in the originator\'s repository, not a file a fork receives; the kit\'s ens-row.mjs takes the name from the door\'s own config' },
 ]);
 const OK_EMAILS = ['aloha@myagentohana.com', 'contribute@opensourceorchestra.org'];
 const ALLOW_PII = makeAllow([
