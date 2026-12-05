@@ -106,6 +106,17 @@
       "why": "the ssh user of a clone address, in a conformance vector that the scanner must judge benign."
     },
     {
+      "rule": "email",
+      "paths": [
+        "packages/hcs-anchor/verify/receipts/live-anchor-2026-12-05.json",
+        "packages/hcs-anchor/README.md"
+      ],
+      "match": [
+        "0.0.11345896@"
+      ],
+      "why": "a Hedera transaction id has the shape [private] and looks like an e-mail address to the scanner; this is the public testnet operator account of the live anchors (visible on HashScan), not a mailbox."
+    },
+    {
       "rule": "secret",
       "paths": [
         "spec/vectors/",
