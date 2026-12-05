@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // Spec §8 — "every runtime/storage adapter must pass": the SAME suite runs against three runtime adapters (local brain · openai-compatible against a
-// mock server · taurus against a fake Taurus agent API) and two storage adapters (filesystem · in-memory). Law L13: any model, any server. (Restart safety is in crash.test.mjs.)
+// mock server · taurus against a fake Taurus agent API) and three storage adapters (filesystem · in-memory · filecoin against a fake Synapse client, behind its
+// owner-signed consent gate, beside an in-memory copy). Law L13: any model, any server. (Restart safety is in crash.test.mjs.)
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createCountingStorage, createMemStorage, createFsStorage, verifyReceiptChain } from '../src/index.mjs';
+import { createFilecoinStorage, signFilecoinConsent } from '../src/adapters/storage-filecoin.mjs';
+import { startFakeSynapse } from './helpers/fake-synapse.mjs';
 import { objectBase } from '../src/copies.mjs';
 import { listTree } from '../src/sandbox.mjs';
 import { sha256Hex } from '../src/util.mjs';
@@ -20,27 +23,36 @@ const FREE = { prices: { in_per_mtok_cents: 0, out_per_mtok_cents: 0 } };
 const FREE_TAURUS = { prices: { per_ask_cents: 0 } };
 
 async function build(rtKind, stKind, extra = {}) {
-  const storageOverride = stKind === 'mem' ? () => [createCountingStorage(createMemStorage({ id: 'mem-copy-alpha-7f3' })), createMemStorage({ id: 'mem-copy-beta-9c1' })] : (s) => [createCountingStorage(s[0]), s[1]];
+  const synapse = stKind === 'filecoin' ? startFakeSynapse() : null;
+  const gate = { choice: 'ciphertext-copy' };
+  const storageOverride = stKind === 'mem' ? () => [createCountingStorage(createMemStorage({ id: 'mem-copy-alpha-7f3' })), createMemStorage({ id: 'mem-copy-beta-9c1' })]
+    : stKind === 'filecoin' ? () => [createCountingStorage(createFilecoinStorage({ client: synapse.client, gate })), createMemStorage({ id: 'mem-beside-filecoin-2c4' })]
+      : (s) => [createCountingStorage(s[0]), s[1]];
   const w = await makeWorld({ plainKeys: true, openai: rtKind === 'openai', openaiOptions: FREE, taurus: rtKind === 'taurus', taurusOptions: FREE_TAURUS, storageOverride, ...extra, agent: { runtime: rtKind, ...(extra.agent ?? {}) } });
+  if (synapse) { gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signFilecoinConsent({ agentRef: w.ref, chain: 'calibration', ownerKeys: w.bundle.owner }); w.synapse = synapse; }
   worlds.push(w);
   w.rt = w.runtimes[rtKind];
   w.kind = { rtKind, stKind };
   return w;
 }
 const headBase = (w) => { const e = w.reserve.get('aria'); return objectBase(e.agent_ref, e.head.seq, e.head.capsule_id); };
-// storage-agnostic damage helpers (work on the files of a copy, whatever the adapter)
+// storage-agnostic damage helpers (work on the files of a copy, whatever the adapter: fs files, mem entries, or the pieces a fake Filecoin service holds)
 async function chunkPaths(w, i) { const base = headBase(w); return (await w.storage[i].list(base)).filter((p) => p.includes('/chunks/')); }
+const innerOf = (w, i) => w.storage[i].inner ?? w.storage[i];
 async function flipChunks(w, i) {
   for (const p of await chunkPaths(w, i)) {
-    const raw = w.kind.stKind === 'mem' ? (w.storage[i].inner ?? w.storage[i])._files : null;
-    if (raw) { const b = Buffer.from(raw.get(p)); b[b.length >> 1] ^= 1; raw.set(p, b); } else {
+    const inner = innerOf(w, i);
+    const raw = inner._files ?? null;
+    if (inner.kind === 'filecoin') w.synapse.flip(inner.index[p].pieceCid);
+    else if (raw) { const b = Buffer.from(raw.get(p)); b[b.length >> 1] ^= 1; raw.set(p, b); } else {
       const root = w.storageRoots[i]; const b = await readFile(join(root, p)); b[b.length >> 1] ^= 1; await writeFile(join(root, p), b);
     }
   }
 }
 async function dropCopy(w, i) {
   const base = headBase(w);
-  if (w.kind.stKind === 'mem') { const raw = (w.storage[i].inner ?? w.storage[i])._files; for (const p of [...raw.keys()]) if (p.startsWith(base)) raw.delete(p); } else {
+  const inner = innerOf(w, i);
+  if (inner.kind === 'filecoin') { for (const p of await inner.list(base)) w.synapse.drop(inner.index[p].pieceCid); } else if (inner._files) { const raw = inner._files; for (const p of [...raw.keys()]) if (p.startsWith(base)) raw.delete(p); } else {
     const { rm } = await import('node:fs/promises'); await rm(join(w.storageRoots[i], base), { recursive: true });
   }
 }
@@ -51,7 +63,7 @@ const lastSystem = (w) => (w.kind.rtKind === 'taurus' ? w.fake.requests.at(-1).b
 const remoteCalls = (w) => (w.kind.rtKind === 'taurus' ? w.fake : w.mock).requests.length;
 
 for (const rtKind of ['local', 'openai', 'taurus']) {
-  for (const stKind of ['fs', 'mem']) {
+  for (const stKind of ['fs', 'mem', 'filecoin']) {
     describe(`conformance · runtime=${rtKind} · storage=${stKind}`, () => {
       test('rest → wake round trip at core, project and full: the right files come back and the agent can show it', async () => {
         const w = await build(rtKind, stKind);
