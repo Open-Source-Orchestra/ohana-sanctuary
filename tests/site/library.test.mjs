@@ -8,6 +8,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Sim } from '../../site/js/sim-core.mjs';
 import { ARIA, characterFrom, ariaFiles, probesFor } from '../../site/js/aria-world.mjs';
+import { membersOf, shelfOf } from '../../site/js/library-registry.mjs';
 import { mutant } from './helpers/mutant.mjs';
 import { SITE, REPO } from './helpers/paths.mjs';
 
@@ -46,7 +47,8 @@ test('the family is vendored byte for byte and listed in the manifest; the page 
     assert.equal(readFileSync(join(SITE, rel), 'utf8'), readFileSync(join(REPO, src), 'utf8'), `${rel} = ${src}`);
   }
   assert.ok(Object.keys(manifest.friends).length > 1);
-  assert.deepEqual([...lib.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ["'data/friends.json'", "'data/lessons.json'"], 'the only fetches are this site\'s own data');
+  assert.deepEqual([...lib.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ['REGISTRY', "'data/lessons.json'"], 'the only fetches are this site\'s own data');
+  assert.match(lib, /const REGISTRY = 'data\/friends\.json';/);
   assert.doesNotMatch(lib, /requestAnimationFrame|Math\.random/, 'no frame loop, no randomness');
   assert.match(lib, /addEventListener\('scroll', onScroll, \{ passive: true \}\)/, 'the parallax is a passive scroll listener, transform only');
   assert.match(lib, /setInterval\(tourStep, TOUR_MS\)/);
@@ -109,4 +111,23 @@ test('MUTANT: a simulator that ignored the character (always Aria) is caught by 
   const m = await mutant(t, 'js/sim-core.mjs', [['this.agent = character && typeof character === \'object\' && character.slug && character.name ? character : ARIA;', 'this.agent = ARIA;']]);
   const s = await m.Sim.create({ now: clock(), today: '2026-12-05', character: honu() });
   assert.equal(s.agentInfo().name, 'Aria', 'the mutant answers as Aria — the real test (name Honu) would be red');
+});
+
+test('library-registry: the wallet friends and the family lane\'s registry (members · pages · lesson · art) read the same way; capsules alternate the shelves', () => {
+  const lessons = JSON.parse(readFileSync(join(SITE, 'data/lessons.json'), 'utf8'));
+  const wf = membersOf(manifest, { lessons });
+  assert.equal(wf.length, Object.keys(manifest.friends).length);
+  assert.equal(wf[0].id, 'kujo'); assert.equal(wf[0].artId, 'kujo');
+  assert.ok(wf.every((m) => m.lesson && m.name && m.artId === m.id), JSON.stringify(wf.map((m) => [m.id, m.lesson.slice(0, 20)])));
+  // the ohana-family shape (packages/ohana-family/family.json of the family lane): members carry their own lesson, pages and art reference
+  const fam = { schema: 'ohana-family/0.1', members: {
+    kujo: { name: 'KuJo', kind: 'a fox with an ukulele', emoji: '🦊', personality: 'Sings while he explains.', lesson: 'Your wallet is a keyring: it holds proof, not coins.', pages: ['buskerbot', 'sanctuary'], art: 'wallet-friends:kujo' },
+    nalu: { name: 'Nalu', kind: 'a surfer', emoji: '🏄', personality: 'Patient.', lesson: 'Wait for the set.', pages: ['sanctuary'], art: 'ohana-family:nalu' },
+    elsewhere: { name: 'Elsewhere', kind: 'x', emoji: '·', personality: '', lesson: 'not on this door', pages: ['support'], art: 'ohana-family:x' },
+  } };
+  const fm = membersOf(fam, { page: 'sanctuary' });
+  assert.deepEqual(fm.map((m) => [m.id, m.artId, m.lesson]), [['kujo', 'kujo', 'Your wallet is a keyring: it holds proof, not coins.'], ['nalu', null, 'Wait for the set.']], 'only the members of this door; a wallet friend\'s art is mountable, another art is not (emoji until a per-member mount exists)');
+  assert.deepEqual([0, 1, 2, 3].map(shelfOf), ['public', 'private', 'public', 'private']);
+  assert.throws(() => membersOf({ schema: 'x' }), /neither members nor friends/);
+  assert.throws(() => membersOf(fam, { page: 'nowhere' }), /no member for this door/);
 });

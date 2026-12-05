@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "f5328df02d54b1f3588214da8a7e985a89d262bd",
+    "head": "9dcd7782e56af7d12b2c6e633a538bd038f53608",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 1024,
-    "list_sha256": "13c966d7554cb48c0e8072ebb741174318aa7420aa6c902cb9ef7a4b7ea50cbd"
+    "count": 1025,
+    "list_sha256": "196f30df2e0549f440488b05077521ec7aa44740b908e8b88b8733b5dea52e1a"
   },
   "left_out": {
     "count": 4,
@@ -39,7 +39,7 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 978,
+    "text_files": 979,
     "binary_files": 46,
     "findings": 0,
     "excused_by_allowlist": 183,

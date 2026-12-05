@@ -9,11 +9,15 @@
 // breathes, blinks and waves (CSS; still under prefers-reduced-motion); the tour of stage mode moves a highlight, never a capsule.
 //
 // THE HOOK: `<div data-ohana-family>` is where the family mounts. Today it is the wallet friends (packages/wallet-friends, vendored byte for byte,
-// manifest at data/friends.json). When `packages/ohana-family` lands, swap `mountFriend`/`data/friends.json` for its component here — one place.
+// manifest at data/friends.json). The `family` lane's packages/ohana-family (landed 11:52Z, branch event/family, not merged at 11:20Z) is read by the
+// same code: library-registry.mjs understands its registry shape (members · pages · lesson · art). To swap after both merges: tools/build-site.mjs copies
+// packages/ohana-family/family.json to data/family.json and REGISTRY below becomes 'data/family.json'; members whose art is not a wallet friend's
+// (Nalu, Mele, Waihona, …) show their emoji until ohana-family exports a per-member mount (today its family.js only mounts the whole grid).
 // Nothing leaves this page: the two fetches below are this site's own data files (connect-src 'self').
 import { $, h, announce, prefersReducedMotion } from './util.js';
 import { mountFriend, MACHINE_LINE } from '../vendor/wallet-friends/src/friends.mjs';
 import { characterFrom } from './aria-world.mjs';
+import { membersOf, shelfOf } from './library-registry.mjs';
 
 export const TOUR_MS = 20000; // stage mode: the highlight walks the shelves every 20 s (a timer, not a frame loop)
 const SHELVES = Object.freeze({
@@ -24,13 +28,13 @@ const SHELVES = Object.freeze({
 export async function initLibrary() {
   const hook = $('[data-ohana-family]');
   if (!hook) return null;
+  const REGISTRY = 'data/friends.json';
   const [manifest, lessons] = await Promise.all([
-    fetch('data/friends.json').then((r) => r.json()),
+    fetch(REGISTRY).then((r) => r.json()),
     fetch('data/lessons.json').then((r) => r.json()).catch(() => ({ lessons: [] })),
   ]);
-  const lessonSays = new Map((lessons.lessons || []).map((l) => [l.id, l.says || (l.body && l.body[0]) || l.title]));
-  const ids = Object.keys(manifest.friends || {});
-  if (!ids.length) throw new Error('library: the family manifest holds no friends');
+  const members = membersOf(manifest, { lessons, page: 'sanctuary' });
+  const ids = members.map((m) => m.id);
   const stage = $('#library');
   const caption = $('#lib-caption');
   const state = { friends: new Map(), order: [], chosen: null, tour: null, tourAt: -1, reduced: prefersReducedMotion() };
@@ -38,9 +42,9 @@ export async function initLibrary() {
   // ── the shelves: capsules alternate between public and private (no bias toward any one friend — the order is the manifest's own) ──
   const lists = { public: $('#shelf-public'), private: $('#shelf-private') };
   for (const [k, ul] of Object.entries(lists)) { ul.replaceChildren(); ul.setAttribute('aria-label', SHELVES[k].title); }
-  ids.forEach((id, i) => {
-    const f = manifest.friends[id];
-    const shelf = i % 2 === 0 ? 'public' : 'private';
+  members.forEach((f, i) => {
+    const id = f.id;
+    const shelf = shelfOf(i);
     const art = h('span', { class: 'cap-art' });
     const btn = h('button', { type: 'button', class: 'cap', 'data-friend': id, 'data-shelf': shelf, 'aria-label': `${f.name}, ${f.kind} — open this capsule in the simulator (synthetic memory; nothing leaves this page)`,
       onclick: () => pick(id) },
@@ -48,7 +52,7 @@ export async function initLibrary() {
       h('span', { class: 'cap-name', text: f.name }), h('span', { class: 'cap-kind', text: f.kind }), h('span', { class: 'cap-lock', 'aria-hidden': 'true', text: shelf === 'public' ? '🌐' : '🔒' }));
     lists[shelf].append(h('li', {}, btn));
     let api = null;
-    try { api = mountFriend(art, id, { size: 'auto', decorative: true, manifest }); } catch { art.append(h('span', { class: 'cap-emoji', text: f.emoji || '✨' })); }
+    try { if (!f.artId) throw new Error('no per-member art yet'); api = mountFriend(art, f.artId, { size: 'auto', decorative: true, manifest }); } catch { art.append(h('span', { class: 'cap-emoji', text: f.emoji || '✨' })); }
     state.friends.set(id, { id, f, btn, api, shelf });
     state.order.push(id);
   });
@@ -58,8 +62,7 @@ export async function initLibrary() {
   async function pick(id) {
     const e = state.friends.get(id);
     if (!e) return;
-    const lesson = (e.f.teaches || []).map((t) => lessonSays.get(t)).find(Boolean) || e.f.personality;
-    const ch = characterFrom(id, e.f, lesson);
+    const ch = characterFrom(id, e.f, e.f.lesson);
     for (const x of state.friends.values()) { x.btn.classList.toggle('chosen', x.id === id); x.btn.setAttribute('aria-pressed', x.id === id ? 'true' : 'false'); }
     state.chosen = id;
     if (e.api) e.api.cheer(2400);
@@ -107,6 +110,6 @@ export async function initLibrary() {
 
   const api = { pick, setStage, friends: () => [...state.order], chosen: () => state.chosen, touring: () => state.tour !== null };
   window.__osk && (window.__osk.library = api);
-  hook.setAttribute('data-ohana-family', 'wallet-friends'); // what is mounted today (packages/ohana-family replaces this value when it lands)
+  hook.setAttribute('data-ohana-family', manifest.members ? 'ohana-family' : 'wallet-friends'); // which registry is on the shelves
   return api;
 }
