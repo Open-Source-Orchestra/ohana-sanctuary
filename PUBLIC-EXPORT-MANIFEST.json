@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "080fc3d872eb2f7ed88da3a2b63fbc76d05e7174",
+    "head": "1114cab49016bff98b84f923c1c4a3345442bbcf",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 1092,
-    "list_sha256": "fd3aaa7ea83b7662a44092a80a8936754b811244583f95a7fc089edd74a46f6d"
+    "count": 1093,
+    "list_sha256": "ab793ff3b1b3e906a60410c08db161258fa1b66d5710b1a7a75a4b8462eb7dbb"
   },
   "left_out": {
     "count": 4,
@@ -39,21 +39,10 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 1046,
+    "text_files": 1047,
     "binary_files": 46,
-    "findings": 1,
-    "excused_by_allowlist": 187,
+    "findings": 0,
+    "excused_by_allowlist": 188,
     "stale_allowlist_entries": 0
-  },
-  "history_export": {
-    "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
-    "redactions": [
-      {
-        "file": "tests/lib/copies-fixtures.mjs",
-        "line": 53,
-        "rule": "email"
-      }
-    ],
-    "latest_scan_findings_after": 0
   }
 }

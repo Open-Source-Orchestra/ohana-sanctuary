@@ -50,7 +50,7 @@ export function anchorResult({ network, topic, sequence, digest, kind = 'copy', 
   const ascii = `ohatag/0.1 ${kind} sha256:${digest}`;
   return { dry_run: false, action: 'anchor', network, topic, bytes_ascii: ascii, bytes_base64: Buffer.from(ascii).toString('base64'), bytes_length: ascii.length, operator_account: '0.0.9999999',
     hashscan: `https://hashscan.io/${network}/topic/${topic}`, fee: 'the network fee of one TopicMessageSubmitTransaction, paid by the operator account in HBAR',
-    sequence, status: 'SUCCESS', transaction_id: '[private]', running_hash: sha('running'), consensus_timestamp: consensus, mirror_url: `https://${network}.mirrornode.hedera.com/api/v1/topics/${topic}/messages/${sequence}` };
+    sequence, status: 'SUCCESS', transaction_id: '0.0.9999999-1796526070-000000000' /* the mirror's dash form of a transaction id (payer-seconds-nanos) */, running_hash: sha('running'), consensus_timestamp: consensus, mirror_url: `https://${network}.mirrornode.hedera.com/api/v1/topics/${topic}/messages/${sequence}` };
 }
 
 /** `ohana-anchor verify --json` with verdict ANCHORED */
