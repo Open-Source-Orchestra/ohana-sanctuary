@@ -15,8 +15,9 @@
 .of-grid{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .of-card{position:relative;margin:0;padding:10px;border:1px solid #EAE4DA;border-radius:14px;background:#fff;display:grid;gap:4px;align-content:start}
 .of-card:focus-within{border-color:#3B5BDB}
-.of-art{position:relative;width:100%;aspect-ratio:1/1;max-height:220px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:linear-gradient(180deg,#FFF3E0,#DFF7FB);overflow:visible}
-.of-art .wf-wrap,.of-art .jf-wrap{width:100%;height:100%}
+.of-art{position:relative;width:100%;aspect-ratio:1/1;max-height:220px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:linear-gradient(180deg,#FFF3E0,#DFF7FB);overflow:hidden}
+.of-art .wf-wrap,.of-art .jf-wrap{width:100%;height:100%;max-height:100%;aspect-ratio:auto}
+.of-art .jf-wrap svg.jf,.of-art .wf-wrap svg{display:block;width:100%;height:100%;max-height:100%}
 .of-art .wf-wrap--auto{aspect-ratio:auto}
 .of-art .sfa-agent-svg{overflow:visible}
 .of-name{margin:4px 0 0;font-size:17px;font-weight:700}

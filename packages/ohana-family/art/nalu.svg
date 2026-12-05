@@ -1,7 +1,7 @@
 <svg class="sfa-agent-svg wf" data-friend="nalu" viewBox="0 0 260 220" overflow="visible" >
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
-<!-- Nalu, the surf agent: a pearl-white robot riding a board with an ukulele — the ʻohana's own surfer from the surf agent scene (shaka-photos inbox, 5 Dec 2026), REUSED AS DRAWN, not redrawn: the only edits are the family's classes (wf, wf-head, wf-eyes, wf-mouth, wf-arm) beside the scene's own and the wf-shadow/wf-body/wf-shield wrappers. Not a logo of anyone · a drawing made by machines of the ʻohana -->
+<!-- Nalu, the surf agent: a pearl-white robot riding a board with an ukulele — the ʻohana's own surfer from the surf agent scene (shaka-photos inbox, 5 Dec 2026), REUSED AS DRAWN, not redrawn: the only edits are the family's classes (wf, wf-head, wf-eyes, wf-mouth, wf-arm) beside the scene's own and the wf-shadow/wf-body/wf-shield wrappers. not a logo of anyone · a drawing made by machines of the ʻohana -->
 <ellipse class="wf-shadow" cx="130" cy="214" rx="90" ry="5" fill="#3B2119" opacity=".12"/><g class="wf-body"><defs>
 <linearGradient id="sfa-pearl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dbe5ff"/></linearGradient>
 <linearGradient id="sfa-pearl2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e8eeff"/><stop offset="1" stop-color="#ffd2b0"/></linearGradient>
@@ -61,4 +61,4 @@
 <path d="M-9.5,-126.4 Q0,-117.8 9.5,-126.4" fill="none" stroke="#161020" stroke-width="2.8" stroke-linecap="round"/>
 <g transform="translate(0 -122.4)"><g class="sfa-mouth wf-mouth"><path d="M-6,-1.6 Q0,8.6 6,-1.6 Q0,-3.4 -6,-1.6Z" fill="#6b1d3a" stroke="#161020" stroke-width="1.6" stroke-linejoin="round"/><path d="M-3.4,3.4 Q0,1.2 3.4,3.4 Q0,6.2 -3.4,3.4Z" fill="#ff7a9a"/></g></g>
 <g transform="translate(23 -153)"><g class="sfa-hair" style="color:#ff4f8b"><use href="#sfa-hib" transform="scale(1.12) rotate(18)"/></g></g>
-</g></g></g></g></g><g class="wf-shield" transform="translate(236 20)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+</g></g></g></g><path class="wf-mouth-open" d="M0 0" fill="none" opacity="0"/></g><g class="wf-shield" transform="translate(236 20)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
