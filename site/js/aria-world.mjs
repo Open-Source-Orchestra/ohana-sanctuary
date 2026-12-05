@@ -7,15 +7,29 @@
 // pack, private notes, and ONE fake secret to prove the scanner — is invented here. No real person, key, wallet or memory appears anywhere.
 import * as kit from '../vendor/door-kit/index.mjs';
 
-export const ARIA = Object.freeze({ slug: 'aria', name: 'Aria', emoji: '🌺', role: 'door steward', door: 'example.org', project: 'project:example.org', other: 'other.org' });
+export const ARIA = Object.freeze({ slug: 'aria', name: 'Aria', emoji: '🌺', role: 'door steward', door: 'example.org', project: 'project:example.org', other: 'other.org',
+  lesson: 'The house tea at Example Door is synthetic sencha, served from nine in the morning.', personality: 'Quiet, exact, and glad when a visitor asks how to give.', probe: 'synthetic sencha' });
+
+/**
+ * A character of the family as a simulator agent (the library lane, 5 Dec 2026): the SAME rest-and-wake story with THIS character's synthetic memory.
+ * `friend` is one entry of wallet-friends' friends.json (name, kind, emoji, personality); `lesson` the one line it teaches. Everything stays made up
+ * (L18): the door is still example.org, the owner still Alex, and the character is a machine that says so (L7) through the pack's own SOUL.md.
+ */
+export function characterFrom(id, friend, lesson) {
+  const slug = String(id || 'friend').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'friend';
+  const name = String(friend && friend.name || id || 'Friend').slice(0, 40);
+  const probe = `${name} teaches`;
+  return Object.freeze({ ...ARIA, slug, name, emoji: String(friend && friend.emoji || '✨').slice(0, 8), role: String(friend && friend.kind || 'a friend of the family').slice(0, 60),
+    lesson: String(lesson || friend && friend.personality || 'Keep the keyring on your own belt.').slice(0, 400), personality: String(friend && friend.personality || '').slice(0, 400), probe });
+}
 export const CHUNK_SIZE = 1024; // the demo's chunk size, so a small agent spans several chunks; real capsules default to 262 144 bytes
 const CORE = new Set(['SOUL.md', 'agent.yaml', 'fork.json', 'BOOT.md', 'NOTICE']);
 const enc = new TextEncoder();
 const j = (o) => JSON.stringify(o, null, 2) + '\n';
 
 /** Aria's sandbox: Map<capsule-relative path, Uint8Array>. `today` is injected (YYYY-MM-DD). */
-export function ariaFiles(today = '2026-11-28') {
-  const pack = kit.newAgentPack({ slug: ARIA.slug, name: ARIA.name, emoji: ARIA.emoji, ownerName: 'Alex', siteName: 'Example Door', born: today, demo: true });
+export function ariaFiles(today = '2026-11-28', who = ARIA) {
+  const pack = kit.newAgentPack({ slug: who.slug, name: who.name, emoji: who.emoji, ownerName: 'Alex', siteName: 'Example Door', born: today, demo: true });
   const out = new Map();
   for (const [p, v] of pack) {
     if (p.startsWith('project-packs/')) continue; // the pack's one note is replaced by the richer door pack below
@@ -28,8 +42,9 @@ export function ariaFiles(today = '2026-11-28') {
     '# Notes for the door example.org (synthetic)',
     '',
     '- Example Door is a sample door that does not exist; it has three pages: home, about and contact.',
-    '- The house tea at Example Door is synthetic sencha, served from nine in the morning.',
-    '- Visitors mostly ask how to give and who built the door.',
+    `- ${who.lesson}`,
+    who !== ARIA ? `- ${who.name} teaches: ${who.lesson}` : '- Visitors mostly ask how to give and who built the door.',
+    who.personality ? `- ${who.name}, in one line: ${who.personality}` : '- Aria keeps her notes short.',
     '- Gifts go straight from a visitor\'s wallet to the owner\'s own wallet; nobody in between holds anything.',
     '',
   ].join('\n'));
@@ -60,13 +75,14 @@ export function ariaFiles(today = '2026-11-28') {
 }
 
 /** The restore health checks written into every capsule (a restore is not healthy until each passes). */
-export const ARIA_PROBES = Object.freeze([
-  { id: 'identity', kind: 'file-contains', path: 'core/SOUL.md', needle: 'Aria' },
-  { id: 'lineage', kind: 'json-path', path: 'core/fork.json', pointer: '/slug', equals: 'aria' },
-  { id: 'remembered-fact', kind: 'file-contains', path: 'project-packs/example.org/memory/door-notes.md', needle: 'synthetic sencha' },
+export const probesFor = (who = ARIA) => Object.freeze([
+  { id: 'identity', kind: 'file-contains', path: 'core/SOUL.md', needle: who.name },
+  { id: 'lineage', kind: 'json-path', path: 'core/fork.json', pointer: '/slug', equals: who.slug },
+  { id: 'remembered-fact', kind: 'file-contains', path: 'project-packs/example.org/memory/door-notes.md', needle: who.probe },
   { id: 'skill', kind: 'json-path', path: 'project-packs/example.org/skills/welcome/skill.json', pointer: '/name', equals: 'welcome' },
   { id: 'task-state', kind: 'json-path', path: 'project-packs/example.org/tasks/greet-visitors.json', pointer: '/status', equals: 'waiting' },
 ]);
+export const ARIA_PROBES = probesFor(ARIA);
 
 export const SUGGESTIONS = Object.freeze([
   'Who are you?',

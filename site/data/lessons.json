@@ -1,0 +1,134 @@
+{
+  "schema": "wallet-friends-lessons/0.1",
+  "licence": "CC-BY-SA-4.0 — words by the Open Source Orchestra ʻohana; lessons wallet, seed, key, signing and firstday are KuJo's five (the 3 Dec 2026 fox door lane, index.html, 3 Dec 2026), shared now by every friend; gas and positivesum are new this week",
+  "line": "Ethereum is positive-sum — built by and for everyone.",
+  "machine": "a drawing made by machines of the ʻohana",
+  "lessons": [
+    {
+      "id": "wallet",
+      "title": "What a wallet actually is",
+      "body": [
+        "A wallet does not hold money. Your money lives on the blockchain, in public, where anyone can see it. A wallet holds only the two things that prove that you are you: an address and a secret.",
+        "An address is public — like a mailbox number, safe to show anyone. The secret is private — like the key to that mailbox. Whoever has it can open everything inside."
+      ],
+      "says": "Your wallet is a keyring. That is all it is. It does not hold your coins — it holds the proof that they are yours. So the whole job of staying safe is one job: keep the keyring on your own belt.",
+      "quiz": {
+        "q": "A stranger can see your address. Is that a problem?",
+        "options": [
+          { "text": "No — an address is public, like a mailbox number.", "correct": true },
+          { "text": "Yes — anyone with my address can take my money.", "correct": false }
+        ]
+      }
+    },
+    {
+      "id": "seed",
+      "title": "The seed phrase — the master copy",
+      "body": [
+        "When you make a wallet, it writes down 12 or 24 ordinary words, in order. That list is the master copy of every key in that wallet.",
+        "It is not a password. A password can be changed. This can't. Whoever reads those words owns everything in the wallet — on every chain, from any device, with no undo."
+      ],
+      "says": "So: paper and pen. Two copies. Two places. Never a photo. Never a note app. Never a chat. Never an email. Never a website — and never a cartoon friend. If you lose it, your money stays where it is and nobody can help you. If a thief reads it, your money leaves and nobody can bring it back.",
+      "quiz": {
+        "q": "You need to write your seed phrase down. Where?",
+        "options": [
+          { "text": "In a password manager, so I can't lose it.", "correct": false },
+          { "text": "On paper, two copies, two places.", "correct": true },
+          { "text": "A photo in my phone, in case the paper burns.", "correct": false }
+        ]
+      }
+    },
+    {
+      "id": "key",
+      "title": "The private key — the same secret, in machine form",
+      "body": [
+        "Behind every address sits a private key: a long string of 64 letters and numbers. It is the same secret as your word list, but for one single account.",
+        "Same rules, always. It never goes into a website, an app, a screenshot, a support chat or a message."
+      ],
+      "says": "And one thing people get wrong: a key that has ever touched the internet is a burnt key — even if nothing was stolen yet. If you ever pasted it somewhere, make a new wallet and move your funds. That is not paranoia. That is the only repair there is.",
+      "quiz": {
+        "q": "You pasted your private key into a site to “check” it. Nothing was stolen. Are you fine?",
+        "options": [
+          { "text": "No — assume it is burnt. Make a new wallet and move the funds.", "correct": true },
+          { "text": "Yes — if nothing happened, the key is still secret.", "correct": false }
+        ]
+      }
+    },
+    {
+      "id": "signing",
+      "title": "Signing — say what the wallet will say before it does",
+      "body": [
+        "You never hand over your secret to use a wallet. You sign. A signature says yes to one specific thing — a message, or a payment you can read: who gets it, how much, on which chain.",
+        "A good page tells you in plain words what your wallet is about to show you, before it shows it. If the wallet's screen and the page's words disagree, the page is wrong — or lying. Read the last screen before you sign. The amount and the destination are the whole truth; everything else is decoration."
+      ],
+      "says": "If a site says ‘sign to verify’ and the thing you are signing is a payment — that site is lying. When you are not sure: sign nothing. Closing a tab costs you nothing. Signing the wrong thing can cost you everything.",
+      "quiz": {
+        "q": "A site asks you to sign. What do you actually check?",
+        "options": [
+          { "text": "That the logo looks right and the site is popular.", "correct": false },
+          { "text": "Who receives it, how much, and on which chain.", "correct": true }
+        ]
+      }
+    },
+    {
+      "id": "gas",
+      "title": "Gas — the small fee that pays the people running the network",
+      "body": [
+        "Every action on Ethereum — a payment, a signature that moves something, a swap — is work done by thousands of independent computers around the world. Gas is the small fee that pays them. It goes to the network, not to the page you are on.",
+        "Your wallet shows the fee before you confirm. A gift of one dollar can cost a few cents of gas on a busy day, far less on a quiet one or on a layer-two network like Base. If a page says ‘send gas to unlock your funds’, that is not gas — that is a thief."
+      ],
+      "says": "Gas is honest: it is listed on the last screen, it is small, and it is the same for everyone in the queue. Anything that asks you to pay a fee somewhere else, to someone else, to ‘release’ money — close the tab.",
+      "quiz": {
+        "q": "Who receives the gas fee?",
+        "options": [
+          { "text": "The website that showed me the button.", "correct": false },
+          { "text": "The network — the computers that carry out the transaction.", "correct": true }
+        ]
+      }
+    },
+    {
+      "id": "positivesum",
+      "title": "Why Ethereum is positive-sum — built by and for everyone",
+      "body": [
+        "Ethereum is a public computer that nobody owns and anyone can build on. The code is open. The rules are the same for a student in Manila and a bank in Zürich. No company can switch it off, and no company can keep you out.",
+        "That is what positive-sum means here: when one person builds a tool, everyone can use it; when one artist receives a gift, nothing is taken from anyone else. Wallets, pages, and friends like us are all guests on the same open ground — none of us is the door."
+      ],
+      "says": "Every wallet in this picker is equal here, and so is every person. Pick the one you like. The chain does not care which wallet you use, and neither do we — we only care that the keys stay yours.",
+      "quiz": {
+        "q": "Who gives you permission to use Ethereum?",
+        "options": [
+          { "text": "Nobody — the network is open to anyone with a wallet.", "correct": true },
+          { "text": "The wallet company, after it checks my identity.", "correct": false }
+        ]
+      }
+    },
+    {
+      "id": "firstday",
+      "title": "Your first day",
+      "body": [
+        "Install from the official source only — the wallet's own website, or your phone's official store. Never a link somebody sent you.",
+        "Create a new wallet. Write the words on paper, two copies, two places. Put nothing in it for a week; learn to receive; then send a tiny amount to yourself.",
+        "Never type your words anywhere — not to restore, not to verify, not to a support chat, not to an agent. When it matters, add a second lock: a hardware wallet, or a smart account with rules.",
+        "Say the sentence out loud once: “Anyone who asks for my words is stealing.” That is the entire security course."
+      ],
+      "says": "And now you know more than most people who have held a wallet for a year. That is the whole reason we exist. Now we can start.",
+      "quiz": {
+        "q": "Two weeks in, a “support agent” in a chat asks you to confirm your seed phrase to unlock a stuck transaction. What is happening?",
+        "options": [
+          { "text": "It is a theft, in progress. Say nothing, close, report.", "correct": true },
+          { "text": "Support needs it to unlock my transaction.", "correct": false }
+        ]
+      }
+    }
+  ],
+  "scam": {
+    "eyebrow": "The test you feel",
+    "title": "Someone is about to ask you for your words",
+    "intro": "Every wallet-theft scam on earth looks like this. Type anything you like — never your real words — and watch your friend.",
+    "popupBar": "Wallet · secure restore",
+    "popupText": "Your wallet needs to restore its memory. Type your 12 words to continue.",
+    "placeholder": "never your real words…",
+    "button": "Continue",
+    "verdict": "That was the whole scam. Nobody — not a wallet, not a support desk, not a website, not an agent, not a cartoon friend — ever needs your seed phrase or private key. A restore happens inside your own wallet app, in a screen you opened yourself. If the request came to you from outside, it is a thief wearing a friendly mask.",
+    "shieldLine": "Never type your seed phrase or private key into a page. A real wallet never asks."
+  }
+}

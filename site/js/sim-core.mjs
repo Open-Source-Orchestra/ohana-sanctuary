@@ -14,7 +14,7 @@ import { openCapsuleManifest } from './cw/engine.mjs';
 import { createBrain } from '../vendor/reserve/adapters/brain-local.mjs';
 import { sha256Hex as sha256HexSync } from '../vendor/door-kit/bytes.mjs';
 import { loadScope, applyEffects } from './scope-web.mjs';
-import { ARIA, ARIA_PROBES, CHUNK_SIZE, ariaFiles, groupOf } from './aria-world.mjs';
+import { ARIA, CHUNK_SIZE, ariaFiles, groupOf, probesFor } from './aria-world.mjs';
 
 export { ARIA, CHUNK_SIZE, groupOf };
 const enc = new TextEncoder();
@@ -128,14 +128,15 @@ export async function verifyReceiptChain(receipts, ownerPub, { allowSelfSigned =
 const objectBase = (agentRef, seq, id) => `capsules/${agentRef}/${seq}-${id}`;
 
 export class Sim {
-  /** @param {{now?:()=>number, today?:string}} [opts] */
+  /** @param {{now?:()=>number, today?:string, character?:object}} [opts] — `character` (aria-world characterFrom) runs the same story with another synthetic agent */
   static async create(opts = {}) {
     const s = new Sim(opts);
     await s.#init();
     return s;
   }
 
-  constructor({ now = () => Date.now(), today } = {}) {
+  constructor({ now = () => Date.now(), today, character = null } = {}) {
+    this.agent = character && typeof character === 'object' && character.slug && character.name ? character : ARIA;
     this.clock = now;
     this.today = today || iso(now()).slice(0, 10);
     this.t0 = now();
@@ -157,8 +158,8 @@ export class Sim {
     this.reserveKey = await cw.generateX25519();              // the Reserve's own key (lives on the owner's machine)
     this.recovery = cw.newRecoveryKey();                      // raw 32-byte key + the text a person writes on paper
     this.refKey = cw.randomBytes(32);
-    this.agentRef = await cw.agentRefFor(ARIA.slug, this.refKey);
-    this.sandbox = ariaFiles(this.today);
+    this.agentRef = await cw.agentRefFor(this.agent.slug, this.refKey);
+    this.sandbox = ariaFiles(this.today, this.agent);
     this.freshPaths = new Set();
     this.emit('reserve', 'Aria is awake. Her memory is the files in her runtime — all of them made up.');
   }
@@ -172,7 +173,7 @@ export class Sim {
     return e;
   }
   get head() { return this.capsules.at(-1) ?? null; }
-  agentInfo() { return { name: ARIA.name, emoji: ARIA.emoji, role: ARIA.role }; }
+  agentInfo() { return { name: this.agent.name, emoji: this.agent.emoji, role: this.agent.role }; }
   lineage() { try { return JSON.parse(dec.decode(this.sandbox.get('core/fork.json'))).lineage; } catch { return ['alex', 'aria']; } }
 
   /** the runtime's files for display: [{path, bytes, group, fresh}] in capsule order */
@@ -191,10 +192,10 @@ export class Sim {
   async teach(text) {
     if (this.state !== 'awake' || !this.sandbox) throw new Error('Aria must be awake to learn');
     const t = String(text).trim().replace(/\s+/g, ' ').slice(0, 300);
-    const scope = loadScope(this.sandbox, { project: ARIA.project, actor: 'owner', agent: this.agentInfo() });
+    const scope = loadScope(this.sandbox, { project: this.agent.project, actor: 'owner', agent: this.agentInfo() });
     const out = this.brain.answer({
       soul: scope.soul, facts: scope.facts, skills: scope.skills, tasks: scope.tasks, message: `remember that ${t}`,
-      context: { actor: 'owner', project: ARIA.project, door: ARIA.door, face: ARIA.slug, known_projects: scope.present, now_iso: this.nowIso() },
+      context: { actor: 'owner', project: this.agent.project, door: this.agent.door, face: this.agent.slug, known_projects: scope.present, now_iso: this.nowIso() },
     });
     const findings = this.scanText(t);
     if (out.refused) {
@@ -220,9 +221,9 @@ export class Sim {
     let made;
     try {
       made = await cw.createCapsule({
-        files, agent: { slug: ARIA.slug, name: ARIA.name, born: this.today, lineage: this.lineage() }, policy: { allow: cw.DEFAULT_ALLOW, deny: [] }, onSecret,
+        files, agent: { slug: this.agent.slug, name: this.agent.name, born: this.today, lineage: this.lineage() }, policy: { allow: cw.DEFAULT_ALLOW, deny: [] }, onSecret,
         recipients: [{ type: 'x25519', kid: 'reserve-1', publicKey: this.reserveKey.publicKey }, { type: 'raw', kid: this.recovery.kid, key: this.recovery.key }], requireRecovery: true,
-        owner: this.owner, refKey: this.refKey, seq, previous, growth: this.growth.map((g) => ({ ...g })), probes: ARIA_PROBES.map((p) => ({ ...p })), now: () => this.clock(), chunkSize: CHUNK_SIZE, onProgress,
+        owner: this.owner, refKey: this.refKey, seq, previous, growth: this.growth.map((g) => ({ ...g })), probes: probesFor(this.agent).map((p) => ({ ...p })), now: () => this.clock(), chunkSize: CHUNK_SIZE, onProgress,
       });
     } catch (e) {
       this.state = 'awake';
@@ -335,8 +336,8 @@ export class Sim {
   makeWakeRequest(text) {
     this.sessions += 1;
     return {
-      spec: 'ohana-wake/0.1', id: [...cw.randomBytes(8)].map((b) => b.toString(16).padStart(2, '0')).join(''), ts: this.nowIso(), agent: ARIA.slug, from: { kind: 'bell', id: 'bell-main' },
-      door: ARIA.door, face: ARIA.slug, session_ref: sha256HexSync(`sim-session-${this.sessions}`), project: ARIA.project, hydrate: 'project', budget: { max_turns: 6, max_ms: 60000, max_cost_cents: 50 },
+      spec: 'ohana-wake/0.1', id: [...cw.randomBytes(8)].map((b) => b.toString(16).padStart(2, '0')).join(''), ts: this.nowIso(), agent: this.agent.slug, from: { kind: 'bell', id: 'bell-main' },
+      door: this.agent.door, face: this.agent.slug, session_ref: sha256HexSync(`sim-session-${this.sessions}`), project: this.agent.project, hydrate: 'project', budget: { max_turns: 6, max_ms: 60000, max_cost_cents: 50 },
       message_ref: sha256HexSync(String(text)), paid: null,
     };
   }
@@ -353,7 +354,7 @@ export class Sim {
     const { source, fetched } = this.vaultSource(head.base, { onFetch });
     const t0 = performance.now();
     const r = await cw.restoreCapsule({
-      source, recipient: { type: 'x25519', secret: this.reserveKey.secret, kid: 'reserve-1' }, hydrate: 'project', project: ARIA.project,
+      source, recipient: { type: 'x25519', secret: this.reserveKey.secret, kid: 'reserve-1' }, hydrate: 'project', project: this.agent.project,
       expectedOwnerPub: this.owner.publicKey, now: () => this.clock(), onProgress: (f, phase) => onStage && onStage('progress', { f, phase }),
     });
     const chunks = fetched.filter((x) => x.rel.startsWith('chunks/') && x.copy);
@@ -366,33 +367,33 @@ export class Sim {
     }
     this.sandbox = r.files;
     this.freshPaths = new Set(r.files.keys());
-    this.heldGroups = new Set(['core', ARIA.project]);
+    this.heldGroups = new Set(['core', this.agent.project]);
     this.state = 'awake';
     const probes = (r.report.probes || []).map((x) => ({ id: x.id, ok: x.ok }));
     const body = {
       spec: RECEIPT_SPEC, type: 'woke', agent_ref: this.agentRef, seq: this.receipts.length + 1, ts: this.nowIso(), capsule_id: head.capsuleId, capsule_seq: head.seq,
       prev: this.receipts.length ? this.receipts.at(-1).id : null, copies: [], drill: null, reclaim: null,
-      wake: { request_id: req.id, door: req.door, face: req.face, hydrate: 'project', project: ARIA.project, runtime: 'local', session_ref: req.session_ref }, detail: null, signer: this.owner.publicKey,
+      wake: { request_id: req.id, door: req.door, face: req.face, hydrate: 'project', project: this.agent.project, runtime: 'local', session_ref: req.session_ref }, detail: null, signer: this.owner.publicKey,
     };
     const receipt = await signReceipt(body, this.owner);
     this.receipts.push(receipt);
-    this.emit('reserve', `Awake: fetched ${out.fetched.length} of ${total} chunks (Core + ${ARIA.door}'s pack); ${total - out.fetched.length} stayed asleep. ${probes.filter((x) => x.ok).length} of ${probes.length} probes pass. Receipt #${receipt.seq} signed (no visitor text inside).`);
+    this.emit('reserve', `Awake: fetched ${out.fetched.length} of ${total} chunks (Core + ${this.agent.door}'s pack); ${total - out.fetched.length} stayed asleep. ${probes.filter((x) => x.ok).length} of ${probes.length} probes pass. Receipt #${receipt.seq} signed (no visitor text inside).`);
     return { ...out, probes, skipped: r.report.probes_skipped || [], receipt };
   }
 
   /** the brain answers a visitor from what was restored — never from the other door, never from the rest */
   async ask(text) {
     if (this.state !== 'awake' || !this.sandbox) throw new Error('Aria is not awake');
-    const scope = loadScope(this.sandbox, { project: ARIA.project, actor: 'visitor', agent: this.agentInfo() });
+    const scope = loadScope(this.sandbox, { project: this.agent.project, actor: 'visitor', agent: this.agentInfo() });
     const out = this.brain.answer({
       soul: scope.soul, facts: scope.facts, skills: scope.skills, tasks: scope.tasks, message: String(text),
-      context: { actor: 'visitor', project: ARIA.project, door: ARIA.door, face: ARIA.slug, known_projects: [...scope.present, ARIA.other], session_ref: sha256HexSync(`sim-session-${this.sessions}`), now_iso: this.nowIso() },
+      context: { actor: 'visitor', project: this.agent.project, door: this.agent.door, face: this.agent.slug, known_projects: [...scope.present, this.agent.other], session_ref: sha256HexSync(`sim-session-${this.sessions}`), now_iso: this.nowIso() },
     });
     const { applied } = applyEffects(this.sandbox, out.effects ?? []);
     for (const i of applied) this.freshPaths.add(out.effects[i].path);
     for (const ev of out.events ?? []) this.growth.push({ t: this.nowIso(), type: ev.type, ref: ev.ref, hash: ev.hash });
-    const marker = `— ${ARIA.name} · a machine (AI agent), answering from restored memory`;
-    this.emit('brain', `Aria answered from ${scope.facts.length} restored fact(s), ${scope.skills.length} skill(s), ${scope.tasks.length} task(s) — only Core and ${ARIA.door}.`);
+    const marker = `— ${this.agent.name} · a machine (AI agent), answering from restored memory`;
+    this.emit('brain', `Aria answered from ${scope.facts.length} restored fact(s), ${scope.skills.length} skill(s), ${scope.tasks.length} task(s) — only Core and ${this.agent.door}.`);
     return { text: out.text, marker, refused: out.refused ?? null, recalled: out.recalled ?? null, events: out.events ?? [] };
   }
 
