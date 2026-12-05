@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later AND CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<html lang="en" class="nojs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Wallet friends — pick your friend, learn the two secrets, then connect</title>
+<meta name="description" content="Which wallet do you have — or want? Every wallet has a friend here, and every friend teaches the same lessons: what a seed phrase is, what a private key is, how signing works. No sign-up, nothing tracked, nothing connects until you tap.">
+<meta name="theme-color" content="#FFF9F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B1613" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%88%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="onboard.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">🐰🌈 Wallet friends</div>
+    <p class="tagline">Ethereum is positive-sum — built by and for everyone. Every wallet has a friend; every friend teaches the same lessons.</p>
+  </header>
+
+  <main>
+    <p class="visually-hidden" id="live" aria-live="polite"></p>
+
+    <!-- step 0 · choose. Every friend equal: shuffled per visit, none pre-selected, none hidden. A badge is a sighting, not a choice. -->
+    <section id="choose" aria-labelledby="h0">
+      <p class="eyebrow">Step 0 · choose</p>
+      <h1 id="h0">Which wallet do you have — or want?</h1>
+      <p class="lede">Tap the friend of your wallet. No wallet yet? Tap Kumu. A wallet we have not met? Tap Hoa. All <span id="count">13</span> of them are drawings made by machines of the ʻohana.</p>
+      <p class="small" id="shuffle-note">The order shuffles every visit, so no wallet comes before another. Nothing is chosen for you and nothing is hidden.</p>
+      <noscript><p class="small">This door draws its friends with JavaScript. Without it, the words are still yours: the lessons live in <a href="../src/lessons.json">lessons.json</a> and the family in <a href="../friends.json">friends.json</a>.</p></noscript>
+      <div class="grid" id="grid" role="list" aria-label="The wallet friends"></div>
+      <p class="small" style="margin-top:14px">If a wallet already announced itself to this browser (EIP-6963), its friend wears a small badge — “we see this wallet in your browser”. That is all we did: we listened. Nothing is called until you tap Connect, later, after the page has told you what the wallet will say.</p>
+    </section>
+
+    <!-- the program: learn → name → steward, with the chosen friend. Filled by onboard.mjs; carries the one ✕ (L9). -->
+    <section id="program" hidden aria-label="Your friend's program"></section>
+
+    <footer class="foot">
+      <p class="limits small"><b>Honest limits.</b> A real wallet extension announcing to this page, and a real phone hand-off through a wallet's universal link, are <b>not proven this week</b>: our tests play a fake announcer. The link formats were verified against the wallets' documentation on 28 Nov 2026, not on a phone this week. The steward step is designed and waits for a grant — nothing has been granted, nothing has been spent.</p>
+      <p class="small">Every friend is an independent character inspired by a wallet — never its logo or mascot; not affiliated with or endorsed by any wallet company, and renamed or removed the same day if asked (<a href="../NOTICE">NOTICE</a>). KuJo is reused as drawn on 3 Dec 2026; this door is one of his doors too.</p>
+      <p class="small">Code GPL-3.0-or-later · words and characters CC BY-SA 4.0 · <b>Built by Open Source Orchestra: Shaka Lei Kaumaka &amp; the AI ʻohana</b> (https://opensourceorchestra.org — written out, not linked: this page carries no outward link) · this page and its characters were made by machines of the ʻohana (AI agents), in Shaka's voice, and they say so.</p>
+      <p class="small">This page does not ask for, store, transmit or display any secret — at most it shows a shortened public address, after you tap. No analytics, no cookie, no server call. If you ever see a page that looks like this one and asks for your words, it is not this one.</p>
+    </footer>
+  </main>
+</div>
+
+<script type="module" src="onboard.mjs"></script>
+<!-- ʻŌLELO (the ʻohana's translator) is NOT loaded by this repository copy: this page makes zero requests. The publish build may add the tag
+     with kujo's guard (wide screens only, >= 560 px) — see tools/build-onboard.mjs. -->
+<!-- FRAMES: the tag is deliberately OFF on this door, as on KuJo: on a 360 px phone the frame pieces floated over lesson text (measured 3 Dec 2026).
+     BUTTON LAW and NO-COVERED-TEXT outrank FRAMES LAW — put it back the moment the frame folds correctly at 320–360 px. -->
+</body>
+</html>

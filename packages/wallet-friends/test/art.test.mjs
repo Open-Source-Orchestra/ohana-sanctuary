@@ -76,14 +76,14 @@ describe('wallet-friends · art law', () => {
   it('compositor law: every keyframe animates only transform/opacity; no requestAnimationFrame in src/ art/ demo/', () => {
     assert.deepEqual(keyframeProblems(read('art/friends.css')), []);
     assert.deepEqual(keyframeProblems(read('art/kujo/fox.css')), []);
-    for (const dir of ['src', 'art', 'demo', 'art/kujo']) for (const f of readdirSync(join(PKG, dir))) {
+    for (const dir of ['src', 'art', 'demo', 'art/kujo', 'onboard']) for (const f of readdirSync(join(PKG, dir))) {
       const p = join(dir, f); if (statSync(join(PKG, p)).isDirectory()) continue;
       assert.ok(!/requestAnimationFrame|setInterval\s*\(/.test(stripComments(read(p))), `${p} has no frame loop`);
     }
   });
 
   it('zero external requests in art/, src/, demo/ (xmlns and comments excepted); the demo CSP forbids connections', () => {
-    for (const dir of ['src', 'art', 'demo', 'art/kujo']) for (const f of readdirSync(join(PKG, dir))) {
+    for (const dir of ['src', 'art', 'demo', 'art/kujo', 'onboard']) for (const f of readdirSync(join(PKG, dir))) {
       const p = join(dir, f); if (statSync(join(PKG, p)).isDirectory()) continue;
       assert.deepEqual(externalRequests(read(p)), [], p);
     }
