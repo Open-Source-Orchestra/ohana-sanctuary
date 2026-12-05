@@ -78,6 +78,7 @@ there is no default; an unreadable value refuses every amount), `prices` (an exp
 | `src/rail.js` · `rail-core.mjs` | the browser card |
 | `src/demo-wallet.mjs` | **synthetic** fake wallet for tests and demos — the one file with signing code, labelled as such |
 | `docs/FRAMES-GIFT-V2-PROPOSAL.md` · `proposals/frames-gift-v2.patch` | how the frames 🌊 piece consumes the registry — **not applied anywhere** |
+| `src/swap/` · `tools/swap-quote.mjs` · `registry/EVIDENCE-swap.md` | **any token → USDC through Uniswap on Base, split 96.3 / 3.69 / 0.01 inside the giver's own transaction** (QuoterV2 quote through two sources that must agree · unsigned Universal Router calldata · ledger row + `ohatag/0.1 gift` envelope · EIP-6963 `pickWallet()`); the kit swaps nothing — see [`src/swap/README.md`](src/swap/README.md) |
 
 ## Tests
 
