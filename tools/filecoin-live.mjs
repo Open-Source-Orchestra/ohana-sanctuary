@@ -5,8 +5,14 @@
 // It is NOT run by the kit, by a test or by an agent: it needs the owner's funded wallet, so it refuses to start unless the owner says so in the environment.
 //
 //   OHANA_LIVE=1 OHANA_FILECOIN_KEY_FILE=/abs/path/0600-key-file OHANA_SYNAPSE_DIR=/abs/dir-with-node_modules \
-//     node tools/filecoin-live.mjs [--network calibration|mainnet] [--check-only] [--prepare [--deposit USDFC]] [--i-mean-mainnet] [--fixtures DIR]
-//                                  [--pieces BYTES,BYTES,…] [--copies N] [--runway-days D]
+//     node tools/filecoin-live.mjs [--network calibration|mainnet] [--check-only] [--prepare [--deposit USDFC [--top-up]]] [--test-piece] [--i-mean-mainnet]
+//                                  [--fixtures DIR] [--pieces BYTES,BYTES,…] [--copies N] [--runway-days D]
+//
+//   PINS (PAʻA round 2, 5 Dec 2026, HIGH F1): the owner's install is `@filoz/synapse-sdk` 3.2.0 EXACTLY with `viem` 2.58.10, installed with `npm ci` from a lockfile;
+//   on mainnet the tool refuses (exit 3) before anything is signed when the SDK is another version or names other contracts than MAINNET_PINS below.
+//   ONE SIGNATURE PER RUN (PAʻA round 2, HIGH F2): `--prepare` (with or without `--deposit`) stops after its one transaction's receipt and prints the account after;
+//   the synthetic test piece (step 3 — two more signatures by the wallet key and two data sets that are paid while they live) runs only with `--test-piece`,
+//   in a run of its own; `--deposit` refuses when the Filecoin Pay account already holds at least that amount (a re-run never deposits twice) unless `--top-up`.
 //
 //   1. checks, printed first, all read-only: the chain, the wallet's FIL (gas) and USDFC, the Filecoin Pay account (funds, available, debt, runway in days),
 //      the storage service approval, and what ONE small upload would need (`getUploadCosts`); `--check-only` stops here;
@@ -20,7 +26,7 @@
 //      `prepare()` takes the SDK's default contexts — 2 copies — and the plain check reads `getUploadCosts` for ONE data set), `--runway-days D` adds D days of
 //      runway (`extraRunwayEpochs` = D × 2880; the SDK default is 0: the deposit then covers only the 30-day lockup and the reserves). With any of these the
 //      check prints the SDK's `prepare` costs — computed only, nothing signed;
-//   3. uploads ONE synthetic object (random bytes, ciphertext-shaped, no memory of anyone) through the Reserve's own adapter — consent signed by a throwaway
+//   3. only with `--test-piece`: uploads ONE synthetic object (random bytes, ciphertext-shaped, no memory of anyone) through the Reserve's own adapter — consent signed by a throwaway
 //      owner key made for this run — reads it back, compares, and writes a fixture (PieceCID, our CID, provider / data-set / piece ids, the chain's block
 //      number after the commit; never the wallet address) to packages/reserve/test/fixtures/ (or --fixtures DIR).
 //
@@ -39,7 +45,7 @@ import { createFilecoinStorage, signFilecoinConsent, FILECOIN_NETWORKS } from '.
 import { generateOwnerKeys } from '../packages/reserve/src/capsule-bridge.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const FLAGS = new Set(['--network', '--check-only', '--prepare', '--i-mean-mainnet', '--fixtures', '--help', '--pieces', '--copies', '--runway-days', '--deposit']);
+const FLAGS = new Set(['--network', '--check-only', '--prepare', '--i-mean-mainnet', '--fixtures', '--help', '--pieces', '--copies', '--runway-days', '--deposit', '--test-piece', '--top-up']);
 const SECRET_FLAG = /^--?(?:key|private-key|privatekey|secret|seed|mnemonic|passphrase|password|token|wallet-key)(?:=|$)/i;
 const KEY_SHAPE = /^(?:0x)?[0-9a-fA-F]{64}$/;
 const SMALL_PIECE = 1024; // the synthetic object: 1 KiB (above the 127-byte floor; https://docs.filecoin.cloud/developer-guides/synapse/ "Size Constraints")
@@ -47,7 +53,35 @@ const MIN_PIECE = 127; const MAX_PIECE = 68_182_605_824; // the same page: minim
 const USDFC = 10n ** 18n; // USDFC has 18 decimals
 export const DEPOSIT_CAP = 10n * USDFC; // the hard cap of an explicit --deposit: 10 USDFC (sysadmin, 5 Dec 2026, for the mainnet day)
 const EPOCHS_PER_DAY = 2880n; // 30-second epochs (TIME_CONSTANTS.EPOCHS_PER_DAY in the SDK)
-export const USAGE = 'usage: OHANA_LIVE=1 OHANA_FILECOIN_KEY_FILE=<abs 0600 file> OHANA_SYNAPSE_DIR=<abs dir holding node_modules/@filoz/synapse-sdk and viem> node tools/filecoin-live.mjs [--network calibration|mainnet] [--check-only] [--prepare [--deposit USDFC]] [--i-mean-mainnet] [--fixtures DIR] [--pieces BYTES,BYTES,…] [--copies N] [--runway-days D]';
+export const USAGE = 'usage: OHANA_LIVE=1 OHANA_FILECOIN_KEY_FILE=<abs 0600 file> OHANA_SYNAPSE_DIR=<abs dir holding node_modules/@filoz/synapse-sdk and viem> node tools/filecoin-live.mjs [--network calibration|mainnet] [--check-only] [--prepare [--deposit USDFC [--top-up]]] [--test-piece] [--i-mean-mainnet] [--fixtures DIR] [--pieces BYTES,BYTES,…] [--copies N] [--runway-days D]';
+
+// The Filecoin MAINNET contracts the one signature touches, pinned (PAʻA round 2, HIGH F1). Sources, read 5 Dec 2026: @filoz/synapse-sdk 3.2.0 →
+// @filoz/synapse-core dist/src/chains.js (`mainnet.contracts`) + dist/src/abis/generated.js (chain 314); https://docs.filecoin.cloud/resources/contracts/
+// (Warm Storage Service, USDFC Token); and a keyless eth_call on mainnet at block 6,606,444 (19:42Z): FWSS.paymentsContractAddress() = filecoinPay,
+// FWSS.usdfcTokenAddress() = usdfc (PAʻA read the same at block 6,606,416).
+export const SDK_VERSION_PIN = '3.2.0';
+export const MAINNET_PINS = Object.freeze({
+  filecoinPay: '0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa', // Filecoin Pay (payments: the deposit lands here, the operator approval is set here)
+  fwss: '0x8408502033C418E1bbC97cE9ac48E5528F371A9f',        // Filecoin Warm Storage Service (the operator that is approved)
+  usdfc: '0x80B98d3aa09ffff255c3ba4A241111Ff1262F045',       // USDFC (the token the deposit moves, by permit)
+});
+const PIN_NAMES = Object.freeze({ filecoinPay: 'Filecoin Pay', fwss: 'Warm Storage Service', usdfc: 'USDFC' });
+/** the three contracts the SDK's chain object names (as the SDK resolves them) */
+export function sdkContracts(chain) {
+  const c = chain && typeof chain === 'object' ? chain.contracts ?? {} : {};
+  const a = (k) => (typeof c[k]?.address === 'string' ? c[k].address : null);
+  return { filecoinPay: a('filecoinPay'), fwss: a('fwss'), usdfc: a('usdfc') };
+}
+/** mainnet only: the SDK must be 3.2.0 exactly and name exactly the pinned contracts — else exit 3, before anything is read, sent or signed */
+export function checkPins(network, chain, version) {
+  if (network !== 'mainnet') return;
+  if (version !== SDK_VERSION_PIN) throw new LiveError(3, `refused: mainnet needs @filoz/synapse-sdk ${SDK_VERSION_PIN} exactly (installed with npm ci from a lockfile); this install says another version; nothing was signed`);
+  const got = sdkContracts(chain);
+  for (const [k, want] of Object.entries(MAINNET_PINS)) {
+    if (typeof got[k] !== 'string' || got[k].toLowerCase() !== want.toLowerCase()) throw new LiveError(3, `refused: the SDK names another ${PIN_NAMES[k]} contract than the pinned mainnet address ${want}; nothing was signed`);
+  }
+}
+const UNLIMITED = 'by the SDK\'s design the storage service (FWSS) holds an UNLIMITED rate and lockup approval on the owner\'s Filecoin Pay account: the exposure is the Filecoin Pay balance only (never the wallet\'s other funds), so the deposit is kept small on purpose';
 
 /** "5" | "5.5" | "0.25" → USDFC base units (18 decimals). Anything else is a usage error; 0 or above the cap is refused (exit 3). */
 export function parseUsdfc(text) {
@@ -63,7 +97,7 @@ export class LiveError extends Error { constructor(exit, message) { super(messag
 
 /** argv → options. A secret-looking flag or a key-shaped argument is refused (exit 3) and NEVER echoed; anything unknown is a usage error (exit 2). */
 export function parseArgs(argv) {
-  const o = { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false, pieces: null, copies: null, runwayDays: null, deposit: null };
+  const o = { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false, pieces: null, copies: null, runwayDays: null, deposit: null, testPiece: false, topUp: false };
   for (let i = 0; i < argv.length; i++) {
     const a = String(argv[i]);
     if (SECRET_FLAG.test(a)) throw new LiveError(3, `refused: argument #${i + 1} looks like a secret flag — the wallet key comes from the 0600 file named by OHANA_FILECOIN_KEY_FILE, never from argv (law L2)`);
@@ -73,6 +107,8 @@ export function parseArgs(argv) {
     else if (a === '--check-only') o.checkOnly = true;
     else if (a === '--prepare') o.prepare = true;
     else if (a === '--i-mean-mainnet') o.iMeanMainnet = true;
+    else if (a === '--test-piece') o.testPiece = true;
+    else if (a === '--top-up') o.topUp = true;
     else {
       const v = argv[i + 1]; i += 1;
       if (v === undefined || String(v).startsWith('--')) throw new LiveError(2, `${a} needs a value\n${USAGE}`);
@@ -91,6 +127,8 @@ export function parseArgs(argv) {
   }
   if (o.deposit !== null && !o.prepare) throw new LiveError(2, '--deposit signs, so it needs --prepare');
   if (o.deposit !== null && o.checkOnly) throw new LiveError(2, '--deposit and --check-only exclude each other');
+  if (o.topUp && o.deposit === null) throw new LiveError(2, '--top-up only adds to an explicit --deposit');
+  if (o.testPiece && (o.prepare || o.checkOnly)) throw new LiveError(2, '--test-piece runs on its own: one signature per run (--prepare stops after its transaction; --check-only signs nothing)');
   return o;
 }
 
@@ -157,10 +195,13 @@ export async function main({ argv = process.argv.slice(2), env = process.env, lo
     const sdk = await load(env);
     const chain = sdk.chains[o.network];
     if (!chain || chain.id !== FILECOIN_NETWORKS[o.network]) throw new LiveError(1, `the SDK's ${o.network} chain is not chain ${FILECOIN_NETWORKS[o.network]}`);
+    checkPins(o.network, chain, sdk.version);                            // mainnet: SDK 3.2.0 exactly + the pinned contracts, before any read or signature
     const account = sdk.toAccount(keyHex);
     const synapse = sdk.Synapse.create({ account, chain, source: 'ohana-sanctuary' });
     out(`filecoin-live · ${o.network} (chain ${chain.id}) · @filoz/synapse-sdk ${sdk.version ?? '?'} · a tool written by machines of the ʻohana, run by its owner`);
     out(`wallet ${account.address} (public; its key stays in its 0600 file)`);
+    const named = sdkContracts(chain);
+    out(`contracts the SDK names: Filecoin Pay ${named.filecoinPay ?? '?'} · Warm Storage Service ${named.fwss ?? '?'} · USDFC ${named.usdfc ?? '?'} — ${o.network === 'mainnet' ? 'equal to the pinned mainnet addresses' : 'not pinned on ' + o.network}`);
     // 1 · read-only checks
     const gas = await synapse.payments.walletBalance();
     const usdfc = await synapse.payments.walletBalance({ token: sdk.TOKENS?.USDFC });
@@ -191,6 +232,11 @@ export async function main({ argv = process.argv.slice(2), env = process.env, lo
       const need = typeof costs?.depositNeeded === 'bigint' ? costs.depositNeeded : null;
       if (need === null) throw new LiveError(1, 'the SDK gave no deposit figure for these pieces; nothing was signed');
       if (o.deposit < need) throw new LiveError(3, `refused: --deposit ${units(o.deposit)} USDFC is below what the SDK says these pieces need (${units(need)} USDFC); nothing was signed`);
+      if (!o.topUp) {                                                    // a re-run never deposits twice (PAʻA round 2, F2)
+        const held = acct?.funds;
+        if (typeof held !== 'bigint') throw new LiveError(3, 'refused: the Filecoin Pay account\'s funds cannot be read, so a second deposit cannot be ruled out; add --top-up only if you mean to add more; nothing was signed');
+        if (held >= o.deposit) throw new LiveError(3, `refused: the Filecoin Pay account already holds ${units(held)} USDFC, at least the requested ${units(o.deposit)} — a re-run never deposits twice; add --top-up only to put in ${units(o.deposit)} MORE; nothing was signed`);
+      }
       if (typeof usdfc === 'bigint' && usdfc < o.deposit) { out(`not ready: the wallet holds ${units(usdfc)} USDFC, less than --deposit ${units(o.deposit)}; nothing was signed`); return 4; }
       const approval = costs?.needsFwssMaxApproval === true;
       tx = { depositAmount: o.deposit, includesApproval: approval, execute: () => synapse.payments.fundSync({ amount: o.deposit, needsFwssMaxApproval: approval }) };
@@ -200,10 +246,19 @@ export async function main({ argv = process.argv.slice(2), env = process.env, lo
     }
     if (tx) {
       if (!o.prepare) throw new LiveError(3, 'refused: signing needs --prepare');
+      checkPins(o.network, synapse.chain ?? chain, sdk.version);       // once more, right before the signature, on the chain the client itself carries
+      out(`note: ${UNLIMITED}`);
       out(`signing ${o.deposit !== null ? `the owner's explicit deposit of ${units(o.deposit)} USDFC into the owner's own Filecoin Pay account${tx.includesApproval ? ' + the storage service approval' : ''}` : 'the prepared transaction'}: ${json({ ...tx, execute: undefined })}`);
       const signed = await tx.execute();
       out(`prepared: tx ${signed?.hash}`);
     }
+    if (o.prepare) {                                                     // one signature per run: stop after the receipt, say what the account holds now
+      const after = await synapse.payments.accountSummary();
+      out(`${tx ? 'after the signature' : 'nothing to sign (the account is ready)'}: Filecoin Pay funds ${units(after?.funds)} · available ${units(after?.availableFunds)} · debt ${units(after?.debt)} · runway ${runwayText(after)}`);
+      out('stopped: one signature per run; the synthetic test piece is a run of its own (--test-piece)');
+      return 0;
+    }
+    if (!o.testPiece) { out('ready: nothing was signed. --test-piece uploads ONE synthetic 1 KiB object and reads it back (two more signatures by this wallet key; its data sets are paid while they live)'); return 0; }
     // 3 · one synthetic object through the Reserve's own adapter, read back
     const owner = generateOwnerKeys();
     const agentRef = `live-check-${randomBytes(6).toString('hex')}`;

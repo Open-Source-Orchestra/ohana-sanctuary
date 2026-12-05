@@ -34,7 +34,9 @@
 //                                                                     like tools/filecoin-live.mjs does it: OHANA_LIVE=1, OHANA_SYNAPSE_DIR (absolute folder
 //                                                                     with node_modules/@filoz/synapse-sdk + viem), the wallet key from the 0600 FILE named by
 //                                                                     OHANA_FILECOIN_KEY_FILE — never argv. Mainnet needs --network mainnet --i-mean-mainnet
-//                                                                     AND OHANA_MAINNET=1 (L16/L19), checked before the key is read or the SDK loaded.
+//                                                                     AND OHANA_MAINNET=1 (L16/L19), checked before the key is read or the SDK loaded; on
+//                                                                     mainnet the SDK must be 3.2.0 exactly and name the pinned contracts (filecoin-live
+//                                                                     MAINNET_PINS) — else exit 3 before any upload is signed.
 //                                                                     bundle: re-parsed + re-scanned at upload time, consent checked (bytes + file list +
 //                                                                     chain), then ONE storage.upload of the tar; capsule: every object through the
 //                                                                     consent-gated filecoin adapter (ciphertext only, 127-B floor padding, PieceCID
@@ -77,7 +79,7 @@ import { objectBase, replicate, verifyCopyShallow } from '../packages/reserve/sr
 import { cidOfBytes } from '../packages/reserve/src/cid.mjs';
 import { createFilecoinStorage, signFilecoinConsent, checkFilecoinConsent, assertFilecoinNetwork, FILECOIN_NETWORKS, MIN_UPLOAD_SIZE, COPY_CHOICE } from '../packages/reserve/src/adapters/storage-filecoin.mjs';
 import { parsePieceCidV2, pieceCidOf } from '../packages/reserve/src/piece-cid.mjs';
-import { loadSdk, readKeyFile } from './filecoin-live.mjs';
+import { loadSdk, readKeyFile, checkPins } from './filecoin-live.mjs';
 
 export const BUNDLE_CONSENT_SPEC = 'ohana-public-bundle-consent/0.2';
 export const LAYER_MARKER = '.ohana-layer';
@@ -656,7 +658,9 @@ export async function main(argv, { env = process.env, load = loadSdk, fetchImpl 
     const sdk = await load(env);
     const chain = sdk?.chains?.[v.network];
     if (!chain || chain.id !== FILECOIN_NETWORKS[v.network]) throw new Error(`the SDK's ${v.network} chain is not chain ${FILECOIN_NETWORKS[v.network]}`);
+    checkPins(v.network, chain, sdk.version);                         // mainnet: @filoz/synapse-sdk 3.2.0 exactly + the pinned contracts (tools/filecoin-live.mjs MAINNET_PINS), exit 3
     const client = sdk.Synapse.create({ account: sdk.toAccount(keyHex), chain, source: 'ohana-sanctuary' });
+    checkPins(v.network, client.chain ?? chain, sdk.version);         // … and on the chain the client itself carries, before any upload is signed
     out(`filecoin · ${v.network} (chain ${chain.id}) · @filoz/synapse-sdk ${sdk.version ?? '?'} · a tool written by machines of the ʻohana, run by its owner\n`);
     // read-only: what these exact pieces need, in the SDK's own words (getUploadCosts reads the on-chain price list; nothing is signed)
     if (typeof client.storage?.getUploadCosts === 'function') {

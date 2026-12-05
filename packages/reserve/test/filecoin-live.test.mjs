@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { main, parseArgs, readKeyFile, liveGates, loadSdk, LiveError, runwayText, parseUsdfc, DEPOSIT_CAP } from '../../../tools/filecoin-live.mjs';
+import { main, parseArgs, readKeyFile, liveGates, loadSdk, LiveError, runwayText, parseUsdfc, DEPOSIT_CAP, MAINNET_PINS, checkPins, sdkContracts } from '../../../tools/filecoin-live.mjs';
 import { startFakeSynapse } from './helpers/fake-synapse.mjs';
 import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
 
@@ -17,14 +17,16 @@ const KEY = '0x' + 'a1'.repeat(32); // obviously synthetic, generated here
 const ADDRESS = '0x' + 'ab'.repeat(20);
 
 async function keyFile(mode = 0o600, content = KEY + '\n') { const d = await makeTmp('fc-live-key-'); const p = join(d, 'wallet.key'); writeFileSync(p, content, { mode }); chmodSync(p, mode); return p; }
-function fakeSdk(f, { chains = { calibration: { id: 314159 }, mainnet: { id: 314 } } } = {}) {
+/** the mainnet chain as the SDK 3.2.0 names it (only the three pinned contracts matter here); the fake client carries it too, like `synapse.chain` */
+const PINNED_MAINNET = { id: 314, contracts: { filecoinPay: { address: MAINNET_PINS.filecoinPay }, fwss: { address: MAINNET_PINS.fwss }, usdfc: { address: MAINNET_PINS.usdfc } } };
+function fakeSdk(f, { chains = { calibration: { id: 314159 }, mainnet: { id: 314 } }, version = 'fake-3.2.0' } = {}) {
   const created = [];
   let loads = 0;
   const load = async () => {
     loads += 1;
     return {
       Synapse: { create: (opts) => { created.push(opts); f.client.client = { getBlockNumber: async () => 4242n }; return f.client; } },
-      chains, TOKENS: { USDFC: 'USDFC' }, toAccount: (k) => { assert.equal(k, KEY, 'the key from the file reaches the account constructor'); return { address: ADDRESS }; }, version: 'fake-3.2.0',
+      chains, TOKENS: { USDFC: 'USDFC' }, toAccount: (k) => { assert.equal(k, KEY, 'the key from the file reaches the account constructor'); return { address: ADDRESS }; }, version,
     };
   };
   return { load, created, loads: () => loads };
@@ -33,7 +35,11 @@ async function run(argv, env, sdk) { const lines = []; const code = await main({
 
 describe('arguments and gates (laws L2, L16, L19) — refused before anything is read or loaded', () => {
   test('parseArgs: defaults, the flags, and what it refuses (a secret flag or a key-shaped argument is never echoed)', () => {
-    assert.deepEqual(parseArgs([]), { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false, pieces: null, copies: null, runwayDays: null, deposit: null });
+    assert.deepEqual(parseArgs([]), { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false, pieces: null, copies: null, runwayDays: null, deposit: null, testPiece: false, topUp: false });
+    for (const argv of [['--top-up'], ['--prepare', '--top-up'], ['--prepare', '--deposit', '5', '--test-piece'], ['--prepare', '--test-piece'], ['--check-only', '--test-piece']]) {
+      let e = null; try { parseArgs(argv); } catch (x) { e = x; }
+      assert.ok(e instanceof LiveError && e.exit === 2, `${argv.join(' ')} → usage (one signature per run)`);
+    }
     const sized = parseArgs(['--prepare', '--deposit', '5.5', '--pieces', '726,86,28356', '--copies', '2', '--runway-days', '365']);
     assert.deepEqual([sized.deposit, sized.pieces, sized.copies, sized.runwayDays], [5_500_000_000_000_000_000n, [726, 86, 28356], 2, 365]);
     for (const [argv, exit] of [[['--prepare', '--deposit', '10.000000000000000001'], 3], [['--prepare', '--deposit', '11'], 3], [['--prepare', '--deposit', '0'], 3], [['--deposit', '5'], 2], [['--prepare', '--check-only', '--deposit', '5'], 2], [['--prepare', '--deposit', 'five'], 2], [['--copies', '9'], 2], [['--pieces', '1,x'], 2], [['--runway-days', '5000'], 2]]) {
@@ -95,6 +101,12 @@ describe('the run against the fake: checks first, then --prepare, then ONE synth
     const r2 = await run(['--prepare', '--fixtures', fixtures], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk);
     assert.equal(r2.code, 0, r2.text);
     assert.match(r2.text, /signing the prepared transaction: \{"depositAmount":"\d+","includesApproval":true\}/);
+    assert.match(r2.text, /note: by the SDK's design the storage service \(FWSS\) holds an UNLIMITED rate and lockup approval/); assert.ok(r2.text.indexOf('UNLIMITED') < r2.text.indexOf('signing the prepared'), 'said before the signature');
+    assert.match(r2.text, /after the signature: Filecoin Pay funds /); assert.match(r2.text, /stopped: one signature per run/);
+    assert.equal(f.calls.filter((c) => c.op === 'upload').length, 0, 'PAʻA F2: --prepare stops after its one transaction — no test piece');
+    const r3 = await run(['--test-piece', '--fixtures', fixtures], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk);
+    assert.equal(r3.code, 0, r3.text); assert.equal(f.calls.filter((c) => c.op === 'execute').length, 1, 'the test-piece run signs no deposit');
+    r2.text = r3.text;
     assert.match(r2.text, /stored: bafkzcib[a-z2-7]+ · cid bafkrei[a-z2-7]+ · 1024 B · provider copies 2/); assert.match(r2.text, /read back: identical/);
     const ops = f.calls.map((c) => c.op);
     assert.ok(ops.indexOf('execute') < ops.indexOf('upload') && ops.indexOf('upload') < ops.indexOf('download'), ops.join());
@@ -107,10 +119,11 @@ describe('the run against the fake: checks first, then --prepare, then ONE synth
     assert.ok(!raw.includes(ADDRESS.slice(2)) && !raw.includes(KEY.slice(2)), 'no wallet address, no key in the fixture');
   });
   test('mainnet with BOTH locks runs on the mainnet chain (the adapter gets the same double lock); a wrong chain from the SDK is refused', async () => {
-    const f = startFakeSynapse({ chainId: 314 }); const sdk = fakeSdk(f);
+    const f = startFakeSynapse({ chainId: 314 }); f.client.chain = PINNED_MAINNET; const sdk = fakeSdk(f, { chains: { calibration: { id: 314159 }, mainnet: PINNED_MAINNET }, version: '3.2.0' });
     const fixtures = await makeTmp('fc-live-main-');
-    const r = await run(['--network', 'mainnet', '--i-mean-mainnet', '--fixtures', fixtures], { OHANA_LIVE: '1', OHANA_MAINNET: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, sdk);
+    const r = await run(['--network', 'mainnet', '--i-mean-mainnet', '--test-piece', '--fixtures', fixtures], { OHANA_LIVE: '1', OHANA_MAINNET: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, sdk);
     assert.equal(r.code, 0, r.text); assert.match(r.text, /mainnet \(chain 314\)/);
+    assert.match(r.text, new RegExp(`Filecoin Pay ${MAINNET_PINS.filecoinPay} · Warm Storage Service ${MAINNET_PINS.fwss} · USDFC ${MAINNET_PINS.usdfc} — equal to the pinned mainnet addresses`));
     const g = startFakeSynapse(); const wrong = fakeSdk(g, { chains: { calibration: { id: 1 }, mainnet: { id: 314 } } });
     const r2 = await run([], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, wrong);
     assert.equal(r2.code, 1); assert.equal(g.calls.length, 0);
@@ -119,7 +132,7 @@ describe('the run against the fake: checks first, then --prepare, then ONE synth
     const f = startFakeSynapse(); const sdk = fakeSdk(f);
     const real = f.client.storage.download;
     f.client.storage.download = async (a) => { const b = Buffer.from(await real(a)); b[7] ^= 1; return new Uint8Array(b); };
-    const r = await run(['--fixtures', await makeTmp('fc-live-x-')], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, sdk);
+    const r = await run(['--test-piece', '--fixtures', await makeTmp('fc-live-x-')], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, sdk);
     assert.equal(r.code, 1); assert.match(r.text, /failed: integrity/);
   });
 });
@@ -142,6 +155,37 @@ describe('the tool\'s spend surface, pinned (law L1: the kit holds nothing — t
     assert.ok(code.lastIndexOf('if (o.deposit < need) throw', f) > 0 && code.lastIndexOf('if (o.deposit !== null)', f) > 0, 'it is built only on the --deposit path, after the need check');
     assert.ok(code.lastIndexOf("if (!o.prepare) throw new LiveError(3, 'refused: signing needs --prepare')", at) > 0, 'signing re-checks --prepare right before execute()');
     assert.ok(/if \(v > DEPOSIT_CAP\) throw/.test(code), 'the hard cap is in the parser');
+    // PAʻA round 2: the pins are checked again right before the signature, the UNLIMITED approval is said before it, and the run stops after it
+    assert.ok(code.lastIndexOf('checkPins(o.network, synapse.chain ?? chain, sdk.version);', at) > 0, 'pins re-checked before execute()');
+    assert.ok(code.lastIndexOf('out(`note: ${UNLIMITED}`);', at) > 0, 'the unlimited approval is said before execute()');
+    const stop = code.indexOf('if (o.prepare) {', at); assert.ok(stop > at && code.indexOf('return 0;', stop) < code.indexOf('const owner = generateOwnerKeys()', stop), 'one signature per run: --prepare returns before the test piece');
+  });
+});
+
+describe('PAʻA F1 · the mainnet contracts are pinned: another SDK version or another address is refused before anything is signed (exit 3)', () => {
+  test('checkPins: calibration is not pinned; mainnet needs 3.2.0 exactly and the three pinned addresses (any case)', () => {
+    assert.doesNotThrow(() => checkPins('calibration', { id: 314159 }, 'whatever'));
+    assert.doesNotThrow(() => checkPins('mainnet', PINNED_MAINNET, '3.2.0'));
+    const lower = { id: 314, contracts: Object.fromEntries(Object.entries(PINNED_MAINNET.contracts).map(([k, v]) => [k, { address: v.address.toLowerCase() }])) };
+    assert.doesNotThrow(() => checkPins('mainnet', lower, '3.2.0'));
+    assert.throws(() => checkPins('mainnet', PINNED_MAINNET, '3.2.1'), (e) => e.exit === 3 && /3\.2\.0 exactly/.test(e.message));
+    for (const k of ['filecoinPay', 'fwss', 'usdfc']) {
+      const other = { id: 314, contracts: { ...PINNED_MAINNET.contracts, [k]: { address: '0x' + '12'.repeat(20) } } };
+      assert.throws(() => checkPins('mainnet', other, '3.2.0'), (e) => e.exit === 3 && /another .* contract than the pinned mainnet address/.test(e.message), k);
+    }
+    assert.throws(() => checkPins('mainnet', { id: 314 }, '3.2.0'), (e) => e.exit === 3, 'a chain that names no contracts is refused too');
+    assert.deepEqual(sdkContracts(PINNED_MAINNET), MAINNET_PINS);
+  });
+  test('main on mainnet: an SDK naming another Filecoin Pay → exit 3, nothing read beyond the chain, nothing signed; the client carrying another chain at signing time → exit 3, no fundSync', async () => {
+    const env = { OHANA_LIVE: '1', OHANA_MAINNET: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() };
+    const swapped = { id: 314, contracts: { ...PINNED_MAINNET.contracts, filecoinPay: { address: '0x' + '34'.repeat(20) } } };
+    const f = startFakeSynapse({ chainId: 314 }); const sdk = fakeSdk(f, { chains: { calibration: { id: 314159 }, mainnet: swapped }, version: '3.2.0' });
+    const r = await run(['--network', 'mainnet', '--i-mean-mainnet', '--prepare', '--deposit', '5'], env, sdk);
+    assert.equal(r.code, 3, r.text); assert.match(r.text, /another Filecoin Pay contract/); assert.equal(f.calls.length, 0); assert.equal(sdk.created.length, 0);
+    const g = startFakeSynapse({ chainId: 314, approved: false, funds: 0n }); g.client.chain = swapped;          // the SDK's chain is right, the client's is not
+    const wallet = g.client.payments.walletBalance; g.client.payments.walletBalance = async (o) => (o && o.token ? 6n * 10n ** 18n : wallet());
+    const r2 = await run(['--network', 'mainnet', '--i-mean-mainnet', '--prepare', '--deposit', '5', '--pieces', '726,86'], env, fakeSdk(g, { chains: { calibration: { id: 314159 }, mainnet: PINNED_MAINNET }, version: '3.2.0' }));
+    assert.equal(r2.code, 3, r2.text); assert.equal(g.calls.filter((c) => c.op === 'fundSync').length, 0);
   });
 });
 
@@ -164,8 +208,14 @@ describe('sizing for the real upload, and the owner\'s explicit deposit (laws L1
     const fund = f.calls.filter((c) => c.op === 'fundSync'); assert.equal(fund.length, 1); assert.equal(fund[0].amount, 5n * 10n ** 18n); assert.equal(fund[0].needsFwssMaxApproval, true);
     assert.equal(f.calls.filter((c) => c.op === 'execute').length, 0, 'not the prepared transaction: the explicit one');
     assert.ok(r.text.indexOf("signing the owner's explicit deposit of 5 USDFC into the owner's own Filecoin Pay account + the storage service approval") < r.text.indexOf('prepared: tx 0x'), 'printed before it is signed');
-    const ops = f.calls.map((c) => c.op); assert.ok(ops.indexOf('fundSync') < ops.indexOf('upload'), ops.join());
+    const ops = f.calls.map((c) => c.op); assert.ok(!ops.includes('upload'), 'PAʻA F2: the deposit run stops after its receipt — no test piece');
+    assert.equal(ops.lastIndexOf('accountSummary') > ops.indexOf('fundSync'), true, 'the account is read again after the signature'); assert.match(r.text, /after the signature: Filecoin Pay funds 5 /);
     assert.ok(!r.text.includes(KEY.slice(2)), 'the key is never printed');
+    const again = await run(['--prepare', '--deposit', '5', ...REAL], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk);
+    assert.equal(again.code, 3, again.text); assert.match(again.text, /already holds 5 USDFC, at least the requested 5 — a re-run never deposits twice/);
+    assert.equal(f.calls.filter((c) => c.op === 'fundSync').length, 1, 'no second deposit');
+    const top = await run(['--prepare', '--deposit', '0.5', '--top-up', ...REAL], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk);
+    assert.equal(top.code, 0, top.text); assert.equal(f.calls.filter((c) => c.op === 'fundSync').length, 2, '--top-up adds on purpose');
   });
   test('refused: below what the SDK says the pieces need (exit 3) · the wallet holds less than the deposit (exit 4) · above the cap (exit 3, before anything loads) — nothing signed', async () => {
     const kf = await keyFile(); const env = { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf };
@@ -215,6 +265,21 @@ describe('mutation twins of the tool — break one line in a throw-away copy, th
     const wallet = f.client.payments.walletBalance; f.client.payments.walletBalance = async (o) => (o && o.token ? 6n * 10n ** 18n : wallet());
     const code = await m.main({ argv: ['--prepare', '--deposit', '0.001', '--pieces', '726,86', '--copies', '2', '--fixtures', await makeTmp('fc-live-twin-')], env: { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, load: fakeSdk(f).load, out: () => {} });
     assert.ok(f.calls.some((c) => c.op === 'fundSync'), `the mutant signed a deposit below the need (exit ${code})`);
+  });
+  test('twin F: drop the double-deposit guard → a re-run deposits twice (red)', async () => {
+    const m = await mutantTool('if (held >= o.deposit) throw', 'if (false) throw');
+    const f = startFakeSynapse({ approved: false, funds: 0n }); const kf = await keyFile();
+    const wallet = f.client.payments.walletBalance; f.client.payments.walletBalance = async (o) => (o && o.token ? 20n * 10n ** 18n : wallet());
+    const argv = ['--prepare', '--deposit', '5', '--pieces', '726,86', '--copies', '2'];
+    for (let i = 0; i < 2; i++) await m.main({ argv, env: { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, load: fakeSdk(f).load, out: () => {} });
+    assert.equal(f.calls.filter((c) => c.op === 'fundSync').length, 2, 'the mutant deposited twice');
+  });
+  test('twin G: drop the pins check before the signature → a client on another Filecoin Pay would be signed for (red)', async () => {
+    const m = await mutantTool('checkPins(o.network, synapse.chain ?? chain, sdk.version);', 'void 0;');
+    const g = startFakeSynapse({ chainId: 314, approved: false, funds: 0n }); g.client.chain = { id: 314, contracts: { ...PINNED_MAINNET.contracts, filecoinPay: { address: '0x' + '56'.repeat(20) } } };
+    const wallet = g.client.payments.walletBalance; g.client.payments.walletBalance = async (o) => (o && o.token ? 6n * 10n ** 18n : wallet());
+    await m.main({ argv: ['--network', 'mainnet', '--i-mean-mainnet', '--prepare', '--deposit', '5', '--pieces', '726,86'], env: { OHANA_LIVE: '1', OHANA_MAINNET: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, load: fakeSdk(g, { chains: { calibration: { id: 314159 }, mainnet: PINNED_MAINNET }, version: '3.2.0' }).load, out: () => {} });
+    assert.equal(g.calls.filter((c) => c.op === 'fundSync').length, 1, 'the mutant signed for a client on another Filecoin Pay');
   });
   test('twin C: drop the mainnet half of the gate → --network mainnet would run without OHANA_MAINNET=1 (red)', async () => {
     const m = await mutantTool("if (o.network === 'mainnet' && !(o.iMeanMainnet === true && env.OHANA_MAINNET === '1')) throw", "if (false) throw");

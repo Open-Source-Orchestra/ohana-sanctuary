@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmod, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { main, bundleToFilecoin, capsuleToFilecoin, capsuleToSwarm, proveFilecoinPiece, buildBundle, signBundleConsent, checkBundleConsent, verifyBundleTar, argvGuard, LAYER_MARKER } from '../../../tools/sanctuary-copy.mjs';
@@ -27,6 +28,7 @@ import { pieceCidOf } from '../src/piece-cid.mjs';
 import { publicFindings } from '../../../tools/sanctuary-copy.mjs';
 import { restoreCapsule, verifyCapsule, loadX25519SecretKey } from '../../capsule-core/src/index.mjs';
 import { startFakeSynapse } from './helpers/fake-synapse.mjs';
+import { MAINNET_PINS } from '../../../tools/filecoin-live.mjs';
 import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
 
 cleanupAfterAll();
@@ -54,7 +56,9 @@ function providers(f, { down = [], liars = [] } = {}) {
   return { fetchImpl, gets };
 }
 /** the owner's SDK, as main() loads it — here the fake */
-function fakeLoad(f) { let loads = 0; return { load: async () => { loads++; return { Synapse: { create: () => f.client }, chains: { calibration: { id: 314159 }, mainnet: { id: 314 } }, toAccount: () => ({ address: '0x' + 'ab'.repeat(20) }), version: 'fake-3.2.0' }; }, loads: () => loads }; }
+function fakeLoad(f, { mainnet = PINNED_MAINNET, version = '3.2.0' } = {}) { let loads = 0; return { load: async () => { loads++; return { Synapse: { create: () => f.client }, chains: { calibration: { id: 314159 }, mainnet }, toAccount: () => ({ address: '0x' + 'ab'.repeat(20) }), version }; }, loads: () => loads }; }
+/** the mainnet chain as the SDK 3.2.0 names it — the three contracts tools/filecoin-live.mjs pins (MAINNET_PINS) */
+const PINNED_MAINNET = { id: 314, contracts: { filecoinPay: { address: MAINNET_PINS.filecoinPay }, fwss: { address: MAINNET_PINS.fwss }, usdfc: { address: MAINNET_PINS.usdfc } } };
 const ownerKeys = (o) => ({ secretKey: o.secretKey, publicKey: o.publicKey });
 
 async function agent() {
@@ -156,7 +160,7 @@ describe('fail closed: no index, a partial index marked UNPROVEN, exit 1', () =>
 
 describe('the gates: refused before the key is read or the SDK loaded (exit 3, zero calls)', () => {
   test('L16 · L19 · mainnet without BOTH locks → refused; OHANA_LIVE missing → refused; with both locks a CALIBRATION consent still cannot open mainnet', async () => {
-    const x = await agent(); const f = startFakeSynapse({ chainId: 314 }); const sdk = fakeLoad(f); const p = providers(f);
+    const x = await agent(); const f = startFakeSynapse({ chainId: 314 }); f.client.chain = PINNED_MAINNET; const sdk = fakeLoad(f); const p = providers(f);
     const main1 = cliArgs(x).map((a) => (a === 'calibration' ? 'mainnet' : a));
     for (const [argv, env] of [[main1, envFor(x, { OHANA_MAINNET: '1' })], [[...main1, '--i-mean-mainnet'], envFor(x)], [[...main1, '--i-mean-mainnet'], envFor(x, { OHANA_MAINNET: '1', OHANA_LIVE: '0' })]]) {
       const r = await run(argv, { env, load: sdk.load, fetchImpl: p.fetchImpl });
@@ -168,6 +172,12 @@ describe('the gates: refused before the key is read or the SDK loaded (exit 3, z
     await writeFile(join(x.d, 'consent.json'), JSON.stringify(x.consent('mainnet')));
     const ok = await run([...main1, '--i-mean-mainnet'], { env: envFor(x, { OHANA_MAINNET: '1' }), load: sdk.load, fetchImpl: p.fetchImpl });
     assert.equal(ok.exit, 0, ok.text); assert.equal(JSON.parse(await readFile(join(x.d, 'index.json'), 'utf8')).chain_id, 314);
+    // PAʻA round 2 F1: an SDK of another version, or naming another Filecoin Pay, is refused before any upload (exit 3, zero calls)
+    rmSync(join(x.d, 'index.json'));
+    for (const bad of [fakeLoad(f, { version: '3.2.1' }), fakeLoad(f, { mainnet: { id: 314, contracts: { ...PINNED_MAINNET.contracts, filecoinPay: { address: '0x' + '78'.repeat(20) } } } })]) {
+      const before = f.calls.length; const r9 = await run([...main1, '--i-mean-mainnet'], { env: envFor(x, { OHANA_MAINNET: '1' }), load: bad.load, fetchImpl: p.fetchImpl });
+      assert.equal(r9.exit, 3, r9.text); assert.match(r9.text, /3\.2\.0 exactly|pinned mainnet address/); assert.equal(f.calls.length, before);
+    }
     // the library path keeps its own double lock too: allowMainnet without OHANA_MAINNET=1 in the env handed in → refused, zero calls
     const g = startFakeSynapse({ chainId: 314 });
     await assert.rejects(capsuleToFilecoin({ dir: x.a.dir, client: g.client, network: 'mainnet', allowMainnet: true, env: {}, consent: x.consent('mainnet'), ownerPub: x.a.ownerPub, fetchImpl: p.fetchImpl, confirm: FAST }), (e) => e.exit === 3 && /mainnet is refused/.test(e.message));
