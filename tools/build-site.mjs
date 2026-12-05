@@ -175,7 +175,7 @@ ${toc ? `  <nav class="doc-toc" aria-label="On this page"><details><summary>On t
 }
 
 // ── the whole build ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export const BASE_RE = /^\/(?:[a-z0-9._-]+\/)*$/;   // "/" or "/folder/" or "/a/b/": lower-case, each segment ends in a slash
+export const BASE_RE = /^\/(?:(?!\.+\/)[a-z0-9._-]+\/)*$/;   // "/" or "/folder/" or "/a/b/": lower-case, each segment ends in a slash, no dot-only segment
 export const LANDING_MARK = '<!-- ohana:landing -->';
 const esca = (s) => esc(String(s ?? ''));
 const safeHref = (h) => { const v = String(h ?? ''); if (/^(#[A-Za-z0-9_-]+|https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[^\s"'<>]*)?|(?!\/)[a-z0-9._/-]+\/?(?:#[A-Za-z0-9_-]+)?)$/.test(v)) return v; throw new Error('build-site: landing link refused (only #anchor, https://…, or a relative path): ' + v.slice(0, 80)); };
