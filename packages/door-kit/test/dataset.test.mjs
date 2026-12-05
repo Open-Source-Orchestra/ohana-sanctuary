@@ -252,6 +252,8 @@ test('second opinion: a temp copy of the frames repo\'s own build.mjs accepts ev
   cpSync(join(FRAMES, 'schema'), join(work, 'schema'), { recursive: true });
   // since v0.1.12 the build also gates the wallet picker's lazy files (lib/) and their licence texts (LICENSES/): a temp copy needs them too, as a read-only copy
   for (const d of ['lib', 'LICENSES']) if (existsSync(join(FRAMES, d))) cpSync(join(FRAMES, d), join(work, d), { recursive: true });
+  // since the Fountain landed in the frames repo its build also reads fountain-config.json at the root: copy it when the repo has it
+  for (const f of ['fountain-config.json']) if (existsSync(join(FRAMES, f))) cpSync(join(FRAMES, f), join(work, f));
   mkdirSync(join(work, 'frames', 'doors'), { recursive: true });
   for (const f of ['minimal.json', 'universe.json']) cpSync(join(FRAMES, 'frames', f), join(work, 'frames', f));
   const names = [];
