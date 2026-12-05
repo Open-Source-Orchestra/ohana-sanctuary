@@ -5,7 +5,7 @@
 // for everyone"). `window.ethereum` is offered only as the fail-over the EIP itself recommends, and only when no announced wallet is that same object.
 // Spec: https://eips.ethereum.org/EIPS/eip-6963  (events `eip6963:announceProvider` with `detail: { info: { uuid, name, icon, rdns }, provider }` and
 // `eip6963:requestProvider`; the dapp listens first, then dispatches the request; wallets re-announce on it). No network, no storage; nothing runs
-// before the visitor taps (the card calls this from its connect step). A later `wallets` lane may wrap this with friendlier characters — keep the hook plain.
+// before the visitor taps (the card calls this from its connect step). The wallet-friends picker (packages/wallet-friends) wraps this hook through `choose` and `order: 'announced'` — the hook itself stays plain.
 export const LEGACY_RDNS = 'legacy:window.ethereum';
 const NAME_MAX = 60;
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, NAME_MAX);
@@ -14,7 +14,7 @@ const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').t
  * Discover wallets. → Promise<[{ provider, rdns, name, uuid, icon, legacy }]>, alphabetical by name (then rdns), duplicates by uuid or by provider object dropped.
  * `windowRef` must have addEventListener / dispatchEvent (and may have `ethereum`); `timeoutMs` is how long to keep listening after the request.
  */
-export function discoverWallets({ windowRef = globalThis, timeoutMs = 150, legacyName = 'The wallet installed in this browser' } = {}) {
+export function discoverWallets({ windowRef = globalThis, timeoutMs = 150, legacyName = 'The wallet installed in this browser', order = 'name' } = {}) {
   return new Promise((resolve) => {
     const found = [];
     const onAnnounce = (ev) => {
@@ -29,7 +29,10 @@ export function discoverWallets({ windowRef = globalThis, timeoutMs = 150, legac
     setTimeout(() => {
       const legacy = windowRef.ethereum;
       if (legacy && typeof legacy.request === 'function' && !found.some((w) => w.provider === legacy)) found.push({ provider: legacy, rdns: LEGACY_RDNS, name: legacyName, uuid: '', icon: null, legacy: true });
-      found.sort((a, b) => (a.legacy !== b.legacy ? (a.legacy ? 1 : -1) : a.name.localeCompare(b.name, 'en') || a.rdns.localeCompare(b.rdns, 'en')));   // announced wallets alphabetical; the anonymous fail-over last
+      // `order: 'name'` (default) = announced wallets alphabetical; `order: 'announced'` = the order they announced in (the wallet-friends picker's rule,
+      // 5 Dec 2026: "in the order they announce — no favourite, no default"). Either way every wallet is present and the anonymous fail-over is last.
+      if (order === 'announced') found.sort((a, b) => (a.legacy !== b.legacy ? (a.legacy ? 1 : -1) : 0));   // a stable sort: only the fail-over moves (to the end)
+      else found.sort((a, b) => (a.legacy !== b.legacy ? (a.legacy ? 1 : -1) : a.name.localeCompare(b.name, 'en') || a.rdns.localeCompare(b.rdns, 'en')));
       resolve(found);
     }, Math.max(0, Number(timeoutMs) || 0));
   });
@@ -41,8 +44,8 @@ const legacyOnly = (w, legacyName) => (w && w.ethereum && typeof w.ethereum.requ
  *   0 wallets → provider null · 1 wallet → that one · several → `choose(wallets)` (sync or async; must return one of them) — or, without `choose`,
  *   provider null and the plain `wallets` list for the caller to render. Nothing is remembered between calls.
  */
-export async function pickWallet({ windowRef = globalThis, timeoutMs, choose, legacyName } = {}) {
-  const wallets = await discoverWallets({ windowRef, timeoutMs, legacyName });
+export async function pickWallet({ windowRef = globalThis, timeoutMs, choose, legacyName, order } = {}) {
+  const wallets = await discoverWallets({ windowRef, timeoutMs, legacyName, order });
   const none = { provider: null, rdns: null, name: null, wallets };
   if (wallets.length === 0) return none;
   if (wallets.length === 1) return { provider: wallets[0].provider, rdns: wallets[0].rdns, name: wallets[0].name, wallets };

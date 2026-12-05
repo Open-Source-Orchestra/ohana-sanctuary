@@ -80,7 +80,7 @@
   },
   "gateway": {
     "tier_0_learn": "The lessons, the quiz, the scam test. A browser. Nothing asked, nothing stored, works offline.",
-    "tier_1_name": "Connect MetaMask (EIP-6963 / EIP-1193). The fox greets your public address and hands you this pack. No signature, no permission, no secret, nothing stored.",
+    "tier_1_name": "Connect ANY wallet through the wallet-friends picker (packages/wallet-friends: EIP-6963 discovery, every announced wallet listed in announce order, none hidden, no default; wallet-app links that come back on a phone). The fox is ONE friend of that family — friends.json maps io.metamask to JoKuFr; a rabbit, a rainbow, a blue smile, a black circle face and the others greet their own wallets, and a new friend greets any wallet we have not met. The friend greets your public address and hands you this pack. No signature, no permission, no secret, nothing stored.",
     "tier_2_steward": "Run this pack in My Agent ʻOhana or your own Sanctuary kit; memory in your own capsule. If — and only if — the human grants it, the fox may gift on their behalf within a cap: ERC-7715 wallet_requestExecutionPermissions, ERC-20 periodic, spend-limit caveat enforcer, redeemed through ERC-7710, revocable in one tap. MetaMask >= v13.23.0 and a smart account required."
   },
   "gift_policy": {

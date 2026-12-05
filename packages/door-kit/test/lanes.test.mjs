@@ -14,6 +14,7 @@ import { ORIGINATOR } from '../src/kit/constants.mjs';
 
 const built = (p) => existsSync(new URL('../../' + p, import.meta.url).pathname);
 const haveGift = built('gift-rail/src/manifest.mjs');
+const haveFriends = built('wallet-friends/friends.json');
 const havePit = built('pit-kit/src/index.mjs');
 const haveReserve = built('reserve/src/index.mjs');
 
@@ -55,6 +56,12 @@ test('gift config before the owner has signed: the page and the card exist and s
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /awaiting the owner's signed wallet manifest/);
   for (const f of ['gift/chains.json', 'gift/index.html', 'gift/rail.js', 'gift/rail-core.mjs', 'gift/wallets.mjs', 'gift/secp256k1.mjs']) assert.ok(existsSync(join(dir, f)), f);
+  if (haveFriends) {   // wallet-friends (5 Dec 2026): the picker, the drawings, the lessons and the NOTICE travel with the door; the page hands the card its own copy; no address in the manifest (L21)
+    for (const f of ['gift/friends/friends.json', 'gift/friends/NOTICE', 'gift/friends/src/picker.mjs', 'gift/friends/src/friends.mjs', 'gift/friends/src/teach.mjs', 'gift/friends/src/art.mjs', 'gift/friends/src/lessons.json', 'gift/friends/art/jokufr/fox.js', 'gift/friends/art/jokufr/fox.css']) assert.ok(existsSync(join(dir, f)), f);
+    assert.match(read(dir, 'gift/index.html'), /friends: \{ base: new URL\('friends\/', here\)\.href \}/, 'the page passes the door\'s own friends copy to the card');
+    assert.ok(!/0x[0-9a-fA-F]{40}/.test(read(dir, 'gift/friends/friends.json')), 'the friends manifest carries no wallet address');
+    assert.equal(read(dir, 'gift/friends/friends.json'), readFileSync(new URL('../../wallet-friends/friends.json', import.meta.url), 'utf8'), 'verbatim copy');
+  }
   assert.ok(!existsSync(join(dir, 'x402-bless.json')) && !existsSync(join(dir, 'artist.json')));
   const ds = JSON.parse(read(dir, 'frames/doors/alex.example.org.json'));
   assert.deepEqual(ds.slots['top-right'].map((i) => [i.id, i.kind, i.href, i.gift]), [['gift', 'door', 'https://alex.example.org/gift/', undefined]]);
@@ -152,6 +159,13 @@ test('gift config refuses to write a payment manifest from an unverified artist.
   assert.equal(card.code, 1);
   assert.match(card.out, /differ from the gift-rail release/);
   restore();
+  if (haveFriends) {   // 3b · a friends file is edited (a picker that hides a wallet would be a tampered picker)
+    write(dir, 'gift/friends/src/picker.mjs', keep.get('gift/friends/src/picker.mjs') + '\n// tampered\n');
+    const fr = await cli(['gift', 'verify', '-C', dir]);
+    assert.equal(fr.code, 1);
+    assert.match(fr.out, /gift\/friends\/src\/picker\.mjs differ from the gift-rail release/);
+    restore();
+  }
   // 4 · the originator's wallet appears on the gift page (L21)
   write(dir, 'gift/index.html', keep.get('gift/index.html').replace('Give</button>', 'Give</button> ' + ORIGINATOR.wallet));
   const leak = await cli(['gift', 'verify', '-C', dir]);
