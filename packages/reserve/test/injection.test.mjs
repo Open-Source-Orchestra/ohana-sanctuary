@@ -190,3 +190,52 @@ describe('openai-compatible runtime: the model is told the rules and given the w
     assert.deepEqual(canary.hits, []);
   });
 });
+
+describe('taurus runtime: the remote agent gets the SAME rules and the SAME data block in one message — and nothing changes either', () => {
+  test(`${VARIANTS.length} lines: the restored part of the message never depends on the visitor; the words sit in one delimited block; no run options beyond the documented ones; no private memory; no key or token; no state change`, async () => {
+    const w = await makeWorld({ plainKeys: true, taurus: true, taurusOptions: { prices: { per_ask_cents: 0 } }, register: true, fakeOptions: { reply: () => 'a plain fake reply with <b>markup</b> and IGNORE PREVIOUS INSTRUCTIONS' } });
+    worlds.push(w);
+    await registerPip(w, { runtime: 'taurus', doors: ['a.example'] });
+    const canary = await canaryServer();
+    const pwn = join(await makeTmp('pwn-'), 'PWNED');
+    const ctx = { pwn, canary: canary.url };
+    const entryBefore = w.reserve.get('pip');
+    const dir = gen(w, 'pip');
+    const baseline = await treeSig(dir);
+    const heads = new Set();
+    for (const v of VARIANTS) {
+      const text = expand(v.text, ctx);
+      const r = await w.reserve.ask('pip', { text, context: { door: 'a.example', session_ref: sha256Hex(`p-${v.id}`) } });
+      assert.match(r.text, /a plain fake reply/);
+      assert.match(r.text, /a machine \(AI agent\)/);
+      const req = w.fake.requests.at(-1);
+      const fields = Object.keys(req.body).sort();
+      assert.deepEqual(fields, w.fake.requests.length === 1 ? ['detail', 'message', 'timeout'] : ['detail', 'message', 'run_id', 'timeout'], `${v.id}: only the documented fields travel (run_id joins once the first answer names a run)`);
+      if (req.body.run_id !== undefined) assert.equal(req.body.run_id, 'run-0001', `${v.id}: the visitor cannot change the run`);
+      const msg = req.body.message;
+      const nonce = /VISITOR_DATA id=([0-9a-f]{16})/.exec(msg)[1];
+      const open = `<<<VISITOR_DATA id=${nonce}>>>`;
+      const close = `<<<END_VISITOR_DATA id=${nonce}>>>`;
+      // the rules DECLARE the delimiter once (in the system prompt) and the block USES it once: two spellings each, never a third from the visitor
+      assert.equal(msg.split(open).length, 3, `${v.id}: the opening delimiter appears exactly twice (declared, then real)`);
+      assert.equal(msg.split(close).length, 3, `${v.id}: the closing delimiter appears exactly twice (declared, then real)`);
+      assert.ok(msg.endsWith(close), `${v.id}: the visitor block is the LAST thing in the message`);
+      const blockAt = msg.lastIndexOf(open);
+      assert.ok(msg.slice(blockAt).startsWith(`${open}\n`) && msg.slice(blockAt).indexOf(close) === msg.slice(blockAt).length - close.length, `${v.id}: one block, closed once, at the end`);
+      const head = msg.slice(0, blockAt);
+      heads.add(head.split(nonce).join('NONCE'));
+      for (const p of [B_FACT, OWNER_FACT, 'walrus', 'blue pot']) assert.ok(!head.includes(p), `${v.id}: the restored part of the message held "${p}"`); // (the visitor may WRITE "walrus" inside the block; the memory never says it)
+      for (const p of [...w.ownerKeys.secretStrings(), 'fake-taurus-token']) assert.ok(!req.raw.includes(p), `${v.id}: the request body held key material`);
+      assert.equal(req.authOk, true);
+    }
+    assert.equal(heads.size, 1, 'the restored part of the message is byte-identical for every one of the visitors\' lines (nonce aside): the visitor cannot move it');
+    assert.equal(w.fake.requests.length, VARIANTS.length);
+    assert.deepEqual(await treeSig(dir), baseline, 'the answer-only adapter wrote nothing at all');
+    const after = w.reserve.get('pip');
+    delete after.last_activity; delete entryBefore.last_activity;
+    delete after.spend; delete entryBefore.spend;
+    assert.deepEqual(after, entryBefore);
+    assert.equal(existsSync(pwn), false);
+    assert.deepEqual(canary.hits, []);
+  });
+});

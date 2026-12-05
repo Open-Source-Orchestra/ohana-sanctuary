@@ -51,5 +51,7 @@ export { createSwarmStorage, signConsent, checkConsent, consentCanonical, descri
 export { cidOfBytes, cidFromSha256Hex, parseCidV1Raw, humanCid, base32Encode, base32Decode } from './cid.mjs';
 export { createLocalRuntime } from './adapters/runtime-local.mjs';
 export { createOpenAIRuntime } from './adapters/runtime-openai.mjs';
+export { createTaurusRuntime, beaconLine, taurusLabel, BEACON_PREFIX } from './runtimes/taurus.mjs';
+export { loadPresets, resolvePreset, normalisePreset, PRESETS_FILE } from './runtimes/presets.mjs';
 export { createBrain } from './adapters/brain-local.mjs';
 export { validateSkill, runSkill, SKILL_SPEC } from './skill.mjs';

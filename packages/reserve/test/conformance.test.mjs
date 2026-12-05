@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// Spec §8 — "every runtime/storage adapter must pass": the SAME suite runs against two runtime adapters (local brain · openai-compatible against a
-// mock server) and two storage adapters (filesystem · in-memory). Law L13: any model, any server. (Restart safety is in crash.test.mjs.)
+// Spec §8 — "every runtime/storage adapter must pass": the SAME suite runs against three runtime adapters (local brain · openai-compatible against a
+// mock server · taurus against a fake Taurus agent API) and two storage adapters (filesystem · in-memory). Law L13: any model, any server. (Restart safety is in crash.test.mjs.)
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
@@ -17,10 +17,11 @@ cleanupAfterAll();
 const worlds = [];
 after(async () => { for (const w of worlds) await closeWorld(w); });
 const FREE = { prices: { in_per_mtok_cents: 0, out_per_mtok_cents: 0 } };
+const FREE_TAURUS = { prices: { per_ask_cents: 0 } };
 
 async function build(rtKind, stKind, extra = {}) {
   const storageOverride = stKind === 'mem' ? () => [createCountingStorage(createMemStorage({ id: 'mem-copy-alpha-7f3' })), createMemStorage({ id: 'mem-copy-beta-9c1' })] : (s) => [createCountingStorage(s[0]), s[1]];
-  const w = await makeWorld({ plainKeys: true, openai: rtKind === 'openai', openaiOptions: FREE, storageOverride, ...extra, agent: { runtime: rtKind, ...(extra.agent ?? {}) } });
+  const w = await makeWorld({ plainKeys: true, openai: rtKind === 'openai', openaiOptions: FREE, taurus: rtKind === 'taurus', taurusOptions: FREE_TAURUS, storageOverride, ...extra, agent: { runtime: rtKind, ...(extra.agent ?? {}) } });
   worlds.push(w);
   w.rt = w.runtimes[rtKind];
   w.kind = { rtKind, stKind };
@@ -45,9 +46,11 @@ async function dropCopy(w, i) {
 }
 const sandboxGen = (w) => join(w.sandboxRoot, 'aria', `g${String(w.reserve.get('aria').sandbox.gen).padStart(4, '0')}`);
 const ask = (w, text, extra = {}) => w.reserve.ask('aria', { text, context: { door: 'a.example', face: 'aria', session_ref: 'a'.repeat(64), ...extra } });
-const lastSystem = (w) => w.mock.requests.at(-1).body.messages[0].content;
+/** what the remote mind was last given: the system prompt (openai) · the whole wake message (taurus: header + system prompt + visitor block) */
+const lastSystem = (w) => (w.kind.rtKind === 'taurus' ? w.fake.requests.at(-1).body.message : w.mock.requests.at(-1).body.messages[0].content);
+const remoteCalls = (w) => (w.kind.rtKind === 'taurus' ? w.fake : w.mock).requests.length;
 
-for (const rtKind of ['local', 'openai']) {
+for (const rtKind of ['local', 'openai', 'taurus']) {
   for (const stKind of ['fs', 'mem']) {
     describe(`conformance · runtime=${rtKind} · storage=${stKind}`, () => {
       test('rest → wake round trip at core, project and full: the right files come back and the agent can show it', async () => {
@@ -96,7 +99,7 @@ for (const rtKind of ['local', 'openai']) {
         assert.equal(w.reserve.state('aria'), 'quarantined');
         assert.equal((await w.reserve.receipts('aria')).filter((r) => r.type === 'woke').length, 0);
         assert.deepEqual(await readdir(join(w.sandboxRoot, 'aria')), ['g0001'], 'no restored plaintext remains');
-        if (rtKind === 'openai') assert.equal(w.mock.requests.length, 0, 'the model was never given anything from a tampered capsule');
+        if (rtKind !== 'local') assert.equal(remoteCalls(w), 0, 'the remote mind was never given anything from a tampered capsule');
       });
 
       test('missing copy → falls through to the next copy', async () => {
