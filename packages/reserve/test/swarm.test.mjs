@@ -216,6 +216,19 @@ describe('the Reserve on swarm + mem (spec §8 shapes): rest writes the cipherte
   });
 });
 
+describe('own keys only (found by the filecoin lane, 5 Dec 2026)', () => {
+  test("get/has/uri of a path named like an Object.prototype member never reach the node and never invent a copy", async () => {
+    const b = await bee(); const k = owner();
+    const a = createSwarmStorage({ bee: b.url, batchId: BATCH, gate: gateFor(k) });
+    for (const p of ['__proto__', 'constructor', 'toString']) {
+      let got; try { got = await a.get(p); } catch (e) { got = e.code; }
+      assert.ok(got === null || got === 'bad_path', `${p}: ${got}`);
+      assert.match(a.uri(p) ?? '', /^swarm:pending\//);
+    }
+    assert.equal(b.requests.length, 0, 'no request reached the fake Bee');
+  });
+});
+
 describe('mutation twins — break one line in a throw-away copy, the same test goes red', () => {
   async function mutant(file, from, to) {
     const root = await makeTmp('swarm-mutant-');
