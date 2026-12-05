@@ -25,6 +25,7 @@ npm run demo           # the terminal story: a synthetic agent rests, wakes for 
 npm run reuse          # which licence is which: REUSE.toml, proved
 npm run reuse:lint     # the same, judged by the official `reuse` tool when it is installed (tools/reuse-lint.sh says how)
 ```
+Tests need Node ≥ 24 and, for the Python rows (capsule-py, steward-permissions, even-gift, the Hedera verifier) and the laws that drive the Python CLI, Python ≥ 3.10 with `python3 -m pip install cryptography pytest` — the runner prints one clear line when they are missing, instead of silent reds.
 New here? Read [`docs/QUICKSTART.md`](docs/QUICKSTART.md) (ten commands, executed by a test), then [`docs/FORKER-GUIDE.md`](docs/FORKER-GUIDE.md) (what you hold, what to do first, how to leave).
 The browser tests run one at a time across the machine (`flock /tmp/ohana-pw.lock`) and skip themselves with `OHANA_NO_BROWSER=1`; everything else is offline and uses loopback ports 18400–18449 only.
 

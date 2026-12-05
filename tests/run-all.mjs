@@ -8,6 +8,9 @@
 //   --no-browser  (or OHANA_NO_BROWSER=1) leaves out every test file that needs a browser — declared in the output, never silent: package files that mention Playwright, the container-wide
 //                 browser lock or a Chromium are not run, and tests/e2e + tests/laws skip their own browser parts (they read OHANA_NO_BROWSER); tests/site gets OSK_SKIP_BROWSER, gift-rail OGR_SKIP_BROWSER.
 // The slow cross-package groups (they wait for the shared browser lock, for an idle window, for ports) start FIRST and run beside the packages; the table at the end has every row and the total.
+// Prerequisites for the Python rows (capsule-py, steward-permissions, even-gift, hcs-anchor's verify/ and laws L3/L4/L22): Python >= 3.10 with
+//   python3 -m pip install cryptography pytest
+// The runner probes `python3 -c "import cryptography, pytest"` first and prints ONE clear line when it fails, so those reds are never silent or mistaken for bugs.
 // Exit code 0 only if every row passed.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -27,6 +30,12 @@ const PYTEST = new Set(['capsule-py', 'steward-permissions', 'even-gift']);
 
 const rows = [];
 const skippedBrowserFiles = [];
+// the Python prerequisite probe (declared in the header): one line, never silent
+{
+  const probe = spawnSync('python3', ['-I', '-c', 'import cryptography, pytest'], { encoding: 'utf8' });
+  if (probe.status !== 0) process.stderr.write('\n⚠  Python prerequisites missing: `python3 -I -c "import cryptography, pytest"` failed. Install them with `python3 -m pip install cryptography pytest`;'
+    + ' until then the pytest rows (capsule-py, steward-permissions, even-gift, hcs-anchor) and the laws that drive the Python CLI (L3, L4, L22) will be red for that reason, not for a bug.\n\n');
+}
 const count = (out, re) => { const m = re.exec(out); return m ? Number(m[1]) : null; };
 function summarize(label, r, ms) {
   const out = (r.stdout || '') + (r.stderr || '');
