@@ -84,6 +84,13 @@ const LABELS = {
   swapRefused: (why) => `The price could not be agreed (${why}). Nothing was sent.`,
   swapPreview: 'Your wallet will be asked to send exactly this:',
   sendSwap: 'Send with my wallet',
+  // the swap route's swap.firstGift flag (6 Dec 2026): dollars in, a rehearsal on Base before the wallet is asked, a kill switch, a fresh call only
+  reviewSwapUsd: (usd, chain) => `You give about $${usd} in ETH on ${chain}; Uniswap's router turns it into USDC and pays the three configured addresses inside the same transaction. Tap Quote: the exact call is rehearsed on Base and shown to you before your wallet is asked.`,
+  swapClosed: 'This route is paused by the page\'s owner right now. Nothing was sent.',
+  simulating: 'Rehearsing your exact transaction on Base through two public sources — nothing is sent…',
+  simRefused: (why) => `The rehearsal on Base did not pass (${why}), so your wallet was not asked. Nothing was sent.`,
+  swapStale: 'That quote is older than a minute — tap Quote again for a fresh one. Nothing was sent.',
+  simShown: 'Rehearsed on Base (nothing was sent):',
   reviewSwap: (amt, sym, chain) => `You send ${amt} ${sym} on ${chain}; Uniswap's router turns it into USDC and pays the three configured addresses inside the same transaction. Tap Quote to see exactly what your wallet will be asked.`,
   // EIP-6963: every wallet this browser announced, equal, alphabetical; the wallet's own announced name is the only name shown
   pickWallet: 'More than one wallet is installed here. Every wallet this browser announced, in alphabetical order — choose the one to give with:',
@@ -237,6 +244,7 @@ export function mount(o = {}) {
   let sel = { key: null, route: null, amount: '0.01', custom: '' };
   let plan = null;
   let friends = null, friendApi = null, friendId = null, friendsClosed = false, stopSeedWatch = null;   // wallet-friends: loaded after the tap; the friend on the card
+  let swapShownAt = NaN;                  // FIRST-GIFT flag: when the rehearsed call was shown (a call older than maxAgeS is never sent)
   let swapTx = null, swapQuote = null;   // the swap route's two taps: the built, SHOWN call (tap 1) that the wallet is then asked to send (tap 2); any change of selection clears it
   let openSeq = 0;
   const state = { name: 'closed' };
@@ -501,7 +509,7 @@ export function mount(o = {}) {
     plan = core.planChoices({ registry: ctx.registry, recipients: ctx.recipients, walletChainId: walletChain, allowTestnets });
     if (!plan.chains.length) { renderRefused(T('awaiting'), null); return; }
     // the swap route exists only where the OWNER configured its three payees (law L21: no default of ours) and only on Base, where the cited Uniswap contracts live
-    if (o.swap && o.swap.payees) for (const c of plan.chains) if (c.row && c.row.chain_id === core.SWAP_BASE.chainId && core.payeesProblems(o.swap.payees).length === 0 && !c.routes.some((r) => r.id === 'swap')) c.routes.push({ id: 'swap', native: c.row.native, gasFree: false });
+    if (o.swap && o.swap.payees && (o.swap.firstGift === undefined || core.firstGiftConfig(o.swap.firstGift).ok)) for (const c of plan.chains) if (c.row && c.row.chain_id === core.SWAP_BASE.chainId && core.payeesProblems(o.swap.payees).length === 0 && !c.routes.some((r) => r.id === 'swap')) c.routes.push({ id: 'swap', native: c.row.native, gasFree: false });
     titleEl.textContent = T('title', ctx.artist);
     if (!keepSelection || !currentChoice()) {
       const cur = plan.chains.find((c) => c.current) || plan.chains[0];
@@ -549,6 +557,22 @@ export function mount(o = {}) {
     paintAmounts();
   }
 
+  /** the swap route's FIRST-GIFT rules when the owner set swap.firstGift (and it is valid), else null */
+  function firstGiftOn(r) {
+    if (!r || r.id !== 'swap' || !o.swap || o.swap.firstGift === undefined) return null;
+    const v = core.firstGiftConfig(o.swap.firstGift);
+    return v.ok ? v.cfg : null;
+  }
+  /** the kill switch: read now, no cache; open ONLY for {"open": true}; a failed read is closed */
+  async function switchOpen(fg) {
+    try {
+      const url = fg.switch.startsWith('/') ? fg.switch : safeUrl(fg.switch);
+      if (!url) return false;
+      const res = await doFetch(url, { cache: 'no-store', headers: { accept: 'application/json' } });
+      return !!(res && res.ok) && core.switchIsOpen(await res.json());
+    } catch { return false; }
+  }
+
   function priceFor(c) {
     const p = o.prices && o.prices[c.caip2];
     return p && p.usd ? p : null;
@@ -557,12 +581,15 @@ export function mount(o = {}) {
   function paintAmounts() {
     const c = currentChoice(); const r = currentRoute();
     const tokenRoute = !!r.token;
-    const price = !tokenRoute ? priceFor(c) : null;
+    const fg = firstGiftOn(r);
+    const price = !tokenRoute && !fg ? priceFor(c) : null;
     const sym = symbolOf(r, c);
     form.amtBox.replaceChildren(h('legend', { text: T('amount') }));
     const row = h('div', { class: 'row', role: 'group', 'aria-label': T('amount') });
-    if (tokenRoute || price) {
-      for (const usd of o.amountsUsd || ['0.01', '0.10', '1']) {
+    if (fg && !sel.custom && !fg.chipsUsd.includes(sel.amount)) sel.amount = fg.defaultUsd;   // the PHONE WALLET rule: a sane default, one thumb
+    if (fg) sel.fg = true; else if (sel.fg) sel = { ...sel, amount: '0.01', custom: '', fg: false };   // dollars typed for the flagged route never carry over to another route
+    if (tokenRoute || price || fg) {
+      for (const usd of fg ? fg.chipsUsd : (o.amountsUsd || ['0.01', '0.10', '1'])) {
         const label = Number(usd) < 1 ? `${Math.round(Number(usd) * 100)}¢` : `$${Number(usd)}`;
         const b = h('button', { type: 'button', class: 'btn', 'aria-pressed': String(sel.amount === usd && !sel.custom), 'data-amount': usd, text: label });
         b.addEventListener('click', () => { sel.amount = usd; sel.custom = ''; row.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); customIn.value = ''; paintReview(); });
@@ -571,8 +598,8 @@ export function mount(o = {}) {
     }
     const customIn = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', id: 'ogr-custom', 'data-testid': 'custom', 'aria-describedby': 'ogr-hint', value: sel.custom });
     customIn.addEventListener('input', () => { sel.custom = customIn.value.trim(); if (sel.custom) row.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); paintReview(); });
-    form.amtBox.append(row, h('label', { class: 'l', for: 'ogr-custom', style: 'margin-top:10px', text: tokenRoute || price ? T('customUsd') : T('customNative', sym) }), customIn,
-      h('p', { id: 'ogr-hint', class: 'hint', style: 'margin:6px 0 0', text: !tokenRoute && !price ? T('noPrice') : price ? T('approx', '…', price.source, price.as_of) : '' }));
+    form.amtBox.append(row, h('label', { class: 'l', for: 'ogr-custom', style: 'margin-top:10px', text: tokenRoute || price || fg ? T('customUsd') : T('customNative', sym) }), customIn,
+      h('p', { id: 'ogr-hint', class: 'hint', style: 'margin:6px 0 0', text: fg ? '' : !tokenRoute && !price ? T('noPrice') : price ? T('approx', '…', price.source, price.as_of) : '' }));
     form.hintEl = form.amtBox.querySelector('#ogr-hint');
     paintReview();
   }
@@ -583,6 +610,11 @@ export function mount(o = {}) {
     const tokenRoute = !!r.token;
     const price = !tokenRoute ? priceFor(c) : null;
     const dec = tokenRoute ? r.token.decimals : NATIVE_DECIMALS;
+    const fg = firstGiftOn(r);
+    if (fg) {
+      const u = core.usdToUsdcAtomic(sel.custom || sel.amount, fg.maxUsd);
+      return u.error ? { error: u.error === 'too_much' ? T('tooMuch') : T('needAmount') } : { atomic: u.atomic, decimals: 6, usd: u.usd };
+    }
     try {
       let atomic;
       if (tokenRoute) {
@@ -617,7 +649,7 @@ export function mount(o = {}) {
     const human = core.formatAtomic(a.atomic, a.decimals);
     const where = c.row ? c.name : `chain ${walletChain}`;
     swapTx = null; swapQuote = null;   // a new amount or route: whatever was quoted and shown is stale
-    if (r.id === 'swap') { form.review.textContent = T('reviewSwap', human, sym, where); form.send.textContent = T('quote'); return; }
+    if (r.id === 'swap') { form.review.textContent = firstGiftOn(r) ? T('reviewSwapUsd', a.usd, where) : T('reviewSwap', human, sym, where); form.send.textContent = T('quote'); return; }
     form.send.textContent = T('send');
     const route = r.id === 'x402' ? ' Gas-free: you sign, a payment service settles it.' : ' You pay the network fee.';
     form.review.textContent = T('review', human, sym, where, short(ctx.recipients.evm.address)) + route;
@@ -703,7 +735,8 @@ export function mount(o = {}) {
       const want = await ensureChain(choice);
       moved = false;   // the switch above announces itself; what matters is any move AFTER we are on `want`
       const sym = symbolOf(route, choice) || 'native';
-      const human = core.formatAtomic(a.atomic, a.decimals);
+      // the flagged swap route counts the visitor's choice in dollars; what the wallet sends (and the receipt says) is the ETH of the shown call
+      const human = route.id === 'swap' && swapTx && firstGiftOn(route) ? core.formatAtomic(swapTx.value, 18) : core.formatAtomic(a.atomic, a.decimals);
       const to = ctx.recipients.evm.address;
       const demo = o.demo === true;
       let rawTx = null, payloadHash = null, mock = false;
@@ -746,18 +779,40 @@ export function mount(o = {}) {
           // of what the wallet will be asked — nothing is sent on this tap (law L16 as amended: the kit swaps nothing; the giver's wallet swaps)
           const rpcUrl = o.swap && o.swap.rpc;
           if (!rpcUrl) throw Object.assign(new Error(T('swapNeedsRpc')), { refusal: true });
+          const fg = firstGiftOn(route);
+          if (fg && !(await switchOpen(fg))) throw Object.assign(new Error(T('swapClosed')), { refusal: true });
           say(T('quoting'));
-          let quote;
-          try { quote = await core.quoteExactInputSingle({ amountIn: a.atomic, sources: [core.providerSource(provider, 'wallet'), core.rpcSource(rpcUrl, { fetchImpl: doFetch })] }); }
-          catch (e) { throw Object.assign(new Error(T('swapRefused', cleanMsg(String((e && e.code) || 'refused')))), { refusal: true }); }
-          const built = core.buildNativeGiftSwap({ amountIn: a.atomic, quote, payees: o.swap.payees, nowSec: Math.floor(now() / 1000) });
-          form.review.replaceChildren(h('p', { text: T('swapPreview') }), h('ul', {}, built.preview.map((line) => h('li', { text: line }))));
-          swapTx = built; swapQuote = quote;
+          let quote, amountIn = a.atomic;
+          try {
+            if (fg) {   // dollars → the ETH that buys exactly that many USDC (exact-output), then the gift itself quoted exact-input for that ETH
+              const srcs = () => [core.providerSource(provider, 'wallet'), core.rpcSource(rpcUrl, { fetchImpl: doFetch, userAgent: null })];
+              amountIn = (await core.quoteExactOutputSingle({ amountOut: a.atomic, sources: srcs(), lagBlocks: 15 })).amountIn;
+              quote = await core.quoteExactInputSingle({ amountIn, sources: srcs(), lagBlocks: 15 });
+            } else quote = await core.quoteExactInputSingle({ amountIn: a.atomic, sources: [core.providerSource(provider, 'wallet'), core.rpcSource(rpcUrl, { fetchImpl: doFetch })] });
+          } catch (e) { throw Object.assign(new Error(T('swapRefused', cleanMsg(String((e && e.code) || 'refused')))), { refusal: true }); }
+          const built = core.buildNativeGiftSwap({ amountIn, quote, payees: o.swap.payees, nowSec: Math.floor(now() / 1000) });
+          let rehearsal = null;
+          if (fg) {   // SIMULATE BEFORE YOU SIGN: the exact call, from the giver's own account and real balance, on every configured public RPC; any failure ⇒ the wallet is never asked
+            say(T('simulating'));
+            let all;
+            try {
+              const runs = await core.simulateOnSources({ params: core.simulationParams({ tx: built, from: account }), sources: fg.simulate.map((u) => core.rpcSource(u, { fetchImpl: doFetch, userAgent: null })), minSources: 2 });
+              all = core.judgeAll({ runs, tx: built, from: account, minSources: 2 });
+            } catch (e) { throw Object.assign(new Error(T('simRefused', core.simRefusalReason(e))), { refusal: true }); }
+            if (!all.ok) throw Object.assign(new Error(T('simRefused', core.simRefusalReason(all))), { refusal: true });
+            rehearsal = core.simulationLines(all);
+          }
+          form.review.replaceChildren(h('p', { text: T('swapPreview') }), h('ul', {}, built.preview.map((line) => h('li', { text: line }))),
+            ...(rehearsal ? [h('p', { text: T('simShown') }), h('ul', { 'data-testid': 'rehearsal' }, rehearsal.map((line) => h('li', { text: line })))] : []));
+          swapTx = built; swapQuote = quote; swapShownAt = now();
           form.send.textContent = T('sendSwap');
           working = false; form.send.disabled = false; setState('form'); say('');
           return;
         }
         // tap 2 of 2: the visitor's wallet signs and sends the very call it was shown — `to` is Uniswap's router, `value` the ETH; the kit never sees a key
+        const fg2 = firstGiftOn(route);
+        if (fg2 && !core.stillFresh(swapShownAt, now(), fg2.maxAgeS)) { swapTx = null; swapQuote = null; form.send.textContent = T('quote'); throw Object.assign(new Error(T('swapStale')), { refusal: true }); }
+        if (fg2 && !(await switchOpen(fg2))) { swapTx = null; swapQuote = null; form.send.textContent = T('quote'); throw Object.assign(new Error(T('swapClosed')), { refusal: true }); }
         say(T('sending'));
         await assertChain(want);
         rawTx = await rpc('eth_sendTransaction', [{ from: account, to: swapTx.to, data: swapTx.data, value: swapTx.valueHex, chainId: hexChain(want) }]);

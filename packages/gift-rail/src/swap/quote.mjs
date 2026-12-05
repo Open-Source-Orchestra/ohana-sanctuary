@@ -54,7 +54,9 @@ export function rpcSource(url, { fetchImpl = globalThis.fetch, timeoutMs = REQUE
       if (!READ_ONLY_METHODS.includes(method)) throw new QuoteRefused('not_read_only', `refused to send ${method}: this lane only reads`);
       const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), timeoutMs);
       try {
-        const res = await fetchImpl(u.href, { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': userAgent }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) });
+        // `userAgent: null` (the browser card) sends no user-agent header: a header a public RPC's CORS preflight does not allow would fail the read
+        const headers = { 'content-type': 'application/json', accept: 'application/json', ...(userAgent ? { 'user-agent': userAgent } : {}) };
+        const res = await fetchImpl(u.href, { method: 'POST', signal: ac.signal, headers, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) });
         if (!res.ok) throw new QuoteRefused('http', `${u.hostname}: HTTP ${res.status}`);
         const j = await res.json();
         if (!j || j.error) throw new QuoteRefused('rpc_error', `${u.hostname}: ${String((j && j.error && j.error.message) || 'rpc error').slice(0, 160)}`);

@@ -13,7 +13,10 @@ export { toChecksumAddress, isChecksumAddress, isAddress } from './address.mjs';
 export { bytesToHex, hexToBytes } from './bytes.mjs';
 export { keccak256Hex } from './keccak.mjs';
 // the swap lane (any token → USDC through Uniswap on Base, split 96.3 / 3.69 / 0.01 by the Universal Router inside the GIVER's own transaction): pure quote + build only — ledger.mjs is Node-side
-export { quoteExactInputSingle, providerSource, rpcSource, QuoteRefused } from './swap/quote.mjs';
+export { quoteExactInputSingle, quoteExactOutputSingle, simulateOnSources, providerSource, rpcSource, QuoteRefused } from './swap/quote.mjs';
+// the swap route's FIRST-GIFT flag (6 Dec 2026): rehearse the built call on Base before the wallet is asked; pure rules + the judge
+export { simulationParams, judgeAll, simulationLines } from './swap/simulate.mjs';
+export { firstGiftConfig, usdToUsdcAtomic, switchIsOpen, simRefusalReason, stillFresh } from './swap/first-gift.mjs';
 export { buildNativeGiftSwap, payeesProblems } from './swap/build.mjs';
 export { routerSplit } from './swap/split.mjs';
 export { BASE as SWAP_BASE } from './swap/addresses.mjs';
