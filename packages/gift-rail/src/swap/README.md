@@ -41,6 +41,27 @@ always sum to the exact output; the steward's line equals 3.69 % within one part
 not ours. `amountOutMin` is 0.5 % under the agreed quote by default; the wallet preview shows the **minimum** each payee receives and the amount at the
 quote. A quote is a snapshot of one block. **Not proven:** any real transaction (none was sent — no key, no wallet, no mainnet spend); the Permit2 path below.
 
+## Simulate before you sign — the `swap.firstGift` flag (mainnet day, 6 Dec 2026)
+
+`simulate.mjs` rehearses the built call on Base's real state with `eth_simulateV1` (a read: the simulated block is discarded) — five balance reads, the
+router call, five balance reads — and a pure judge passes it only when: the router call succeeds; exactly one USDC transfer goes into the router and three
+come out of it, to the artist · steward · even gift in that order, each equal to `routerSplit` of the output and the output at or above the minimum; the
+router's USDC and WETH balances are unchanged; each payee's balance rises by its line; the giver's ETH goes once, to the router; the deadline lies within
+the hour after the simulated block. `first-gift.mjs` holds the flag's rules. In the card (`rail.js`), with
+`swap: { payees, rpc, firstGift: { simulate: [two https RPCs], switch: '/gift/swap-switch.json' } }`:
+
+1. the kill switch is read (no cache) — only `{"open": true}` opens the route; a missing file is closed;
+2. the visitor picks **$1 · $10 · $100** or types an amount (**$10 preselected**, `maxUsd` 100 by default);
+3. two sources that must agree (the wallet's node and `rpc`) quote the ETH that buys exactly that many USDC, then the gift itself (exact input);
+4. the unsigned call is built and **rehearsed from the visitor's own account on both simulation RPCs** — any failure, any disagreement with the preview, too
+   little ETH: the wallet is **not** asked;
+5. every preview line and the rehearsal's lines are shown; a second tap within `maxAgeS` (60 s) re-reads the kill switch and only then asks the wallet,
+   which is found by EIP-6963 only (no wallet SDK).
+
+Proof: `test/swap-first-gift.test.mjs` replays a LIVE rehearsal of a $1 and a $10 gift recorded by `tools/swap-simulate.mjs` (synthetic payees; evidence
+`registry/EVIDENCE-swap-simulate.md`) and breaks every rule (and each rule's mutation twin). **Not proven:** the card's flagged path in a real browser
+with a real wallet; a real transaction (none was sent). The rehearsal runs with validation off: it proves the value and the payouts, not the gas fee.
+
 ## Any ERC-20 — the Permit2 two-step path (designed, not built)
 
 The Universal Router takes ERC-20 input through Permit2 (`0x000000000022D473030F116dDEE9F6B43aC78BA3`):
