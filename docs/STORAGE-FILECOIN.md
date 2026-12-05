@@ -77,7 +77,7 @@ Read the prices from the docs' cost table (https://docs.filecoin.cloud/developer
 
 ```bash
 # once, outside the repository (the kit stays zero-dependency)
-mkdir -p ~/ohana-filecoin && cd ~/ohana-filecoin && npm init -y >/dev/null && npm install @filoz/synapse-sdk@3.2.0 [private]
+mkdir -p ~/ohana-filecoin && cd ~/ohana-filecoin && npm init -y >/dev/null && npm install @filoz/synapse-sdk@3.2.0 viem   # viem: the SDK's peer range ^2.58.0 (2.58.10 was the latest on 5 Dec 2026)
 umask 077 && nano ~/ohana-filecoin/wallet.key && chmod 600 ~/ohana-filecoin/wallet.key   # 0x + 64 hex of the NEW wallet; never in argv, never pasted into a chat
 
 # from the repository root — calibration (the default)

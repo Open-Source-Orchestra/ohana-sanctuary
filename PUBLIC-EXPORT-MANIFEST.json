@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "bbdc6b061298f1916bbf46194cb013f37d141f6f",
+    "head": "a59f7135f2755723a3ea1b42d0a71a9711b69b3e",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
@@ -41,19 +41,8 @@
     ],
     "text_files": 1038,
     "binary_files": 46,
-    "findings": 1,
+    "findings": 0,
     "excused_by_allowlist": 187,
     "stale_allowlist_entries": 0
-  },
-  "history_export": {
-    "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
-    "redactions": [
-      {
-        "file": "docs/STORAGE-FILECOIN.md",
-        "line": 80,
-        "rule": "email"
-      }
-    ],
-    "latest_scan_findings_after": 0
   }
 }
