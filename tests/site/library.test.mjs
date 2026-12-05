@@ -34,8 +34,10 @@ test('the library is the first section of the page, holds the two shelves and th
   assert.match(html, /<li><a href="#library">The library<\/a><\/li>/, 'the jump list starts with the library');
   const section = main.slice(0, main.indexOf('</section>'));
   assert.doesNotMatch(section, /<script|\son[a-z]+=/, 'no script and no inline handler inside the section');
-  const scene = /<svg class="lib-scene"[\s\S]*?<\/svg>/.exec(html);
-  assert.ok(scene && /aria-hidden="true"/.test(scene[0]) && !/<text/.test(scene[0]), 'the scene is decorative and carries no text (so nothing of it can be covered or move text — L9)');
+  for (const cls of ['lib-scene', 'lib-floor']) {
+    const scene = new RegExp(`<svg class="${cls}"[\\s\\S]*?<\\/svg>`).exec(html);
+    assert.ok(scene && /aria-hidden="true"/.test(scene[0]) && !/<text/.test(scene[0]), `${cls}: decorative, no text (nothing of it can be covered or move text — L9)`);
+  }
 });
 
 test('the family is vendored byte for byte and listed in the manifest; the page fetches only its own data files', () => {
