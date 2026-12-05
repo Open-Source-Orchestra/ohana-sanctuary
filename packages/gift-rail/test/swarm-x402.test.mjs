@@ -87,6 +87,32 @@ describe('swarm-x402 · the payer signer (RFC 6979 on the kit\'s own curve)', ()
     assert.throws(() => createPayer('not a key'), /content is not shown/);
   });
 
+  // a third judge, byte for byte: OpenSSL's own RFC 6979 (deterministic ECDSA, OpenSSL ≥ 3.2) through Python `cryptography` — the same r‖s, low-s normalised
+  const JUDGE = [
+    'import json, sys',
+    'from cryptography.hazmat.primitives.asymmetric import ec',
+    'from cryptography.hazmat.primitives.asymmetric.utils import Prehashed, decode_dss_signature',
+    'from cryptography.hazmat.primitives import hashes',
+    'N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141',
+    'out = []',
+    'for v in json.load(sys.stdin):',
+    '    k = ec.derive_private_key(int(v["d"], 16), ec.SECP256K1())',
+    '    r, s = decode_dss_signature(k.sign(bytes.fromhex(v["h"]), ec.ECDSA(Prehashed(hashes.SHA256()), deterministic_signing=True)))',
+    '    out.append("%064x%064x" % (r, N - s if s > N // 2 else s))',
+    'print(json.dumps(out))',
+  ].join('\n');
+  const py = spawnSync('python3', ['-I', '-c', 'from cryptography.hazmat.primitives.asymmetric import ec; import inspect; assert "deterministic_signing" in inspect.signature(ec.ECDSA.__init__).parameters'], { encoding: 'utf8' });
+  it('a byte-exact judge: OpenSSL\'s deterministic ECDSA (via Python cryptography) gives the same r‖s for 12 digests under 3 synthetic keys', { skip: py.status === 0 ? false : 'python3 cryptography with deterministic_signing (OpenSSL ≥ 3.2) is not installed here: the byte-exact judge is skipped visibly' }, () => {
+    const vec = [];
+    for (let k = 0; k < 3; k++) {
+      const d = BigInt(keyFor('rfc6979 judge ' + k));
+      for (let i = 0; i < 4; i++) { const h = keccak256(utf8(`judge ${k}/${i}`)); vec.push({ d: d.toString(16), h: bytesToHex(h).slice(2), sig: signDigestWith(d, h) }); }
+    }
+    const r = spawnSync('python3', ['-I', '-c', JUDGE], { input: JSON.stringify(vec), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), vec.map((v) => v.sig.slice(2, 130)));
+  });
+
   const openssl = spawnSync('openssl', ['version'], { encoding: 'utf8' });
   it('an independent judge, OpenSSL, verifies the signatures over the raw digests (secp256k1, pkeyutl -verify)', { skip: openssl.status === 0 ? false : 'openssl is not installed here: the second judge is skipped visibly' }, () => {
     const d = mkdtempSync(join(tmpdir(), 'ohana-swarm-x402-ossl-'));
