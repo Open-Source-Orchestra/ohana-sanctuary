@@ -13,6 +13,7 @@ export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const PKG = (name) => join(REPO, 'packages', name);
 export const OHANA_BIN = join(REPO, 'packages', 'door-kit', 'bin', 'ohana.mjs');
 export const RESERVE_BIN = join(REPO, 'packages', 'reserve', 'bin', 'reserve.mjs');
+export const ANCHOR_BIN = join(REPO, 'packages', 'hcs-anchor', 'bin', 'ohana-anchor.mjs');
 export const BELL_BIN = join(REPO, 'packages', 'bell', 'bin', 'bell.mjs');
 export const CAPSULE_BIN = join(REPO, 'packages', 'capsule-core', 'bin', 'capsule.mjs');
 export const OHCAP_BIN = join(REPO, 'packages', 'capsule-py', 'bin', 'ohcap');

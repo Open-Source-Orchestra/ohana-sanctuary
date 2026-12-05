@@ -183,7 +183,7 @@ describe('the CLI', () => {
     assert.match(s.stdout, /aria\tactive\tlast verified restore: never/);
     const pub = JSON.parse(cli(['public', ...base, '--json']).stdout);
     assert.equal(pub.spec, 'ohana-reserve/0.1');
-    assert.deepEqual(Object.keys(pub.agents[0]).sort(), ['emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']);
+    assert.deepEqual(Object.keys(pub.agents[0]).sort(), ['anchor', 'anchor_ref', 'emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']);
     assert.equal(cli(['rest', ...base, '--agent', 'aria', '--approve-reclaim', 'everything']).status, 3, 'a reclaim scope that is not one of ours is refused');
     const rest = cli(['rest', ...base, '--agent', 'aria', '--approve-reclaim', 'synthetic-sandbox']);
     assert.equal(rest.status, 0, rest.stderr);

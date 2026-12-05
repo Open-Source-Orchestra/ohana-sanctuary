@@ -253,7 +253,7 @@ test('sanctuary: keys (0600, never printed) → register the door\'s agents → 
   assert.deepEqual([row[0].slug, row[0].state], ['aria', 'resting']);
   assert.match(row[0].last_restore_verified_at, /^\d{4}-\d\d-\d\dT/, 'only a passing drill sets it');
   const pub = JSON.parse(read(dir, '.well-known/ohana-reserve.json'));
-  assert.deepEqual(Object.keys(pub.agents[0]).sort(), ['emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']);
+  assert.deepEqual(Object.keys(pub.agents[0]).sort(), ['anchor', 'anchor_ref', 'emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']); // anchor + anchor_ref: the hcs-anchor hook (packages/hcs-anchor), public facts of a public topic
   assert.equal(pub.agents[0].state, 'resting');
   const text = read(dir, '.well-known/ohana-reserve.json');
   for (const secret of ['agent_ref', 'sanctuary/', 'capsule', 'storage', 'budget', 'policy']) assert.ok(!text.includes(secret), 'the public view never carries "' + secret + '"');

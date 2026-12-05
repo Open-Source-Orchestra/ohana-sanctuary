@@ -18,6 +18,7 @@ import { wakeSignatureMessage } from './policy.mjs';
  * @param {object} [o.capsule]      the capsule engine (default: packages/capsule-core); tests may wrap it with fault injection
  * @param {string} [o.tmpDir]       where drills restore plaintext (removed right after; a crash leaves it for recover() to remove); default <dir>/sanctuary/reserve/tmp
  * @param {object} [o.hooks]        TEST SEAM: { at(name) } is awaited at named points of rest/wake so a harness can kill the process there
+ * @param {object} [o.anchors]      optional anchors adapter { name, anchor(receipt) → { network, topic, sequence, consensus_timestamp } } (packages/hcs-anchor); called after every receipt commit, never a gate
  */
 export function createReserve(o = {}) {
   return new Reserve(o);

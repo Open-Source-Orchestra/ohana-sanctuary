@@ -1,0 +1,21 @@
+{
+  "name": "@ohana-sanctuary/hcs-anchor",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "Hedera Consensus Service anchoring of signed ʻOhana Reserve receipts: the ohatag/0.1 envelope, a keyless mirror-node read-back with bounded-window verdicts, and the write half on @hashgraph/sdk (testnet by default; mainnet refused without two explicit flags). The ONE allowed runtime dependency of this package is @hashgraph/sdk (Apache-2.0, see NOTICE); everything else is the Node standard library.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "src/index.mjs",
+  "bin": {
+    "ohana-anchor": "bin/ohana-anchor.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=tap test/*.test.mjs && python3 -I -m pytest -q verify/tests"
+  },
+  "dependencies": {
+    "@hashgraph/sdk": "^2.81.0"
+  }
+}

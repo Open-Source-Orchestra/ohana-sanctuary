@@ -376,6 +376,10 @@ class TextEncoderLite {
 export const PUBLIC_STATES = ['awake', 'waking', 'going to rest', 'resting', 'asleep (cold)', 'paused for care', 'retired'];
 const VIEW_KEYS = ['spec', 'generated', 'agents'];
 const AGENT_KEYS = ['name', 'emoji', 'role', 'state', 'last_restore_verified_at', 'lineage_root', 'faces'];
+// optional since the hcs-anchor hook (packages/hcs-anchor, 5 Dec 2026): the anchor of the latest receipt on a public Hedera Consensus Service topic — public facts of a public ledger, nothing else
+const ANCHOR_KEYS = ['anchor', 'anchor_ref'];
+const ANCHOR_STATES = ['none', 'pending', 'anchored', 'failed'];
+const ANCHOR_REF_KEYS = ['network', 'topic', 'sequence', 'consensus_timestamp', 'receipt_id'];
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
 /**
@@ -393,8 +397,21 @@ export function checkReservePublicView(view) {
   view.agents.slice(0, 64).forEach((a, i) => {
     const at = 'agents[' + i + ']';
     if (!isObj(a)) { add('shape', at + ' must be an object'); return; }
-    for (const k of Object.keys(a)) if (!AGENT_KEYS.includes(k)) add('private-field', at + ' carries the field "' + k + '", which is not public');
+    for (const k of Object.keys(a)) if (!AGENT_KEYS.includes(k) && !ANCHOR_KEYS.includes(k)) add('private-field', at + ' carries the field "' + k + '", which is not public');
     for (const k of AGENT_KEYS) if (!(k in a)) add('shape', at + ' is missing "' + k + '"');
+    if ('anchor' in a || 'anchor_ref' in a) {
+      if (!ANCHOR_STATES.includes(a.anchor)) add('shape', at + '.anchor must be one of: ' + ANCHOR_STATES.join(' · '));
+      const r = a.anchor_ref;
+      if (a.anchor === 'none' ? r !== null : !isObj(r)) add('shape', at + '.anchor_ref must be null for "none" and an object otherwise');
+      if (isObj(r)) {
+        for (const k of Object.keys(r)) if (!ANCHOR_REF_KEYS.includes(k)) add('private-field', at + '.anchor_ref carries the field "' + k + '", which is not public');
+        if (!(r.network === null || /^(?:mainnet|testnet|previewnet)$/.test(r.network))) add('shape', at + '.anchor_ref.network must be null or a Hedera network name');
+        if (!(r.topic === null || (typeof r.topic === 'string' && /^\d+\.\d+\.\d+$/.test(r.topic)))) add('shape', at + '.anchor_ref.topic must be null or a topic id like 0.0.1234');
+        if (!(r.sequence === null || (Number.isInteger(r.sequence) && r.sequence >= 1))) add('shape', at + '.anchor_ref.sequence must be null or an integer ≥ 1');
+        if (!(r.consensus_timestamp === null || (typeof r.consensus_timestamp === 'string' && /^\d+\.\d{1,9}$/.test(r.consensus_timestamp)))) add('shape', at + '.anchor_ref.consensus_timestamp must be null or seconds.nanos');
+        if (!(r.receipt_id === null || (typeof r.receipt_id === 'string' && /^[0-9a-f]{64}$/.test(r.receipt_id)))) add('shape', at + '.anchor_ref.receipt_id must be null or 64 lowercase hex');
+      }
+    }
     if (typeof a.name !== 'string' || !a.name) add('shape', at + '.name must be text');
     if (typeof a.state !== 'string' || !PUBLIC_STATES.includes(a.state)) add('shape', at + '.state must be one of: ' + PUBLIC_STATES.join(' · '));
     if (!(a.last_restore_verified_at === null || (typeof a.last_restore_verified_at === 'string' && ISO.test(a.last_restore_verified_at)))) add('shape', at + '.last_restore_verified_at must be null or an ISO time');

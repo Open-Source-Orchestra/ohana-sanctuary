@@ -149,7 +149,7 @@ describe('e2e/full-flow · the Sanctuary Kit, end to end', { concurrency: false 
     // the public view (what the door publishes) says "resting", and nothing private
     const pub = readJson(join(S.web, '.well-known', 'ohana-reserve.json'));
     assert.deepEqual(pub.agents.map((a) => [a.name, a.state]), [['Aria', 'resting']]);
-    assert.deepEqual(Object.keys(pub.agents[0]).sort(), ['emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']);
+    assert.deepEqual(Object.keys(pub.agents[0]).sort(), ['anchor', 'anchor_ref', 'emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']); // anchor + anchor_ref: the hcs-anchor hook (packages/hcs-anchor), public facts of a public topic
 
     // wake (the owner's hand, full hydration) → a NEW sandbox generation; then rest again WITH the explicit approval → the sandbox is reclaimed
     const wake = await ohana(['sanctuary', 'wake', '--agent', 'aria', '--hydrate', 'full', '-C', root]);

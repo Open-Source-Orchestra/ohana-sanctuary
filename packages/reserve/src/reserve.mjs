@@ -61,6 +61,12 @@ const REFUSAL_WINDOW = {
 const rankOf = { core: 0, project: 1, full: 2 };
 const ymd = (ms) => isoSecond(ms).slice(0, 10);
 const textOk = (s, max) => typeof s === 'string' && s.length <= max && !TEXT_CTRL.test(s);
+const ANCHOR_RESULT_OK = (r) => isPlainObject(r) && typeof r.network === 'string' && typeof r.topic === 'string' && isInt(r.sequence, 1) && (r.consensus_timestamp === null || r.consensus_timestamp === undefined || typeof r.consensus_timestamp === 'string');
+/** An `anchors` adapter is { name, anchor(receipt) → { network, topic, sequence, consensus_timestamp } } (packages/hcs-anchor/src/adapter.mjs); `network`/`topic` on the adapter are optional and shown while pending. */
+function assertAnchorsAdapter(a) {
+  if (!a || typeof a !== 'object' || typeof a.name !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(a.name) || typeof a.anchor !== 'function') throw new ReserveError('bad_config', 'the anchors adapter is { name, anchor(receipt) → { network, topic, sequence, consensus_timestamp } }');
+  return a;
+}
 
 export class Reserve {
   #dir; #paths; #keys; #refKey; #runtimes; #storage; #capsule; #now; #rng; #hooks; #tmpDir; #scrub; #reg;
@@ -85,8 +91,10 @@ export class Reserve {
   #capLogged = new Map();
   #ledgerMutex = new KeyedMutex();
   #closed = false;
+  /** Optional `anchors` adapter (packages/hcs-anchor): after every receipt commit its hash is handed over; the outcome is recorded, never a gate. */
+  #anchors = null;
 
-  constructor({ dir, ownerKeys, refKey, runtimes, storage, clock, rng, capsule, tmpDir, sandboxRoot, hooks }) {
+  constructor({ dir, ownerKeys, refKey, runtimes, storage, clock, rng, capsule, tmpDir, sandboxRoot, hooks, anchors }) {
     if (typeof dir !== 'string' || !dir.startsWith('/')) throw new ReserveError('bad_config', 'createReserve needs an absolute dir');
     this.#dir = dir;
     const root = join(dir, 'sanctuary');
@@ -114,6 +122,7 @@ export class Reserve {
       if (rt.sandboxRoot && rt.sandboxRoot !== this.#paths.sandboxes) throw new ReserveError('bad_config', `runtime "${name}" uses a different sandboxRoot than the Reserve`);
       this.#runtimes.set(name, rt);
     }
+    this.#anchors = anchors === undefined || anchors === null ? null : assertAnchorsAdapter(anchors);
     const secrets = [...this.#keys.secretStrings(), ...(this.#refKey ? [this.#refKey.toString('hex'), this.#refKey.toString('base64url')] : [])];
     this.#scrub = makeScrubber(secrets);
     this.#reg = new Registry({ path: this.#paths.registry, lockPath: this.#paths.registryLock, hooks: this.#hooks });
@@ -223,7 +232,31 @@ export class Reserve {
     });
     await this.#hook('commit:registered', { type: receipt.type });
     await this.#finishReceipt(slug, receipt);
+    await this.#anchor(slug, receipt);
     return receipt;
+  }
+
+  /**
+   * Anchoring is evidence, not a gate: once a receipt is committed its hash goes to the `anchors` adapter (a Hedera Consensus Service topic, packages/hcs-anchor) and the outcome is
+   * recorded in the entry — `anchor: { state: pending | anchored | failed, network, topic, sequence, consensus_timestamp, receipt_seq, receipt_id }` (public view: `anchor`, `anchor_ref`).
+   * NOTHING in here may throw into the operation that produced the receipt: a mirror down, a missing key file, a refused network — the receipt stands and the failure is written down.
+   * Only an error CODE is ever recorded (never a message: an adapter's error text could carry what it was given).
+   */
+  async #anchor(slug, receipt) {
+    if (!this.#anchors) return;
+    const ref = { receipt_seq: receipt.seq, receipt_id: receipt.id, network: typeof this.#anchors.network === 'string' ? this.#anchors.network : null, topic: typeof this.#anchors.topic === 'string' ? this.#anchors.topic : null };
+    try {
+      await this.#reg.updateAgent(slug, (e) => { e.anchor = { state: 'pending', ...ref, sequence: null, consensus_timestamp: null }; });
+      const r = await this.#anchors.anchor(receipt);
+      if (!ANCHOR_RESULT_OK(r)) throw new ReserveError('bad_anchor', 'the anchors adapter returned a malformed result');
+      await this.#reg.updateAgent(slug, (e) => { e.anchor = { state: 'anchored', ...ref, network: r.network, topic: r.topic, sequence: r.sequence, consensus_timestamp: r.consensus_timestamp ?? null }; });
+      await this.#log('anchored', { slug, seq: receipt.seq, network: r.network, topic: r.topic, sequence: r.sequence });
+    } catch (err) {
+      /* anchoring is evidence, not a gate: the receipt stands, the failure is recorded */
+      const code = typeof err?.code === 'string' && err.code ? err.code.slice(0, 64) : 'anchor_error';
+      try { await this.#reg.updateAgent(slug, (e) => { e.anchor = { state: 'failed', ...ref, sequence: null, consensus_timestamp: null, error: code }; }); } catch { /* the registry refused as well; the log line below still says so */ }
+      await this.#log('anchor_failed', { slug, seq: receipt.seq, error: code });
+    }
   }
 
   async #finishReceipt(slug, receipt) {

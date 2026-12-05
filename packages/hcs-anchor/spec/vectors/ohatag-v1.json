@@ -1,0 +1,220 @@
+{
+ "spec": "ohatag/0.1",
+ "about": "Shared conformance vectors for the ohatag/0.1 envelope — one ASCII line `ohatag/0.1 <kind> sha256:<64 lowercase hex>` (max 128 bytes; kind matches [a-z0-9][a-z0-9-]{0,23}). Run by packages/hcs-anchor/src/envelope.mjs (Node) AND packages/hcs-anchor/verify/hcs_anchor.py (Python): both must produce byte-identical `bytes_ascii` for every `valid` case, refuse every `invalid` case, and agree with every `parse` expectation. Every digest here is synthetic (sha256 of a short English phrase, or a constant); nothing is a key.",
+ "max_bytes": 128,
+ "kind_regex": "^[a-z0-9][a-z0-9-]{0,23}$",
+ "valid": [
+  {
+   "kind": "rested",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "bytes_ascii": "ohatag/0.1 rested sha256:dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "bytes_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "length": 89,
+   "note": "a Reserve `rested` receipt id"
+  },
+  {
+   "kind": "woke",
+   "sha256_in": "4815acd10c753c8280e9839fb3dfa065c07e0b7052cfa7eef2f8191d3b361b66",
+   "bytes_ascii": "ohatag/0.1 woke sha256:4815acd10c753c8280e9839fb3dfa065c07e0b7052cfa7eef2f8191d3b361b66",
+   "bytes_base64": "b2hhdGFnLzAuMSB3b2tlIHNoYTI1Njo0ODE1YWNkMTBjNzUzYzgyODBlOTgzOWZiM2RmYTA2NWMwN2UwYjcwNTJjZmE3ZWVmMmY4MTkxZDNiMzYxYjY2",
+   "length": 87,
+   "note": "a Reserve `woke` receipt id"
+  },
+  {
+   "kind": "drill",
+   "sha256_in": "0000000000000000000000000000000000000000000000000000000000000000",
+   "bytes_ascii": "ohatag/0.1 drill sha256:0000000000000000000000000000000000000000000000000000000000000000",
+   "bytes_base64": "b2hhdGFnLzAuMSBkcmlsbCBzaGEyNTY6MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMA==",
+   "length": 88,
+   "note": "the all-zero digest is a valid digest"
+  },
+  {
+   "kind": "gift",
+   "sha256_in": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "bytes_ascii": "ohatag/0.1 gift sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "bytes_base64": "b2hhdGFnLzAuMSBnaWZ0IHNoYTI1NjpmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZm",
+   "length": 87,
+   "note": "a gift-rail ledger row (the uniswap lane's shape)"
+  },
+  {
+   "kind": "xxxxxxxxxxxxxxxxxxxxxxxx",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "bytes_ascii": "ohatag/0.1 xxxxxxxxxxxxxxxxxxxxxxxx sha256:dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "bytes_base64": "b2hhdGFnLzAuMSB4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHggc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "length": 107,
+   "note": "the longest kind allowed: 24 characters"
+  },
+  {
+   "kind": "rested",
+   "sha256_in": "DFDB39DD4AC8A7B429D9428F893C69FDE766BE70D640B571DAD57DCC036F4CF9",
+   "bytes_ascii": "ohatag/0.1 rested sha256:dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "bytes_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "length": 89,
+   "note": "an UPPERCASE digest is normalised to lowercase before encoding"
+  },
+  {
+   "kind": "a",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "bytes_ascii": "ohatag/0.1 a sha256:dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "bytes_base64": "b2hhdGFnLzAuMSBhIHNoYTI1NjpkZmRiMzlkZDRhYzhhN2I0MjlkOTQyOGY4OTNjNjlmZGU3NjZiZTcwZDY0MGI1NzFkYWQ1N2RjYzAzNmY0Y2Y5",
+   "length": 84,
+   "note": "the shortest kind: one character"
+  },
+  {
+   "kind": "reserve-rest",
+   "sha256_in": "393c88cd64df790457b5d54240b24bfe2dc30d99b117f637ed57afd1aefbf0eb",
+   "bytes_ascii": "ohatag/0.1 reserve-rest sha256:393c88cd64df790457b5d54240b24bfe2dc30d99b117f637ed57afd1aefbf0eb",
+   "bytes_base64": "b2hhdGFnLzAuMSByZXNlcnZlLXJlc3Qgc2hhMjU2OjM5M2M4OGNkNjRkZjc5MDQ1N2I1ZDU0MjQwYjI0YmZlMmRjMzBkOTliMTE3ZjYzN2VkNTdhZmQxYWVmYmYwZWI=",
+   "length": 95,
+   "note": "the 4 Dec 2026 canon example (PROOF.md of the read half)"
+  }
+ ],
+ "invalid": [
+  {
+   "kind": "rested",
+   "sha256_in": "",
+   "why": "empty digest"
+  },
+  {
+   "kind": "rested",
+   "sha256_in": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+   "why": "not hex"
+  },
+  {
+   "kind": "rested",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf",
+   "why": "63 hex characters"
+  },
+  {
+   "kind": "rested",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9a",
+   "why": "65 hex characters"
+  },
+  {
+   "kind": "rested",
+   "sha256_in": " dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "leading space"
+  },
+  {
+   "kind": "",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "empty kind"
+  },
+  {
+   "kind": "Rested",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "uppercase kind"
+  },
+  {
+   "kind": "a b",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "space in kind"
+  },
+  {
+   "kind": "xxxxxxxxxxxxxxxxxxxxxxxxx",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "kind of 25 characters (max 24)"
+  },
+  {
+   "kind": "-lead",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "kind starting with a hyphen"
+  },
+  {
+   "kind": "kind_with_underscore",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "underscore in kind"
+  },
+  {
+   "kind": "rested\n",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "newline in kind"
+  },
+  {
+   "kind": "réste",
+   "sha256_in": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9",
+   "why": "non-ASCII kind"
+  }
+ ],
+ "parse": [
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "expect": {
+    "kind": "rested",
+    "sha256": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9"
+   },
+   "why": "the canonical line"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjkK",
+   "expect": {
+    "kind": "rested",
+    "sha256": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9"
+   },
+   "why": "a trailing newline is tolerated (stripped)"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "expect": {
+    "kind": "rested",
+    "sha256": "dfdb39dd4ac8a7b429d9428f893c69fde766be70d640b571dad57dcc036f4cf9"
+   },
+   "why": "an uppercase digest on the wire still parses, lowercased"
+  },
+  {
+   "raw_base64": "",
+   "expect": null,
+   "why": "empty"
+  },
+  {
+   "raw_base64": "aGVsbG8=",
+   "expect": null,
+   "why": "not an ohatag line"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXN0ZWQ=",
+   "expect": null,
+   "why": "missing digest"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMiByZXN0ZWQgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "expect": null,
+   "why": "another version"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMA==",
+   "expect": null,
+   "why": "63 hex characters"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXNlcnZlIHJlc3Qgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "expect": null,
+   "why": "space in kind (four fields)"
+  },
+  {
+   "raw_base64": "//4gYmluYXJ5",
+   "expect": null,
+   "why": "not ASCII"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjkgdHJhaWxpbmc=",
+   "expect": null,
+   "why": "trailing field"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXN0ZWQgIHNoYTI1NjpkZmRiMzlkZDRhYzhhN2I0MjlkOTQyOGY4OTNjNjlmZGU3NjZiZTcwZDY0MGI1NzFkYWQ1N2RjYzAzNmY0Y2Y5",
+   "expect": null,
+   "why": "double space"
+  },
+  {
+   "raw_base64": "b2hhdGFnLzAuMSByZXN0ZWQgbWQ1OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "expect": null,
+   "why": "another digest algorithm"
+  },
+  {
+   "raw_base64": "T0hBVEFHLzAuMSByZXN0ZWQgc2hhMjU2OmRmZGIzOWRkNGFjOGE3YjQyOWQ5NDI4Zjg5M2M2OWZkZTc2NmJlNzBkNjQwYjU3MWRhZDU3ZGNjMDM2ZjRjZjk=",
+   "expect": null,
+   "why": "uppercase version tag"
+  }
+ ]
+}

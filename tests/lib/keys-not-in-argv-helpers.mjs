@@ -5,6 +5,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO, OHANA_BIN, RESERVE_BIN, BELL_BIN, CAPSULE_BIN, OHCAP_BIN, PITKIT_BIN, ENS_BIN, tmp, frag } from './env.mjs';
+import { REPO, OHANA_BIN, RESERVE_BIN, BELL_BIN, CAPSULE_BIN, OHCAP_BIN, PITKIT_BIN, ANCHOR_BIN, tmp, frag } from './env.mjs';
 import { run } from './proc.mjs';
 
 /** The canary: a fake secret assembled from fragments, so no secret-lookalike is typed into this file. */
@@ -35,6 +36,7 @@ export function cliTable({ dir }) {
     { id: 'ohana-ens', cmd: process.execPath, base: [ENS_BIN], sub: ['resolve', 'aria.example.eth', '--fixtures', join(dir, 'nope.json')], src: 'packages/ens-names/bin/ohana-ens.mjs', anchor: /^function hygiene/m },   // event-week lane ens (5 Dec 2026): a keyless reader; its hygiene runs before anything else
     { id: 'gift-sign', cmd: process.execPath, base: [gift('gift-sign.mjs')], sub: ['statement', '--artist', 'Example Owner', '--origin', 'https://aria-door.example.org', '--evm', addr], src: 'packages/gift-rail/tools/gift-sign.mjs', anchor: /^const FORBIDDEN_FLAGS/m },
     { id: 'gift-manifests', cmd: process.execPath, base: [gift('gift-manifests.mjs')], sub: ['--manifest', join(dir, 'artist.json'), '--origin', 'https://aria-door.example.org'], src: 'packages/gift-rail/tools/gift-manifests.mjs', anchor: /^const val = /m },
+    { id: 'ohana-anchor', cmd: process.execPath, base: [ANCHOR_BIN], sub: ['dry-run', '--sha256', '0'.repeat(64), '--kind', 'rested'], src: 'packages/hcs-anchor/bin/ohana-anchor.mjs', anchor: /assertArgvHygiene\(argv\);/ },
   ];
 }
 

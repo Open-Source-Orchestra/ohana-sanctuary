@@ -1,0 +1,42 @@
+{
+  "captured_at": "2026-12-04T05:16:40+00:00",
+  "tool": "hcs_anchor.py v0.1 (read half, keyless)",
+  "receipt_file": "receipts/synthetic-rest-receipt.json",
+  "receipt_sha256": "393c88cd64df790457b5d54240b24bfe2dc30d99b117f637ed57afd1aefbf0eb",
+  "anchor_bytes_ascii": "ohatag/0.1 reserve-rest sha256:393c88cd64df790457b5d54240b24bfe2dc30d99b117f637ed57afd1aefbf0eb",
+  "live_read": {
+    "topic": "0.0.368908",
+    "network": "mainnet",
+    "messages_returned": 3,
+    "sample": [
+      {
+        "sequence_number": 25386837,
+        "consensus_timestamp": "1796361388.138412104",
+        "payer_account_id": "0.0.256009",
+        "message_prefix_base64": "MTc5NjM2MTM4Nzk5MCByY2tBdXFSbEdDV1RNSkxY"
+      },
+      {
+        "sequence_number": 25386836,
+        "consensus_timestamp": "1796361387.571619104",
+        "payer_account_id": "0.0.256009",
+        "message_prefix_base64": "MTc5NjM2MTM4NzAzNiBuV1pPUGNPRlhlamtSSWhR"
+      },
+      {
+        "sequence_number": 25386835,
+        "consensus_timestamp": "1796361378.196848271",
+        "payer_account_id": "0.0.256009",
+        "message_prefix_base64": "MTc5NjM2MTM3Nzk5MCBGU0FvWFZmUU9qT2dsRUhI"
+      }
+    ]
+  },
+  "verify_unwritten_anchor": {
+    "verdict": "NOT_FOUND_IN_WINDOW",
+    "scanned_messages": 2000,
+    "scan_window": {
+      "truncated": true,
+      "newest_seq": 25386837,
+      "oldest_seq": 25384838
+    },
+    "anchors": []
+  }
+}

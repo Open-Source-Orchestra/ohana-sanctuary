@@ -1,0 +1,17 @@
+NOTICE — packages/hcs-anchor (part of ʻOhana Sanctuary; see the repository's root NOTICE)
+
+Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
+Code GPL-3.0-or-later · words CC-BY-SA-4.0 (law L15: copyleft, with credit).
+
+THE ONE RUNTIME DEPENDENCY OF THIS PACKAGE (allowed for this package only by the event-week plan of 5 Dec 2026):
+  @hashgraph/sdk — the Hedera JavaScript SDK (Hiero), Apache License 2.0, copyright Hedera Hashgraph, LLC and the Hiero contributors.
+  Used only by src/anchor.mjs (the WRITE half: TopicCreateTransaction, TopicMessageSubmitTransaction) and loaded lazily, so the envelope,
+  the read-back, the Reserve adapter and every test work without it. It is installed with `npm install` inside this folder and is never
+  vendored or committed (node_modules/ is ignored). Apache-2.0 is compatible with GPL-3.0-or-later in this direction (the combined work is GPL-3.0-or-later).
+  The resolved version is recorded in README.md under "Dependency".
+
+Verified against the Hedera documentation (https://docs.hedera.com, its llms-full.txt) and the hedera-skills `hedera-consensus-service` skill (https://github.com/hashgraph/hedera-skills); URLs are cited in the code.
+
+Names: "Hedera", "HashScan", "Hiero" belong to their owners; naming them describes compatibility, no endorsement is implied.
+Machines say they are machines: this package was written by AI agents of the Open Source Orchestra ʻohana; the human steward is Shaka Lei Kaumaka.
+Credit line: Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
