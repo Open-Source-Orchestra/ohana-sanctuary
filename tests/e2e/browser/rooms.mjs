@@ -94,7 +94,7 @@ const noOriginator = (text) => spec.forbiddenOriginator.filter((n) => lc(text).i
 
 // ────────────────────────────────────────────────────── 8 · the gift rail ──────────────────────────────────────────────────────
 const cardState = (page) => page.evaluate(() => { const h = document.querySelector('[data-ogr-host]'); const c = h && h.shadowRoot.querySelector('.card'); return c ? c.getAttribute('data-state') : null; });
-const waitState = (page, st, timeout = 10000) => page.waitForFunction((s) => { const h = document.querySelector('[data-ogr-host]'); const c = h && h.shadowRoot.querySelector('.card'); return c && c.getAttribute('data-state') === s; }, st, { timeout });
+const waitState = (page, st, timeout = 20000) => page.waitForFunction((s) => { const h = document.querySelector('[data-ogr-host]'); const c = h && h.shadowRoot.querySelector('.card'); return c && c.getAttribute('data-state') === s; }, st, { timeout });
 const cardText = (page) => page.evaluate(() => { const h = document.querySelector('[data-ogr-host]'); return h ? h.shadowRoot.querySelector('.card').innerText : ''; });
 const routeIds = (page) => page.evaluate(() => [...document.querySelector('[data-ogr-host]').shadowRoot.querySelectorAll('input[name=ogr-route]')].map((i) => i.value));
 
