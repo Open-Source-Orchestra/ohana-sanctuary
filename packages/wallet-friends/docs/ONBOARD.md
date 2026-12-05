@@ -12,7 +12,7 @@
 
 Commands → results (5 Dec 2026, 12:3xZ): `npm test` (package, lock free) → 43 pass / 0 fail · `node tests/run-all.mjs wallet-friends laws --no-browser` → wallet-friends 41/0, laws 393/0/4 skipped (after `python3 -m pip install cryptography pytest`; before it 19 reds, identical to a clone of main) · `node tools/reuse-check.mjs` → 0 violations · `node tools/export-public.mjs --out /tmp/wf-export --require-clean` → clean, 0 findings.
 
-Published copy: `[private]` (12 files, no node_modules) — curl 200; Playwright at 390 px on the live URL: 13 tiles, `?friend=kujo` → "KuJo never asks.", 0 console errors, 0 foreign requests. Screenshots: `lanes/onboard/proof/live-390-grid.png`, `live-390-kujo.png`. KuJo's public door got ONE additive line under "Three ways to have a fox". No repository copy of that door exists (the kujo example in `templates/` has no index.html).
+Published copy: the build tool's output (12 files, no node_modules) on the ʻohana's private dashboard host — curl 200; Playwright at 390 px on the live URL: 13 tiles, `?friend=kujo` → "KuJo never asks.", 0 console errors, 0 foreign requests. Screenshots and the live-check script sit in the lane's proof folder beside the clone (outside this repository). KuJo's public door got ONE additive line under "Three ways to have a fox". No repository copy of that door exists (the kujo example in `templates/` has no index.html).
 
 ## Not proven / designed
 - A real wallet extension announcing to this page and a real phone hand-off: UNPROVEN (fake announcer in tests only) — printed on the page.
