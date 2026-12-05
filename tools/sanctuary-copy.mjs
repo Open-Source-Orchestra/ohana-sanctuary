@@ -46,6 +46,10 @@
 //                                                                     from the downloaded copy (header, signature, owner anchor). Anything less exits 1: NO
 //                                                                     index, and `<index-out>.partial.json` (UNPROVEN) keeps every piece that was pushed
 //                                                                     (and is being paid for) — a refusing provider mid-way loses nothing silently.
+//   fetch    --index F --out DIR --owner-pub-file F                   KEYLESS, NO SDK — what a judge can run with node alone: read a capsule's Filecoin copy
+//                                                                     back from the providers the index names (a plain https GET of each piece's
+//                                                                     retrievalUrl), check each piece's sha-256 against the index, cut the zero padding
+//                                                                     of the small objects, then verify the capsule (header, signature, owner anchor).
 //
 // Why the independent read (PAʻA, 5 Dec 2026): ethersphere/bee#5734 (v2.8.1–v2.8.3, mainnet) — direct uploads answered 201 while the data was not
 // retrievable from another node (closed 4 Dec, fixed for v2.8.4); a read-back from the SAME node proves nothing (its own store answers).
@@ -60,9 +64,9 @@
 // owner's one signed deposit+approval. A Filecoin copy lives while it is paid (docs/STORAGE-FILECOIN.md §5); it cannot be taken back either.
 import { createHash } from 'node:crypto';
 import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import * as core from '../packages/capsule-core/src/index.mjs';
 import { loadOwnerSecretKey, publicKeyOf, signDetached, verifyDetached } from '../packages/capsule-core/src/keys.mjs';
@@ -502,6 +506,48 @@ export async function capsuleToFilecoin({ dir, client, network, allowMainnet = f
     verified_from: 'the Filecoin download by PieceCID (header, signature, owner anchor)', copies: adapter.publicCopies(), proofs, index };
 }
 
+const CAPSULE_REL = /^(?:capsule\.json|capsule\.sig|manifest\.enc|chunks\/[0-9a-f]{64}\.chunk)$/;
+/**
+ * Keyless read-back of a capsule's Filecoin copy from an index `sanctuary-copy filecoin --capsule` wrote: for each piece, the first provider copy whose plain
+ * https GET serves bytes with the index's sha-256; the zero padding cut back to the object's own length and its own sha-256 checked; then verifyCapsule against
+ * the owner key the caller NAMES (law L22). `out` must be new or empty. Throws on anything less; the providers' words are never echoed.
+ */
+export async function fetchFilecoinCapsule({ idx, out, ownerPub, fetchImpl = globalThis.fetch }) {
+  if (!idx || idx.network !== 'filecoin' || idx.what !== 'capsule' || !Array.isArray(idx.proofs) || !idx.index || typeof idx.index !== 'object') throw new Usage('--index must be a capsule index written by `sanctuary-copy filecoin --capsule` (not a .partial.json: an unproven run has nothing to fetch back)');
+  let there = []; try { there = await readdir(out); } catch { there = []; }
+  if (there.length) throw new Refusal('refused: --out must be a new or empty folder');
+  const got = [];
+  for (const p of idx.proofs) {
+    const rel = String(p?.path ?? '');
+    if (!CAPSULE_REL.test(rel)) throw new Refusal('refused: the index names something that is not a capsule object');
+    const key = Object.keys(idx.index).find((k) => k.endsWith(`/${rel}`) && idx.index[k]?.pieceCid === p.pieceCid);
+    const e = key ? idx.index[key] : null;
+    if (!e || !Number.isSafeInteger(e.bytes) || !HEX64.test(String(e.sha256)) || !HEX64.test(String(p.sha256))) throw new Refusal(`refused: the index has no usable entry for ${rel}`);
+    let bytes = null; let from = null; const tried = [];
+    for (const c of Array.isArray(p.copies) ? p.copies : []) {
+      let u = null; try { u = new URL(String(c.retrievalUrl)); } catch { u = null; }
+      if (!u || u.protocol !== 'https:') { tried.push(`provider ${c.providerId}: no https URL`); continue; }
+      try {
+        const r = await fetchImpl(u.href, { method: 'GET', signal: AbortSignal.timeout(120_000) });
+        if (r.status !== 200) { tried.push(`provider ${c.providerId}: answered ${r.status}`); continue; }
+        const b = Buffer.from(await r.arrayBuffer());
+        if (sha256(b) !== String(p.sha256).toLowerCase()) { tried.push(`provider ${c.providerId}: other bytes`); continue; }
+        bytes = b; from = c.providerId; break;
+      } catch { tried.push(`provider ${c.providerId}: unreachable`); }
+    }
+    if (!bytes) throw new Error(`NOT FETCHED: ${rel} (${p.pieceCid}) — no provider served the indexed bytes (${tried.join('; ') || 'no copy named'})`);
+    if (bytes.length < e.bytes || bytes.subarray(e.bytes).some((x) => x !== 0)) throw new Error(`NOT FETCHED: ${rel} — the padding is not zeros`);
+    const own = bytes.subarray(0, e.bytes);
+    if (sha256(own) !== String(e.sha256).toLowerCase()) throw new Error(`NOT FETCHED: ${rel} — the object does not hash to the index`);
+    await mkdir(dirname(join(out, rel)), { recursive: true });
+    await writeFile(join(out, rel), own);
+    got.push({ path: rel, bytes: own.length, from_provider: from });
+  }
+  const v = await core.verifyCapsule({ dir: out, expectedOwnerPub: ownerPub });
+  if (!v.ok) throw new Error(`the capsule fetched back did not verify (${v.errors?.[0]?.class ?? 'unknown'})`);
+  return { fetched: got.length, bytes: got.reduce((n, g) => n + g.bytes, 0), capsule_id: idx.capsule_id, verified: 'header, signature, owner anchor', objects: got };
+}
+
 /**
  * main(argv, { env, load, fetchImpl, out, err }) — the CLI. Throws Refusal (exit 3) / Usage (exit 2) / Error (exit 1); the wrapper below prints the message.
  * `load(env)` returns the owner's SDK pieces (tests hand in the fake Synapse client; the default is filecoin-live's loader of OHANA_SYNAPSE_DIR).
@@ -513,7 +559,7 @@ export async function main(argv, { env = process.env, load = loadSdk, fetchImpl 
     capsule: { type: 'string' }, bundle: { type: 'string' }, dir: { type: 'string' }, out: { type: 'string' }, network: { type: 'string' }, chain: { type: 'string' },
     'owner-key-file': { type: 'string' }, 'owner-pub-file': { type: 'string' }, 'consent-file': { type: 'string' }, bee: { type: 'string' }, gateway: { type: 'string' },
     'batch-file': { type: 'string' }, 'index-out': { type: 'string' }, 'confirm-timeout-s': { type: 'string' }, json: { type: 'boolean' },
-    'i-mean-mainnet': { type: 'boolean' }, copies: { type: 'string' }, 'min-copies': { type: 'string' }, 'check-only': { type: 'boolean' } }, strict: true });
+    'i-mean-mainnet': { type: 'boolean' }, copies: { type: 'string' }, 'min-copies': { type: 'string' }, 'check-only': { type: 'boolean' }, index: { type: 'string' } }, strict: true });
   const say = (o) => out((v.json ? JSON.stringify(o) : Object.entries(o).map(([k, x]) => `${k}: ${typeof x === 'object' ? JSON.stringify(x) : x}`).join('\n')) + '\n');
   const listFiles = (files) => { if (!v.json) for (const f of files) out(`  ${String(f.bytes).padStart(9)} B  ${f.path}\n`); };
   if (cmd === 'plan') {
@@ -650,7 +696,13 @@ export async function main(argv, { env = process.env, load = loadSdk, fetchImpl 
       ? { proven: 'every byte read back from Filecoin', pieceCid: res.pieceCid, sha256: res.sha256, bytes: res.bytes, files: res.files, index: v['index-out'] }
       : { proven: 'every object read back from Filecoin and the capsule verified', capsule_id: res.capsule_id, objects: res.objects, bytes: res.bytes, pieces_proven: res.pieces_proven, index: v['index-out'] });
   }
-  throw new Usage('usage: sanctuary-copy <plan|bundle|consent|swarm|filecoin> … (see the header of tools/sanctuary-copy.mjs)');
+  if (cmd === 'fetch') {
+    for (const need of ['index', 'out', 'owner-pub-file']) if (!v[need]) throw new Usage(`--${need} is required`);
+    const r = await fetchFilecoinCapsule({ idx: await readJson(v.index, '--index'), out: v.out, ownerPub: await readOwnerPub(v['owner-pub-file']), fetchImpl });
+    if (!v.json) for (const o of r.objects) out(`  ${String(o.bytes).padStart(9)} B  ${o.path}  (provider ${o.from_provider})\n`);
+    return say({ fetched: r.fetched, bytes: r.bytes, capsule_id: r.capsule_id, verified: r.verified, out: v.out });
+  }
+  throw new Usage('usage: sanctuary-copy <plan|bundle|consent|swarm|filecoin|fetch> … (see the header of tools/sanctuary-copy.mjs)');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

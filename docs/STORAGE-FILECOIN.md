@@ -103,7 +103,8 @@ The driver that already copies to Swarm with an independent proof now does Filec
 * `--capsule DIR` — every object through this adapter (the consent gate, ciphertext only, the 127-byte floor, the PieceCID recomputed at the put). `--bundle FILE.tar` — a PUBLIC bundle, re-parsed and re-scanned at upload time; its consent (`ohana-public-bundle-consent/0.2`) binds the tar's sha-256, its file list **and the chain**.
 * **Success only when, for every piece:** the PieceCID the service named is the one our bytes make (recomputed, CommP) · the SDK's `download({ pieceCid })` — a fresh read from a provider, not the upload's return — gives exactly our bytes (sha-256) · at least `--min-copies` (default 1) provider copies serve exactly our bytes on a **plain https GET of their `retrievalUrl`** (no SDK in that path; the SDK builds that URL as the provider's PDP piece URL — `StorageContext.getPieceUrl`, read in the SDK source on 5 Dec 2026). A capsule is then verified from the downloaded copy (header, signature, owner anchor). A copy that did not answer is written down as not proven (`answered 503`), never as present.
 * **Anything less → exit 1, NO index**, and `<index-out>.partial.json` marked `UNPROVEN` keeps every piece the service accepted (PieceCID, provider / data-set / piece ids, retrieval URLs) — those pieces are paid for while their data sets live, so a provider refusing mid-way loses nothing silently.
-* `--check-only` prints what these exact pieces need (the SDK's `getUploadCosts`, for ONE copy: each copy is its own data set) and stops; nothing is signed or sent.
+* `--check-only` prints what these exact pieces need (the SDK's `getUploadCosts`, for ONE copy: each copy is its own data set) and stops; nothing is signed or sent. The partial index is written after every accepted piece (an interrupted run still lists what is being paid for) and an existing `--index-out` is never overwritten (it may already be anchored).
+* `fetch --index F --out DIR --owner-pub-file F` — **keyless, no SDK**: reads a proven capsule copy back from the providers the index names (a plain https GET per piece), checks each piece's sha-256 against the index, cuts the zero padding (a 86-byte `capsule.sig` is stored as 127 bytes), and verifies the capsule against the owner key you name. What a judge can run with `node` alone.
 * `tools/synthetic-agent.mjs --out DIR --owner-key-out F --owner-pub-out F [--recipient-key-out F]` seals ONE synthetic library agent (made-up books, no person; throwaway keys, 0600, never printed; 6 objects, 42,525 B every run) for a demo that must not carry anyone's memory.
 
 ```bash
@@ -112,6 +113,7 @@ node tools/sanctuary-copy.mjs consent --capsule <dir>/agent --network filecoin -
 export OHANA_FILECOIN_KEY_FILE=<abs 0600 wallet key file> OHANA_SYNAPSE_DIR=<abs dir with node_modules/@filoz/synapse-sdk + viem>
 OHANA_LIVE=1 node tools/sanctuary-copy.mjs filecoin --capsule <dir>/agent --network calibration --consent-file <dir>/consent-fc.json --owner-pub-file <dir>/owner.pub --index-out <dir>/fc-index.json --check-only
 OHANA_LIVE=1 node tools/sanctuary-copy.mjs filecoin --capsule <dir>/agent --network calibration --consent-file <dir>/consent-fc.json --owner-pub-file <dir>/owner.pub --index-out <dir>/fc-index.json --copies 2
+node tools/sanctuary-copy.mjs fetch --index <dir>/fc-index.json --out <dir>/fetched --owner-pub-file <dir>/owner.pub      # anyone, keyless
 # mainnet: a consent signed with --chain mainnet, then the same line with --network mainnet --i-mean-mainnet and OHANA_MAINNET=1 in the environment
 ```
 

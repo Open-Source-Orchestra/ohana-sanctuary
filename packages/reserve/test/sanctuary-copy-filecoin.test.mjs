@@ -9,6 +9,7 @@
 //     `<index>.partial.json` marked UNPROVEN keeps every piece that was pushed;
 //   * mainnet without BOTH locks (--i-mean-mainnet AND OHANA_MAINNET=1), OHANA_LIVE missing, a consent for another chain/agent/network → refused before the key is
 //     read or the SDK loaded (exit 3, zero calls); a key in argv → exit 3, never echoed (law L2);
+//   * `fetch` reads a proven copy back with no SDK and no key (plain GETs), and refuses lying providers, a stranger's owner key (L22) and a partial index;
 //   * mutation twins: each broken line turns its check red.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,9 @@ import { createHash } from 'node:crypto';
 import { chmod, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { main, bundleToFilecoin, capsuleToFilecoin, proveFilecoinPiece, buildBundle, signBundleConsent, checkBundleConsent, verifyBundleTar, argvGuard, LAYER_MARKER } from '../../../tools/sanctuary-copy.mjs';
+import { main, bundleToFilecoin, capsuleToFilecoin, capsuleToSwarm, proveFilecoinPiece, buildBundle, signBundleConsent, checkBundleConsent, verifyBundleTar, argvGuard, LAYER_MARKER } from '../../../tools/sanctuary-copy.mjs';
+import { signConsent } from '../src/adapters/storage-swarm.mjs';
+import { startFakeBee } from './helpers/fake-bee.mjs';
 import { makeSyntheticAgent, syntheticFiles, AGENT, main as synthMain } from '../../../tools/synthetic-agent.mjs';
 import { signFilecoinConsent, checkFilecoinConsent } from '../src/adapters/storage-filecoin.mjs';
 import { pieceCidOf } from '../src/piece-cid.mjs';
@@ -258,6 +261,34 @@ describe('tools/synthetic-agent.mjs — one synthetic library agent for the main
     const pkcs8 = await readFile(join(d, 'owner.key')); assert.ok(!s.stdout.includes(pkcs8.toString('base64')), 'the key is never printed');
     const again = spawnSync(process.execPath, [SYNTH, ...args], { encoding: 'utf8' }); assert.equal(again.status, 3, 'nothing is overwritten');
     await assert.rejects(synthMain(['--out', join(d, 'x'), '--owner-key-out', join(d, 'k2'), '--owner-pub-out', join(d, 'p2'), 'ab'.repeat(32)], { out: () => {} }), (e) => e.exit === 3);
+  });
+});
+
+describe('fetch: the keyless read-back a judge can run (no SDK, no key — plain GETs from the providers the index names)', () => {
+  test('after a proven run: every object fetched, padding cut, bytes equal to the original capsule, capsule verified (L22: the owner key named); lying providers or a partial index → refused', async () => {
+    const x = await agent(); const f = startFakeSynapse(); const p = providers(f);
+    assert.equal((await run(cliArgs(x), { env: envFor(x), load: fakeLoad(f).load, fetchImpl: p.fetchImpl })).exit, 0);
+    const back = join(x.d, 'back'); const dl = f.downloads().length;
+    const r = await run(['fetch', '--index', join(x.d, 'index.json'), '--out', back, '--owner-pub-file', join(x.d, 'owner.pub')], { fetchImpl: p.fetchImpl });
+    assert.equal(r.exit, 0, r.text); assert.match(r.text, /verified: header, signature, owner anchor/); assert.equal(f.downloads().length, dl, 'no SDK call: plain GETs only');
+    for (const rel of x.a.rels) assert.ok((await readFile(join(back, rel))).equals(await readFile(join(x.a.dir, rel))), rel);
+    const liars = providers(f, { liars: [1, 2] });
+    const bad = await run(['fetch', '--index', join(x.d, 'index.json'), '--out', join(x.d, 'back2'), '--owner-pub-file', join(x.d, 'owner.pub')], { fetchImpl: liars.fetchImpl });
+    assert.equal(bad.exit, 1); assert.match(bad.text, /NOT FETCHED.*other bytes/);
+    await writeFile(join(x.d, 'stranger.pub'), (await makeSyntheticAgent({ out: join(x.d, 'other') })).ownerPub + '\n');
+    const anchor = await run(['fetch', '--index', join(x.d, 'index.json'), '--out', join(x.d, 'back3'), '--owner-pub-file', join(x.d, 'stranger.pub')], { fetchImpl: p.fetchImpl });
+    assert.equal(anchor.exit, 1); assert.match(anchor.text, /did not verify \(owner-untrusted\)/);
+    await writeFile(join(x.d, 'p.json'), JSON.stringify({ network: 'filecoin', status: 'UNPROVEN', pushed_pieces: [] }));
+    assert.equal((await run(['fetch', '--index', join(x.d, 'p.json'), '--out', join(x.d, 'back4'), '--owner-pub-file', join(x.d, 'owner.pub')], { fetchImpl: p.fetchImpl })).exit, 2);
+  });
+  test('the same synthetic agent also goes through `swarm --capsule` (fake Bee pair: the uploader + an independent gateway)', async () => {
+    const x = await agent(); const network = new Map(); const BATCH = 'cd'.repeat(32);
+    const up = await startFakeBee({ batches: [BATCH], network }); const gw = await startFakeBee({ batches: [], network });
+    try {
+      const consent = signConsent({ agentRef: x.a.agent_ref, artistChoice: 'public', ownerKeys: ownerKeys(x.a.owner) });
+      const out = await capsuleToSwarm({ dir: x.a.dir, bee: up.url, gateway: gw.url, batch: BATCH, consent, ownerPub: x.a.ownerPub, confirm: FAST });
+      assert.equal(out.objects, x.a.objects); assert.equal(out.proofs, x.a.objects); assert.equal(out.verified_from, gw.url);
+    } finally { await up.close(); await gw.close(); }
   });
 });
 
