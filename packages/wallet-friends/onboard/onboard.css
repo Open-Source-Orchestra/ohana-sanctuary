@@ -1,0 +1,97 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana */
+/* wallet-friends · onboard.css — the onboarding door. Mobile first (320 px), warm paper, one neutral accent (no wallet's colour is the page's colour).
+   Nothing floats, nothing is fixed: every piece sits in flow, so no word is ever covered (L9). Reduced motion: no transitions here, and the
+   friends' own sheet stills every pose. */
+:root{
+  --paper:#FFF9F0; --ink:#2A1F1A; --ink-soft:#5B4F47; --line:#E6DCCD; --card:#FFFFFF; --cream:#FFF1DE;
+  --accent:#2E7D6B; --accent-deep:#1F5F51; --good:#2E7D6B; --bad:#B23A2E; --wait:#8A6A1F;
+  --shadow:0 1px 2px rgba(42,31,26,.06),0 8px 24px rgba(42,31,26,.06); --radius:18px; --maxw:760px;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --paper:#1B1613; --ink:#F7EDE0; --ink-soft:#CBB9A8; --line:#3A302A; --card:#241D19; --cream:#2A211B; --accent:#6FC3AE; --accent-deep:#9ADBCB; --wait:#D9B45A;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35) }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font:400 17px/1.6 ui-rounded,"Hiragino Maru Gothic ProN","Quicksand",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%;padding:0 0 3rem}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 18px}
+a{color:var(--accent-deep);text-underline-offset:3px}
+[hidden]{display:none!important}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:var(--cream);border-radius:5px;padding:1px 5px}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* head */
+.top{padding:20px 0 4px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
+.tagline{margin:6px 0 0;color:var(--ink-soft);font-size:15px}
+.eyebrow{font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent-deep);font-weight:700;margin:0 0 6px}
+h1{font-size:clamp(24px,6.4vw,32px);line-height:1.22;margin:2px 0 6px;letter-spacing:-.2px}
+h1:focus{outline:0}   /* focused by script for screen readers when a friend is chosen; a ring on a heading is noise */
+h2{font-size:clamp(20px,5.2vw,25px);line-height:1.25;margin:0 0 10px;letter-spacing:-.2px}
+.lede{margin:0 auto;max-width:48ch;color:var(--ink-soft);font-size:16.5px}
+.small{font-size:14px;color:var(--ink-soft)}
+.state{display:inline-block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;font-weight:700;padding:3px 9px;border-radius:999px;vertical-align:middle;margin-left:6px}
+.state.built{background:rgba(46,125,107,.14);color:var(--good)}
+.state.wait{background:rgba(138,106,31,.14);color:var(--wait)}
+
+/* step 0 · the grid — every tile the same size, the same weight */
+#choose{padding:14px 0 0}
+.grid{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{margin:0;min-width:0}
+.pick{display:grid;justify-items:center;gap:4px;width:100%;min-height:150px;padding:12px 8px 10px;border:1.5px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);font:inherit;text-align:center;cursor:pointer;touch-action:manipulation;box-shadow:var(--shadow)}
+.pick:hover,.pick:focus-visible{border-color:var(--accent);outline:3px solid var(--accent);outline-offset:2px}
+.pick .cell{display:inline-flex;align-items:center;justify-content:center;width:84px;height:84px;font-size:44px;line-height:1;overflow:hidden}
+.pick .cell .wf-wrap,.pick .cell .jf-wrap{width:84px!important;height:84px!important}
+.pick .cell svg.wf,.pick .cell svg.jf{width:84px;height:84px;display:block}
+.pick .nm{font-weight:700;font-size:15px}
+.pick .kd{font-size:13px;color:var(--ink-soft)}
+.pick .badge{font-size:12px;color:var(--good);font-weight:700}
+.pick.seen{border-style:solid}
+
+/* the program */
+.phead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 0 0}
+.phead .eyebrow{margin:12px 0 0}
+.x{flex:0 0 auto;min-width:44px;min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:18px;line-height:1;cursor:pointer;touch-action:manipulation}
+.x:hover,.x:focus-visible{border-color:var(--accent);outline:3px solid var(--accent);outline-offset:1px}
+.hero{display:grid;gap:12px;padding:10px 0 8px;text-align:center}
+.stage{width:min(300px,72vw);margin:0 auto;display:grid;place-items:center;overflow:hidden}
+.stage .wf-wrap,.stage .jf-wrap{width:100%!important;height:auto!important;aspect-ratio:1/1}
+.stage svg.wf,.stage svg.jf{width:100%;height:auto;display:block}
+.greet{margin:0 auto;max-width:52ch;font-size:16.5px}
+.greet .who{font-weight:700;color:var(--accent-deep)}
+.pledge{margin:8px auto 0;max-width:48ch;font-size:14.5px;color:var(--ink-soft);border-left:3px solid var(--accent);padding:8px 12px;text-align:left;background:var(--card);border-radius:0 12px 12px 0}
+.pledge b{color:var(--ink)}
+.same{margin:4px auto 0;max-width:52ch;font-size:14.5px;color:var(--ink-soft);font-style:italic}
+
+.step{padding:22px 0 0;margin-top:18px;border-top:1px dashed var(--line)}
+.need{margin:0 0 12px;color:var(--ink-soft);font-size:15px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 0}
+.btn{appearance:none;display:inline-block;border:0;border-radius:999px;cursor:pointer;font:inherit;font-weight:700;padding:13px 20px;min-height:48px;background:var(--accent);color:#fff;box-shadow:var(--shadow);text-decoration:none;touch-action:manipulation}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line);box-shadow:none}
+.addr{margin:12px 0 0;font-weight:700;min-height:1.4em}
+.permcard{margin:12px 0 0;padding:14px 16px;border:1.5px dashed var(--line);border-radius:var(--radius);background:var(--card)}
+.permcard.lit{border-style:solid;border-color:var(--accent)}
+.permcard .words{font-weight:700;margin:6px 0 8px}
+.permcard p{margin:0 0 8px}
+.permcard .honest[data-speaks="false"],.permcard .honest[data-speaks="null"]{color:var(--wait)}
+.notice{margin:22px 0 0;padding-top:12px;border-top:1px dashed var(--line)}
+
+/* the shared teaching sheet (picker.css, injected by friends.mjs) is flat and small; this door's own type sits on it */
+.wf-teach{border:0;background:transparent;padding:0;font-size:inherit;color:inherit}
+.wf-lesson,.wf-scam{background:var(--card);border-color:var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+.wf-lesson h3,.wf-scam h3{font-size:clamp(19px,5vw,23px);line-height:1.25;margin:0 0 10px}
+.wf-says{border-left-color:var(--accent);background:var(--cream)}
+.wf-opt{min-height:48px;border-radius:12px;color:var(--ink);background:transparent}
+.wf-popup{background:var(--card)}
+.wf-verdict{background:rgba(178,58,46,.10);color:var(--ink)}
+
+/* foot */
+.foot{margin-top:28px;padding-top:16px;border-top:1px solid var(--line)}
+.foot p{margin:0 0 10px}
+.limits{padding:10px 12px;border-left:3px solid var(--wait);background:var(--card);border-radius:0 12px 12px 0}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
