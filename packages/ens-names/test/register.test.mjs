@@ -4,7 +4,7 @@
 // will show, value is always 0, no key is ever touched, nothing of the ʻohana is in a fork's defaults (L21), and mutation twins.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planSteward, dryRunText, walletView, setSubnodeRecordV1, setTextV1, setAddrV1, setTextV2, setAddressV2, registerV2, defaultContext } from '../src/register.mjs';
+import { planSteward, planRecordsV2, multicallV2, dryRunText, walletView, setSubnodeRecordV1, setTextV1, setAddrV1, setTextV2, setAddressV2, registerV2, defaultContext } from '../src/register.mjs';
 import { namehash, labelhash, dnsEncode } from '../src/names.mjs';
 import { LEGACY_REGISTRY, SIG, KEYS, CHAIN_ID } from '../src/contracts.mjs';
 import { selector } from '../src/abi.mjs';
@@ -121,4 +121,41 @@ test('MUTATION twins: a setter encoded with a namehash where ENSv2 wants the DNS
   assert.notEqual(words(short).w.length, 5);
   assert.equal(words(s.data).w.length, 5);
   assert.equal(walletView({ data: '0x12345678' }), 'unknown calldata — do not sign');
+});
+
+test('v2-records · ONE multicall on the owner\'s own resolver (no token): inner calls sliced by hand — setAddress coin 60, the default EVM address 0x80000000, setText — value 0; the dry run says there is no token', () => {
+  const p = planRecordsV2({ name: 'aria.example.eth', resolver: RESOLVER, agentAddress: AGENT, defaultEvm: true, web: 'https://aria.example.org', records: { description: 'a door steward' } });
+  assert.equal(p.version, 'v2-records'); assert.equal(p.steps.length, 1);
+  const m = p.steps[0];
+  assert.equal(m.to, RESOLVER); assert.equal(m.value, '0x0'); assert.equal(m.chainId, CHAIN_ID);
+  assert.equal(m.data.slice(0, 10), selector(SIG.multicall)); assert.equal(selector(SIG.multicall), '0xac9650d8');
+  // by hand: word 0 = offset of the bytes[] (0x20) · word 1 = its length · then one offset per item (relative to word 2) · each item = length word + bytes
+  const { w } = words(m.data);
+  assert.equal(asNum(w[0]), 32n);
+  const n = Number(asNum(w[1])); assert.equal(n, 5); assert.equal(n, p.inner.length);
+  const items = []; for (let k = 0; k < n; k++) { const at = Number(asNum(w[2 + k])) / 32 + 2; const len = Number(asNum(w[at])); items.push('0x' + w.slice(at + 1).join('').slice(0, len * 2)); }
+  assert.deepEqual(items, p.inner.map((s) => s.data));
+  const a0 = words(items[0]); const a1 = words(items[1]);
+  assert.equal(a0.sel, '0xb4436dde'); assert.equal(asNum(a0.w[1]), 60n); assert.equal(dynBytes(a0.w, 2).toLowerCase(), AGENT.toLowerCase());
+  assert.equal(a1.sel, '0xb4436dde'); assert.equal(asNum(a1.w[1]), 0x80000000n); assert.equal(dynBytes(a1.w, 0), dnsEncode('aria.example.eth'));
+  assert.ok(items.slice(2).every((d) => d.slice(0, 10) === '0xc7279f88'));
+  assert.deepEqual(items.slice(2).map((d) => dynString(words(d).w, 1)).sort(), ['agent-context', 'agent-endpoint[web]', 'description']);
+  assert.match(walletView(m), /^multicall of 5: \[1\] setAddress\(name aria\.example\.eth, coinType 60, /);
+  const txt = dryRunText(p);
+  assert.match(txt, /^DRY RUN — 1 unsigned transaction\(s\) for aria\.example\.eth \(chain 1, path v2-records\)/);
+  assert.match(txt, /no subname token and no owner of its own/);
+  assert.doesNotMatch(txt, /\b(?:was|were|has been|have been) (?:sent|signed|broadcast)\b/);
+  // fail closed: a call for another contract cannot join the batch; an empty batch is refused; without defaultEvm there is one address only
+  assert.throws(() => multicallV2({ resolver: RESOLVER, steps: [setTextV2({ name: 'aria.example.eth', key: 'k', value: 'v', resolver: SUBREG })] }), /ONE resolver/);
+  assert.throws(() => multicallV2({ resolver: RESOLVER, steps: [] }), /at least one/);
+  assert.equal(planRecordsV2({ name: 'aria.example.eth', resolver: RESOLVER, agentAddress: AGENT }).inner.filter((s) => s.data.startsWith('0xb4436dde')).length, 1);
+  assert.throws(() => planRecordsV2({ name: 'aria.example.eth', resolver: RESOLVER.toLowerCase(), agentAddress: AGENT }), /EIP-55/);
+});
+
+test('rpc · the read-only allowlist widens only to READ methods (tools/simulate-write.mjs): a send or sign method is refused when the transport is built; the default stays eth_call / eth_blockNumber / eth_chainId', async () => {
+  const { liveTransport, SIMULATION_READ_METHODS, READ_ONLY_METHODS } = await import('../src/rpc.mjs');
+  for (const m of ['eth_sendRawTransaction', 'eth_sendTransaction', 'eth_sign', 'personal_sign', 'eth_signTypedData_v4']) assert.throws(() => liveTransport({ allow: [...READ_ONLY_METHODS, m] }), /only read-only methods/);
+  assert.ok(!SIMULATION_READ_METHODS.some((m) => /send|sign|account|personal|unlock/i.test(m)));
+  const t = liveTransport({ fetchImpl: async () => { throw new Error('no network in tests'); } });
+  await assert.rejects(() => t('https://rpc.invalid', 'eth_estimateGas', [{}]), /not on the read-only allowlist/);
 });

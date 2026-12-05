@@ -5,11 +5,13 @@
 // Two write paths, because the chain is in a mixed ENSv1/ENSv2 world (https://docs.ens.domains/web/ensv2-readiness · cache l.1510–1535):
 //   v1  unmigrated names: `setSubnodeRecord` on the ENS registry, then `setText(bytes32,…)` / `setAddr(bytes32,…)` on the name's configured resolver (node-based setters)
 //   v2  migrated names: `register()` on the parent's SUBREGISTRY, then `setText(bytes,…)` / `setAddress(bytes,…)` on the owner's Permissioned Resolver (DNS-encoded-name setters)
+//   v2-records  no token at all: the records of `<agent>.<owner>` written on the OWNER's own Permissioned Resolver, batched in one `multicall` — the Universal Resolver
+//               reaches them by wildcard ("Subnames as Resolver Records", https://docs.ens.domains/ensv2/subnames · cache l.9840–9846); the resolver's role holders control them
 // The docs say: never hard-code a resolver or a registry — look them up at WRITE time and do not cache (l.1535). So every `resolver` / `subregistry` here is an ARGUMENT the caller
 // resolved moments before signing; this module refuses to invent one.
 import { namehash, labelhash, dnsEncode, dnsDecode, splitStewardName } from './names.mjs';
 import { encodeCall, decodeCall } from './abi.mjs';
-import { LEGACY_REGISTRY, SIG, KEYS, COIN_TYPE_ETH, CHAIN_ID } from './contracts.mjs';
+import { LEGACY_REGISTRY, SIG, KEYS, COIN_TYPE_ETH, COIN_TYPE_DEFAULT_EVM, CHAIN_ID } from './contracts.mjs';
 import { isAddress, toChecksumAddress, addressToBytes } from '../../gift-rail/src/address.mjs';
 import { bytesToHex } from '../../gift-rail/src/bytes.mjs';
 
@@ -68,15 +70,50 @@ export function planSteward(opts) {
   const { name, version = 'v1', agentOwner, agentAddress, resolver, create = true } = opts;
   if (version !== 'v1' && version !== 'v2') throw new RangeError('ens-names: version is v1 or v2');
   const { agent, owner, name: n } = splitStewardName(name);
-  const records = { ...(opts.records || {}) };
-  if (!records[KEYS.context]) records[KEYS.context] = defaultContext({ agent, owner, web: opts.web });
-  if (opts.web && !records[KEYS.endpoint('web')]) records[KEYS.endpoint('web')] = opts.web;
-  for (const [k, v] of Object.entries(records)) { if (typeof v !== 'string' || !v) throw new RangeError('ens-names: record ' + k + ' must be a non-empty string'); if (/[\u0000-\u0008\u000b-\u001f\u007f\u2028\u2029‪-‮⁦-⁩]/.test(v)) throw new RangeError('ens-names: record ' + k + ' holds a control or bidi character'); }
+  const records = stewardRecords(opts, agent, owner);
   const steps = [];
   if (create) steps.push(version === 'v1' ? setSubnodeRecordV1({ name: n, agentOwner, resolver }) : registerV2({ name: n, agentOwner, subregistry: opts.subregistry, resolver, roleBitmap: opts.roleBitmap, expiry: opts.expiry }));
   if (agentAddress) steps.push(version === 'v1' ? setAddrV1({ name: n, address: agentAddress, resolver }) : setAddressV2({ name: n, address: agentAddress, resolver }));
   for (const [k, v] of Object.entries(records)) steps.push(version === 'v1' ? setTextV1({ name: n, key: k, value: v, resolver }) : setTextV2({ name: n, key: k, value: v, resolver }));
   return { name: n, agent, owner, version, chainId: CHAIN_ID, signer: 'the owner of ' + owner + ' (their wallet; this kit holds no key)', steps };
+}
+
+/** The records of a steward: the caller's, plus the default `agent-context` (it says it is a machine) and `agent-endpoint[web]` when `web` is given; each a clean string. */
+function stewardRecords(opts, agent, owner) {
+  const records = { ...(opts.records || {}) };
+  if (!records[KEYS.context]) records[KEYS.context] = defaultContext({ agent, owner, web: opts.web });
+  if (opts.web && !records[KEYS.endpoint('web')]) records[KEYS.endpoint('web')] = opts.web;
+  for (const [k, v] of Object.entries(records)) { if (typeof v !== 'string' || !v) throw new RangeError('ens-names: record ' + k + ' must be a non-empty string'); if (/[\u0000-\u0008\u000b-\u001f\u007f\u2028\u2029‪-‮⁦-⁩]/.test(v)) throw new RangeError('ens-names: record ' + k + ' holds a control or bidi character'); }
+  return records;
+}
+
+// ── v2-records (no token): the owner's own Permissioned Resolver answers for `<agent>.<owner>` by wildcard ──
+// "If you manage every subname, you can keep their records in one Permissioned Resolver … The Universal Resolver finds the parent's resolver and passes it the full name
+// through wildcard resolution. No subregistry or subname token is required. These are onchain records, even though there is no token for each subname. The resolver's
+// role holders control the records." — https://docs.ens.domains/ensv2/subnames ("Subnames as Resolver Records") · cache l.9840–9846. The walk that finds that resolver:
+// "The deepest resolver found along the path wins (longest-suffix match)" (l.9504) — so the owner name must have NO subregistry holding `<agent>` with a resolver of its own;
+// tools/simulate-write.mjs checks that live (Universal Resolver `findResolver`) before anyone signs. Batched with the resolver's `multicall(bytes[])` (PermissionedResolver:
+// "record linking, multicall, access control", l.3654; IMulticallable 0xac9650d8, l.3715) — ONE transaction, value 0.
+/** `multicall([...])` on ONE resolver: every step must target that resolver. */
+export function multicallV2({ resolver, steps }) {
+  const r = addr(resolver, 'resolver');
+  if (!Array.isArray(steps) || steps.length === 0) throw new RangeError('ens-names: a multicall needs at least one step');
+  for (const st of steps) if (st.to !== r) throw new RangeError('ens-names: a multicall batches calls on ONE resolver; a step targets ' + st.to);
+  return tx(r, encodeCall(SIG.multicall, [steps.map((st) => st.data)]), 'Permissioned Resolver (ENSv2) · multicall of ' + steps.length + ' record write(s): ' + steps.map((st) => st.describe.replace(/^Permissioned Resolver \(ENSv2, DNS-encoded name\) · /, '')).join(' · '));
+}
+/**
+ * The no-token plan: `{ name, resolver, agentAddress?, defaultEvm?, records?, web? }` → one `multicall` step (the inner calls are kept in `inner` for the dry run).
+ * `resolver` = the resolver the Universal Resolver finds for the owner name at write time (an argument, never a constant). `defaultEvm: true` also writes the address as the
+ * default EVM address (coin type 0x80000000, ENSIP-19, cache l.8520), which wallets use on EVM chains that have no address of their own.
+ */
+export function planRecordsV2(opts) {
+  const { name, resolver, agentAddress, defaultEvm = false } = opts;
+  const { agent, owner, name: n } = splitStewardName(name);
+  const records = stewardRecords(opts, agent, owner);
+  const inner = [];
+  if (agentAddress) { inner.push(setAddressV2({ name: n, address: agentAddress, resolver })); if (defaultEvm) inner.push(setAddressV2({ name: n, address: agentAddress, resolver, coinType: COIN_TYPE_DEFAULT_EVM })); }
+  for (const [k, v] of Object.entries(records)) inner.push(setTextV2({ name: n, key: k, value: v, resolver }));
+  return { name: n, agent, owner, version: 'v2-records', chainId: CHAIN_ID, signer: 'a wallet holding the record roles on the resolver of ' + owner + ' (the owner; this kit holds no key)', inner, steps: [multicallV2({ resolver, steps: inner })] };
 }
 
 /** The default `agent-context` (ENSIP-26 draft): short, honest, no claims. */
@@ -95,7 +132,9 @@ export function dryRunText(plan) {
     L.push('   wallet check: ' + walletView(s));
   });
   L.push('');
-  L.push(plan.version === 'v2' ? 'ENSv2 path: role bitmap and expiry are yours to verify against the contracts; the kit encodes, it does not decide.' : 'ENSv1 path: valid only while the parent name is unmigrated; a migrated parent needs the v2 path (the Universal Resolver still reads both).');
+  L.push(plan.version === 'v2' ? 'ENSv2 path: role bitmap and expiry are yours to verify against the contracts; the kit encodes, it does not decide.'
+    : plan.version === 'v2-records' ? 'ENSv2 records-only path: no subname token and no owner of its own — the records live on ' + plan.owner + "'s resolver and its role holders control them (docs: Subnames as Resolver Records)."
+    : 'ENSv1 path: valid only while the parent name is unmigrated; a migrated parent needs the v2 path (the Universal Resolver still reads both).');
   return L.join('\n');
 }
 
@@ -109,6 +148,7 @@ export function walletView(step) {
   if ((a = tryDecode(SIG.setAddrV1))) return 'setAddr(node ' + a[0].slice(0, 10) + '…, ' + a[1] + ')';
   if ((a = tryDecode(SIG.setTextV2))) return 'setText(name ' + dnsDecode(a[0]) + ', ' + JSON.stringify(a[1]) + ', ' + JSON.stringify(a[2]) + ')';
   if ((a = tryDecode(SIG.setAddressV2))) return 'setAddress(name ' + dnsDecode(a[0]) + ', coinType ' + a[1] + ', ' + a[2] + ')';
+  if ((a = tryDecode(SIG.multicall))) return 'multicall of ' + a[0].length + ': ' + a[0].map((inner, i) => '[' + (i + 1) + '] ' + walletView({ data: inner })).join(' ; ');
   if ((a = tryDecode(SIG.registerV2))) return 'register(label ' + JSON.stringify(a[0]) + ', owner ' + a[1] + ', subregistry ' + a[2] + ', resolver ' + a[3] + ', roles 0x' + a[4].toString(16) + ', expiry ' + a[5] + ')';
   return 'unknown calldata — do not sign';
 }
