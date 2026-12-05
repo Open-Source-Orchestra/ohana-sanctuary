@@ -1,0 +1,293 @@
+{
+ "ledger_version": 1,
+ "kind": "oso-even-gift-ledger",
+ "policy": {
+  "policy_id": "even-gift-example-001",
+  "version": 1,
+  "currency": "USDC",
+  "decimals": 6,
+  "split_bps": {
+   "artist_lane": 9630,
+   "steward_compute_lane": 369,
+   "even_gift_lane": 1
+  },
+  "artist_share_bps": 7000,
+  "agent_compute_bps": 3000,
+  "agent_slots": 2,
+  "agents_present_default": 0,
+  "unborn_agent_rule": "escrow_to_artist",
+  "membership": "registered_slug_subdomain",
+  "min_payout_micro": 1000,
+  "carry_forward": true,
+  "rail": "base_usdc_transfer",
+  "rounding": "largest_remainder",
+  "rotation": 0,
+  "parent_ens": "artists.example.eth",
+  "notes": "0.01 % of every flow, to every artist holding <slug>.<parent_ens>, evenly; 70 % of the slice to the artist's own wallet, 30 % to the compute meter of their first two agents. Shaka's order 2026-12-03."
+ },
+ "policy_sha256": "0770f8b9c7d0229a403ea471c1fc78d6dc64ac410de9a2781d6d0b6eada0d9b2",
+ "round": {
+  "seq": 1,
+  "label": "2026-12",
+  "rotation": 0
+ },
+ "flow": {
+  "currency": "USDC",
+  "decimals": 6,
+  "amount_micro": 10000000000,
+  "amount": "10000.000000"
+ },
+ "lanes": [
+  {
+   "name": "artist_lane",
+   "bps": 9630,
+   "amount_micro": 9630000000,
+   "amount": "9630.000000"
+  },
+  {
+   "name": "steward_compute_lane",
+   "bps": 369,
+   "amount_micro": 369000000,
+   "amount": "369.000000"
+  },
+  {
+   "name": "even_gift_lane",
+   "bps": 1,
+   "amount_micro": 1000000,
+   "amount": "1.000000"
+  }
+ ],
+ "gift_bucket_micro": 1000000,
+ "gift_bucket": "1.000000",
+ "membership_basis": "signed_consent",
+ "membership": {
+  "basis": "signed_consent",
+  "declared_in_source": null,
+  "parent": "artists.example.eth",
+  "chain": null
+ },
+ "skipped": [],
+ "recipients_count": 5,
+ "recipients": [
+  {
+   "slug": "alaska-x-subcult",
+   "ens": "alaska-x-subcult.artists.example.eth",
+   "addr": "0x1111111111111111111111111111111111111111",
+   "payout_ready": true,
+   "slice_micro": 200000,
+   "artist_micro": 140000,
+   "compute_micro": 60000,
+   "agents": [
+    {
+     "slot": 1,
+     "id": "alaska-x-subcult:agent:1",
+     "ens_hint": "agent1.alaska-x-subcult.artists.example.eth",
+     "status": "born",
+     "credit_micro": 30000,
+     "paid_micro": 30000
+    },
+    {
+     "slot": 2,
+     "id": "alaska-x-subcult:agent:2",
+     "ens_hint": "agent2.alaska-x-subcult.artists.example.eth",
+     "status": "born",
+     "credit_micro": 30000,
+     "paid_micro": 30000
+    }
+   ],
+   "agents_present": 2,
+   "escrow_micro": 0,
+   "carry_in_micro": 0,
+   "pay_now_micro": 200000,
+   "carry_out_micro": 0,
+   "pay_reason": "paid",
+   "state": "holder"
+  },
+  {
+   "slug": "dj-chalk",
+   "ens": "dj-chalk.artists.example.eth",
+   "addr": "0x2222222222222222222222222222222222222222",
+   "payout_ready": true,
+   "slice_micro": 200000,
+   "artist_micro": 140000,
+   "compute_micro": 60000,
+   "agents": [
+    {
+     "slot": 1,
+     "id": "dj-chalk:agent:1",
+     "ens_hint": "agent1.dj-chalk.artists.example.eth",
+     "status": "born",
+     "credit_micro": 30000,
+     "paid_micro": 30000
+    },
+    {
+     "slot": 2,
+     "id": "dj-chalk:agent:2",
+     "ens_hint": "agent2.dj-chalk.artists.example.eth",
+     "status": "unborn",
+     "credit_micro": 30000,
+     "paid_micro": 0
+    }
+   ],
+   "agents_present": 1,
+   "escrow_micro": 30000,
+   "carry_in_micro": 777,
+   "pay_now_micro": 170777,
+   "carry_out_micro": 0,
+   "pay_reason": "paid",
+   "state": "holder"
+  },
+  {
+   "slug": "nidhi-harihar",
+   "ens": "nidhi-harihar.artists.example.eth",
+   "addr": "0x0000000000000000000000000000000000000000",
+   "payout_ready": false,
+   "slice_micro": 200000,
+   "artist_micro": 140000,
+   "compute_micro": 60000,
+   "agents": [
+    {
+     "slot": 1,
+     "id": "nidhi-harihar:agent:1",
+     "ens_hint": "agent1.nidhi-harihar.artists.example.eth",
+     "status": "unborn",
+     "credit_micro": 30000,
+     "paid_micro": 0
+    },
+    {
+     "slot": 2,
+     "id": "nidhi-harihar:agent:2",
+     "ens_hint": "agent2.nidhi-harihar.artists.example.eth",
+     "status": "unborn",
+     "credit_micro": 30000,
+     "paid_micro": 0
+    }
+   ],
+   "agents_present": 0,
+   "escrow_micro": 60000,
+   "carry_in_micro": 0,
+   "pay_now_micro": 0,
+   "carry_out_micro": 140000,
+   "pay_reason": "no_wallet",
+   "state": "holder"
+  },
+  {
+   "slug": "shaka",
+   "ens": "shaka.artists.example.eth",
+   "addr": "0x3333333333333333333333333333333333333333",
+   "payout_ready": true,
+   "slice_micro": 200000,
+   "artist_micro": 140000,
+   "compute_micro": 60000,
+   "agents": [
+    {
+     "slot": 1,
+     "id": "shaka:agent:1",
+     "ens_hint": "agent1.shaka.artists.example.eth",
+     "status": "born",
+     "credit_micro": 30000,
+     "paid_micro": 30000
+    },
+    {
+     "slot": 2,
+     "id": "shaka:agent:2",
+     "ens_hint": "agent2.shaka.artists.example.eth",
+     "status": "born",
+     "credit_micro": 30000,
+     "paid_micro": 30000
+    }
+   ],
+   "agents_present": 2,
+   "escrow_micro": 0,
+   "carry_in_micro": 0,
+   "pay_now_micro": 200000,
+   "carry_out_micro": 0,
+   "pay_reason": "paid",
+   "state": "holder"
+  },
+  {
+   "slug": "vedz",
+   "ens": "vedz.artists.example.eth",
+   "addr": "0x0000000000000000000000000000000000000000",
+   "payout_ready": false,
+   "slice_micro": 200000,
+   "artist_micro": 140000,
+   "compute_micro": 60000,
+   "agents": [
+    {
+     "slot": 1,
+     "id": "vedz:agent:1",
+     "ens_hint": "agent1.vedz.artists.example.eth",
+     "status": "unborn",
+     "credit_micro": 30000,
+     "paid_micro": 0
+    },
+    {
+     "slot": 2,
+     "id": "vedz:agent:2",
+     "ens_hint": "agent2.vedz.artists.example.eth",
+     "status": "unborn",
+     "credit_micro": 30000,
+     "paid_micro": 0
+    }
+   ],
+   "agents_present": 0,
+   "escrow_micro": 60000,
+   "carry_in_micro": 0,
+   "pay_now_micro": 0,
+   "carry_out_micro": 140000,
+   "pay_reason": "no_wallet",
+   "state": "signed_offchain"
+  }
+ ],
+ "rounding": {
+  "method": "largest_remainder",
+  "bucket_micro": 1000000,
+  "recipients": 5,
+  "base_micro": 200000,
+  "remainder_micro": 0,
+  "extra_micro_to": [],
+  "rotation": 0,
+  "max_minus_min_slice_micro": 0
+ },
+ "totals": {
+  "gift_bucket_micro": 1000000,
+  "recipients": 5,
+  "slices_sum_micro": 1000000,
+  "unallocated_micro": 0,
+  "artist_wallet_micro": 700000,
+  "agent_compute_micro": 300000,
+  "agent_compute_paid_micro": 150000,
+  "escrow_micro": 150000,
+  "carry_in_micro": 777,
+  "pay_now_micro": 570777,
+  "carry_out_micro": 280000,
+  "payout_ready_recipients": 3,
+  "accrued_no_wallet_micro": 280000,
+  "accrued_below_min_micro": 0
+ },
+ "checks": {
+  "lanes_sum_equals_flow": true,
+  "slices_sum_equals_bucket": true,
+  "no_members_holds_the_bucket": true,
+  "artist_plus_compute_equals_slices": true,
+  "paid_plus_escrow_plus_carry_equals_bucket": true,
+  "shares_equal_within_one_micro": true,
+  "all_checks_pass": true
+ },
+ "sources": [
+  {
+   "name": "recipients-small.json",
+   "sha256": "a455efade5920648c7d4cfc41ee902b5bcafe8d917f405394fbef14556fd66bb",
+   "bytes": 855
+  },
+  {
+   "name": "policy.json",
+   "sha256": "89ee19655b70340996f26c41cef94372a14b5b99b30387dae30359a9f05ec19e",
+   "bytes": 756
+  }
+ ],
+ "credit": "Built by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)",
+ "license": "GPL-3.0-or-later",
+ "ledger_sha256": "b26114ee7c82f69720b61e3e872a6ceaf8e9b907758453d07575e12b2a6de299"
+}

@@ -1,0 +1,15 @@
+{
+ "artists": [
+  {"slug": "alaska-x-subcult", "name": "Alaska", "ens": "alaska-x-subcult.artists.example.eth",
+   "addr": "0x1111111111111111111111111111111111111111", "state": "holder", "agents": 2},
+  {"slug": "dj-chalk", "name": "DJ Chalk", "ens": "dj-chalk.artists.example.eth",
+   "addr": "0x2222222222222222222222222222222222222222", "state": "holder", "agents": 1,
+   "carry_in_micro": 777},
+  {"slug": "nidhi-harihar", "name": "Nidhi Harihar", "ens": "nidhi-harihar.artists.example.eth",
+   "addr": null, "state": "holder", "agents": 0},
+  {"slug": "shaka", "name": "Shaka Lei Kaumaka", "ens": "shaka.artists.example.eth",
+   "addr": "0x3333333333333333333333333333333333333333", "state": "holder", "agents": 2},
+  {"slug": "vedz", "name": "Vedz", "ens": "vedz.artists.example.eth",
+   "addr": null, "state": "signed_offchain", "agents": 0}
+ ]
+}

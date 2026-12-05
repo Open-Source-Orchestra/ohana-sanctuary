@@ -1,0 +1,12 @@
+{
+  "slug": "jokufr",
+  "parent": "example-owner",
+  "tree_root": "example-owner",
+  "born": "2026-12-03",
+  "forked_from": null,
+  "forks": [],
+  "lineage": [
+    "example-owner",
+    "jokufr"
+  ]
+}
