@@ -9,7 +9,7 @@
 //     KEY_TYPE=ecdsa            (optional: ecdsa | ed25519 | der; default ecdsa — the ʻohana's testnet accounts are ECDSA; DER is auto-detected from the 30… prefix)
 // What is returned never leaves this process: { accountId, privateKey, keyType, scrub } — `scrub(text)` blanks every form of the key out of any string before it is shown or logged.
 // The key's own format (DER vs raw hex, ECDSA vs Ed25519) follows the SDK's PrivateKey.fromStringDer / fromStringECDSA / fromStringED25519:
-//   https://docs.hedera.com/hedera/sdks-and-apis/sdks/keys/generate-a-new-key-pair (also [private], "PrivateKey.fromString…").
+//   https://docs.hedera.com/hedera/sdks-and-apis/sdks/keys/generate-a-new-key-pair (the docs' llms-full.txt, "PrivateKey.fromString…").
 import { fstatSync, lstatSync, openSync, readFileSync, closeSync, constants } from 'node:fs';
 import { AnchorError } from './envelope.mjs';
 

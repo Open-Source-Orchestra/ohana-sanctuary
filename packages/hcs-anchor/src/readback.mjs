@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // The read half, keyless: a public mirror node hands anyone the bytes, the sequence number and the consensus timestamp of every message of a topic.
 //   GET {mirror}/api/v1/topics/{topicId}/messages?limit=100&order=desc   → { messages: [{ sequence_number, consensus_timestamp, payer_account_id, running_hash, message (base64) }], links: { next } }
-//   source: https://docs.hedera.com/api-reference/topics/list-topic-messages-by-id (the mirror node REST API; also in [private])
+//   source: https://docs.hedera.com/api-reference/topics/list-topic-messages-by-id (the mirror node REST API; also in the docs' llms-full.txt)
 //   hosts:  https://docs.hedera.com/hedera/sdks-and-apis/rest-api — "Hedera operates a free/public mirror node for testing and development" (mainnet.mirrornode.hedera.com · testnet.mirrornode.hedera.com · previewnet.mirrornode.hedera.com)
 // Verdicts: ANCHORED · AMBIGUOUS (two anchors for one digest) · NOT_FOUND (the WHOLE topic was read) · NOT_FOUND_IN_WINDOW (the page cap stopped the scan: never "not anchored"
 // over an unscanned topic — a status never says more than its proof, law L6) · MIRRORS_DISAGREE (a second mirror answered differently). Honest failures THROW (AnchorError).
