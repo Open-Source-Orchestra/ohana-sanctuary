@@ -1,0 +1,445 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+// tools/swarm-x402.mjs — the steward pays rent for its own memory (a Swarm stamp + one upload over x402, USDC on Base), judged OFFLINE against a fake
+// gateway on loopback that fails closed (helpers/fake-swarm-gateway.mjs). Synthetic payer keys made in code; a fetch that refuses every non-loopback host;
+// every safety rule has a mutation twin (a throw-away copy with ONE line broken must turn the same scenario around).
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, symlinkSync, statSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { keccak256 } from '../src/keccak.mjs';
+import { bytesToHex, bigIntToBytes, utf8, hexToBytes } from '../src/bytes.mjs';
+import { recoverAddress, mulBase, HALF_N, N } from '../src/secp256k1.mjs';
+import { makeAuthorization, toWirePayload } from '../src/x402.mjs';
+import { buildTransferWithAuthorizationTypedData } from '../src/eip712.mjs';
+import { makeFakeWorld, LIVE } from './helpers/fake-swarm-gateway.mjs';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const TOOL = join(REPO, 'tools/swarm-x402.mjs');
+const tool = await import(pathToFileURL(TOOL).href);
+const { createPayer, rfc6979, signDigestWith } = await import(pathToFileURL(join(REPO, 'tools/lib/payer-signer.mjs')).href);
+
+const T0 = Date.UTC(2026, 11, 6, 3, 0, 0); // a fixed clock: 6 Dec 2026 03:00Z
+const keyFor = (seed) => bytesToHex(keccak256(utf8('swarm-x402 test · synthetic · nobody owns this key · ' + seed)));
+const LOOP = /^http:\/\/127\.0\.0\.1:\d+(?:\/|$)/;
+
+/** a fresh world per scenario: fake gateway + reader + rpc, a temp dir with a synthetic 0600 key, a fixed clock, a fetch that refuses the outside world */
+async function world(seed = 'payer') {
+  const clock = { ms: T0 };
+  const w = await makeFakeWorld({ now: () => Math.floor(clock.ms / 1000) });
+  const dir = mkdtempSync(join(tmpdir(), 'ohana-swarm-x402-'));
+  const keyFile = join(dir, 'payer.key');
+  const keyHex = keyFor(seed);
+  writeFileSync(keyFile, keyHex + '\n', { mode: 0o600 });
+  chmodSync(keyFile, 0o600);
+  const outside = [];
+  const fetchGuard = (url, init) => { if (!LOOP.test(String(url))) { outside.push(String(url)); return Promise.reject(new Error('the test refuses the network')); } return fetch(url, init); };
+  const env = { OHANA_MAINNET: '1', OHANA_X402_KEY_FILE: keyFile };
+  const run = async (argv, { mod = tool, envOver } = {}) => {
+    const lines = [];
+    const code = await mod.main({ argv, env: envOver ?? env, fetch: fetchGuard, out: (s) => lines.push(s), now: () => new Date(clock.ms) });
+    return { code, text: lines.join('\n') };
+  };
+  const ledgerPath = join(dir, tool.LEDGER_NAME);
+  const ledger = () => (existsSync(ledgerPath) ? readFileSync(ledgerPath, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const stampArgs = (extra = []) => ['stamp', '--depth', '18', '--hours', '720', '--max-usd', '1', '--i-mean-mainnet', '--gateway', w.gateway, ...extra];
+  const done = async () => { await w.close(); rmSync(dir, { recursive: true, force: true }); assert.deepEqual(outside, [], 'nothing left this machine'); };
+  return { w, clock, dir, keyFile, keyHex, env, run, ledger, ledgerPath, stampArgs, done, payerAddress: createPayer(keyHex).address };
+}
+
+/** a throw-away copy of a module with ONE line broken, its relative imports pointed back at the repo */
+async function twin(srcPath, from, to) {
+  const text = readFileSync(srcPath, 'utf8');
+  assert.equal(text.split(from).length, 2, `mutation anchor must appear exactly once: ${from}`);
+  const base = pathToFileURL(dirname(srcPath)).href + '/';
+  const fixed = text.replace(from, to).replace(/from '(\.\.?\/[^']+)'/g, (_, rel) => `from '${new URL(rel, base).href}'`);
+  const d = mkdtempSync(join(tmpdir(), 'ohana-swarm-x402-twin-'));
+  const p = join(d, 'twin.mjs');
+  writeFileSync(p, fixed);
+  try { return await import(pathToFileURL(p).href); } finally { rmSync(d, { recursive: true, force: true }); }
+}
+
+describe('swarm-x402 · the payer signer (RFC 6979 on the kit\'s own curve)', () => {
+  it('reproduces the widely published RFC 6979 secp256k1 vector byte for byte (key 1, sha256("Satoshi Nakamoto"))', () => {
+    const h = new Uint8Array(createHash('sha256').update('Satoshi Nakamoto').digest());
+    assert.equal(rfc6979(1n, h).next().value.toString(16), '8f8a276c19f4149656b280621e358cce24f5f52542772691ee69063b74f15d15');
+    assert.equal(signDigestWith(1n, h).slice(0, 130), '0x934b1ea10a4b3c1757e2b0c017d0b6143ce3c9a7e6a4a49860d7a6ab210ee3d82442ce9d2b916064108014783e923ec36b49743e2ffa1c4496f01a512aafd9e5');
+  });
+
+  it('every signature recovers to the payer with the kit\'s ecrecover, is low-s, deterministic, and differs per digest (40 digests)', () => {
+    const p = createPayer(keyFor('signer'));
+    const sigs = new Set();
+    for (let i = 0; i < 40; i++) {
+      const h = keccak256(utf8('digest ' + i));
+      const s = p.signDigest(h);
+      assert.equal(s, p.signDigest(h), 'deterministic');
+      assert.equal(recoverAddress(h, s, { strictLowS: true }).toLowerCase(), p.address.toLowerCase());
+      assert.ok(BigInt('0x' + s.slice(66, 130)) <= HALF_N, 'low-s');
+      sigs.add(s);
+    }
+    assert.equal(sigs.size, 40);
+    assert.throws(() => createPayer('0x' + '00'.repeat(32)), /out of range/);
+    assert.throws(() => createPayer('0x' + N.toString(16)), /out of range/);
+    assert.throws(() => createPayer('not a key'), /content is not shown/);
+  });
+
+  const openssl = spawnSync('openssl', ['version'], { encoding: 'utf8' });
+  it('an independent judge, OpenSSL, verifies the signatures over the raw digests (secp256k1, pkeyutl -verify)', { skip: openssl.status === 0 ? false : 'openssl is not installed here: the second judge is skipped visibly' }, () => {
+    const d = mkdtempSync(join(tmpdir(), 'ohana-swarm-x402-ossl-'));
+    try {
+      const k = keyFor('openssl');
+      const p = createPayer(k);
+      for (let i = 0; i < 3; i++) {
+        const h = keccak256(utf8('openssl ' + i));
+        const sig = p.signDigest(h);
+        const r = hexToBytes('0x' + sig.slice(2, 66)); const s = hexToBytes('0x' + sig.slice(66, 130));
+        const int = (b) => { let x = Buffer.from(b); while (x.length > 1 && x[0] === 0 && !(x[1] & 0x80)) x = x.subarray(1); if (x[0] & 0x80) x = Buffer.concat([Buffer.of(0), x]); return Buffer.concat([Buffer.of(0x02, x.length), x]); };
+        const body = Buffer.concat([int(r), int(s)]);
+        writeFileSync(join(d, 'sig.der'), Buffer.concat([Buffer.of(0x30, body.length), body]));
+        writeFileSync(join(d, 'digest.bin'), Buffer.from(h));
+        const pub = derivePubSpki(k);
+        writeFileSync(join(d, 'pub.der'), pub);
+        const v = spawnSync('openssl', ['pkeyutl', '-verify', '-pubin', '-keyform', 'DER', '-inkey', join(d, 'pub.der'), '-in', join(d, 'digest.bin'), '-sigfile', join(d, 'sig.der')], { encoding: 'utf8' });
+        assert.match(v.stdout + v.stderr, /Signature Verified Successfully/, 'openssl verdict');
+        // and a flipped digest is refused by the same judge (the judge is not vacuous)
+        writeFileSync(join(d, 'digest.bin'), Buffer.from(keccak256(utf8('another digest'))));
+        const bad = spawnSync('openssl', ['pkeyutl', '-verify', '-pubin', '-keyform', 'DER', '-inkey', join(d, 'pub.der'), '-in', join(d, 'digest.bin'), '-sigfile', join(d, 'sig.der')], { encoding: 'utf8' });
+        assert.doesNotMatch(bad.stdout, /Signature Verified Successfully/);
+      }
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+});
+
+/** SPKI DER of a synthetic test key's public point (uncompressed), for the OpenSSL judge: the fixed SPKI prefix of id-ecPublicKey + secp256k1, then 04‖x‖y */
+function derivePubSpki(keyHex) {
+  const P = mulBase(BigInt(keyHex));
+  return Buffer.concat([Buffer.from('3056301006072a8648ce3d020106052b8104000a034200', 'hex'), Buffer.of(4), Buffer.from(bigIntToBytes(P.x, 32)), Buffer.from(bigIntToBytes(P.y, 32))]);
+}
+
+describe('swarm-x402 · reads (no key, no signature)', () => {
+  it('quote: pricing + the 402 of an unpaid stamp request, every pin ✓, $0.917462 for depth 18 · 720 h; no key read, no ledger', async () => {
+    const W = await world();
+    try {
+      const r = await W.run(['quote', '--depth', '18', '--hours', '720', '--gateway', W.w.gateway], { envOver: {} });
+      assert.equal(r.code, 0, r.text);
+      assert.match(r.text, /917462 USDC units = \$0\.917462/);
+      assert.match(r.text, /✓ payTo is the gateway's pinned address/);
+      assert.doesNotMatch(r.text, /✗/);
+      assert.match(r.text, /machines of the ʻohana/);
+      assert.equal(W.w.state.requests.filter((q) => q.paid).length, 0);
+      assert.equal(existsSync(W.ledgerPath), false);
+    } finally { await W.done(); }
+  });
+
+  it('quote: a 402 that pays anyone else, in another asset, on another network, under another domain, for more than $2, for longer, for another resource, or whose v2 header disagrees → ✗ and exit 3', async () => {
+    for (const [mode, re] of [['evil-payto', /✗ payTo/], ['evil-asset', /✗ asset/], ['evil-network', /✗ exactly one "exact" offer on base/], ['evil-domain', /✗ EIP-712 domain/], ['evil-amount', /✗ \$5\.000000 is within the hard cap/], ['evil-timeout', /✗ maxTimeoutSeconds 3600/], ['evil-resource', /✗ the resource is the request we made/], ['v2-mismatch', /✗ the v2 payment-required header/]]) {
+      const W = await world();
+      try {
+        W.w.state.mode = mode;
+        const r = await W.run(['quote', '--depth', '18', '--hours', '720', '--gateway', W.w.gateway], { envOver: {} });
+        assert.equal(r.code, 3, mode + '\n' + r.text);
+        assert.match(r.text, re, mode);
+      } finally { await W.done(); }
+    }
+  });
+});
+
+describe('swarm-x402 · paying (synthetic key, loopback fake, nothing real)', () => {
+  it('stamp: 402 → one signed EIP-3009 authorization the FAKE verifies by recovering the signer → 201; the receipt names amount, payTo, nonce, tx and batch; the key is never printed', async () => {
+    const W = await world();
+    try {
+      const r = await W.run(W.stampArgs());
+      assert.equal(r.code, 0, r.text);
+      assert.equal(W.w.state.settlements.length, 1);
+      const s = W.w.state.settlements[0];
+      assert.equal(s.from.toLowerCase(), W.payerAddress.toLowerCase(), 'the fake recovered our payer');
+      assert.equal(s.to.toLowerCase(), LIVE.payTo.toLowerCase());
+      assert.equal(s.value, 917462n);
+      const rows = W.ledger();
+      assert.deepEqual(rows.map((x) => x.status), ['sent', 'settled'], 'the intent is on disk before the paid request, the receipt after');
+      const last = rows[1];
+      assert.equal(last.amount_atomic, '917462');
+      assert.equal(last.pay_to, LIVE.payTo);
+      assert.equal(last.tx, s.tx);
+      assert.match(last.batch_id, /^[0-9a-f]{64}$/);
+      assert.equal(last.nonce, s.nonce);
+      assert.ok(Number(last.valid_before) - T0 / 1000 <= 300 && Number(last.valid_before) - T0 / 1000 >= 120);
+      assert.match(r.text, /receipt: /);
+      assert.match(r.text, /the wallet would say: transferWithAuthorization \$0\.917462 USDC on Base/);
+      const keyBody = W.keyHex.slice(2).toLowerCase();
+      assert.ok(!r.text.toLowerCase().includes(keyBody) && !readFileSync(W.ledgerPath, 'utf8').toLowerCase().includes(keyBody), 'the key never leaves its file');
+      assert.equal(statSync(W.ledgerPath).mode & 0o777, 0o600, 'the ledger is 0600');
+    } finally { await W.done(); }
+  });
+
+  it('upload: multipart field `file` after a paid stamp → a reference; verify reads it back through ANOTHER gateway byte-exact; a tampered read fails; the paid gateway is refused as the judge', async () => {
+    const W = await world();
+    try {
+      assert.equal((await W.run(W.stampArgs())).code, 0);
+      const batch = W.ledger().at(-1).batch_id;
+      assert.equal((await W.run(['check', '--stamp', batch, '--gateway', W.w.gateway], { envOver: {} })).code, 0);
+      assert.equal((await W.run(['check', '--stamp', 'ab'.repeat(32), '--gateway', W.w.gateway], { envOver: {} })).code, 1);
+      const file = join(W.dir, 'capsule.bin');
+      const bytes = randomBytes(4096);
+      writeFileSync(file, bytes);
+      const up = await W.run(['upload', '--stamp', batch, '--file', file, '--max-usd', '0.05', '--i-mean-mainnet', '--gateway', W.w.gateway]);
+      assert.equal(up.code, 0, up.text);
+      const ref = W.ledger().at(-1).reference;
+      assert.match(ref, /^[0-9a-f]{64}$/);
+      assert.equal(W.w.state.settlements.length, 2);
+      const sha = createHash('sha256').update(bytes).digest('hex');
+      const v = await W.run(['verify', '--ref', ref, '--sha256', sha, '--reader', W.w.reader], { envOver: {} });
+      assert.equal(v.code, 0, v.text);
+      W.w.state.mode = 'tamper';
+      assert.equal((await W.run(['verify', '--ref', ref, '--sha256', sha, '--reader', W.w.reader], { envOver: {} })).code, 1);
+      assert.equal((await W.run(['verify', '--ref', ref, '--sha256', sha, '--reader', tool.PINS.gateway], { envOver: {} })).code, 3);
+    } finally { await W.done(); }
+  });
+
+  it('the mainnet double lock: without OHANA_MAINNET=1 or without --i-mean-mainnet nothing is read or sent (exit 3, zero requests, no ledger)', async () => {
+    const W = await world();
+    try {
+      assert.equal((await W.run(W.stampArgs(), { envOver: { OHANA_X402_KEY_FILE: W.keyFile } })).code, 3);
+      assert.equal((await W.run(W.stampArgs().filter((a) => a !== '--i-mean-mainnet'))).code, 3);
+      assert.equal((await W.run(W.stampArgs(), { envOver: { OHANA_MAINNET: 'yes', OHANA_X402_KEY_FILE: W.keyFile } })).code, 3);
+      assert.equal(W.w.state.requests.length, 0);
+      assert.equal(existsSync(W.ledgerPath), false);
+    } finally { await W.done(); }
+  });
+
+  it('law L2: a key in argv is refused and never echoed; a key file readable by others, a link, or a missing env name is refused before the network', async () => {
+    const W = await world();
+    try {
+      const k = W.keyHex;
+      for (const argv of [['stamp', k], ['quote', '--depth', k], ['stamp', '--key=' + k], ['stamp', '--private-key', k]]) {
+        const r = await W.run(argv);
+        assert.equal(r.code, 3, argv.join(' '));
+        assert.ok(!r.text.includes(k.slice(2)), 'never echoed');
+      }
+      chmodSync(W.keyFile, 0o644);
+      assert.equal((await W.run(W.stampArgs())).code, 3);
+      chmodSync(W.keyFile, 0o600);
+      const link = join(W.dir, 'link.key'); symlinkSync(W.keyFile, link);
+      assert.equal((await W.run(W.stampArgs(), { envOver: { OHANA_MAINNET: '1', OHANA_X402_KEY_FILE: link } })).code, 3);
+      assert.equal((await W.run(W.stampArgs(), { envOver: { OHANA_MAINNET: '1' } })).code, 3);
+      assert.equal(W.w.state.requests.length, 0);
+    } finally { await W.done(); }
+  });
+
+  it('caps in code: above --max-usd, a --max-usd above $2, and a day past $5 are refused with nothing signed; the next UTC day is a new day', async () => {
+    const W = await world();
+    try {
+      const half = await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '0.5', '--i-mean-mainnet', '--gateway', W.w.gateway]);
+      assert.equal(half.code, 3, half.text);
+      assert.match(half.text, /✗ \$0\.917462 is within --max-usd \$0\.500000/);
+      assert.equal((await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '3', '--i-mean-mainnet', '--gateway', W.w.gateway])).code, 3);
+      assert.equal(W.w.state.requests.filter((q) => q.paid).length, 0);
+      for (let i = 0; i < 5; i++) assert.equal((await W.run(W.stampArgs())).code, 0, 'payment ' + (i + 1));
+      const sixth = await W.run(W.stampArgs());
+      assert.equal(sixth.code, 3, sixth.text);
+      assert.match(sixth.text, /would take today past \$5\.000000/);
+      assert.equal(W.w.state.settlements.length, 5);
+      W.clock.ms += 24 * 3600 * 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 0, 'a new UTC day');
+    } finally { await W.done(); }
+  });
+
+  it('a PAUSE file next to the key stops every command, reads included, before the network', async () => {
+    const W = await world();
+    try {
+      writeFileSync(join(W.dir, 'PAUSE'), 'stop\n');
+      assert.equal((await W.run(W.stampArgs())).code, 3);
+      assert.equal((await W.run(['quote', '--depth', '18', '--hours', '720', '--gateway', W.w.gateway])).code, 3);
+      assert.equal(W.w.state.requests.length, 0);
+    } finally { await W.done(); }
+  });
+
+  it('every pin, on the paying path: a doctored 402 is refused before a signature exists (no paid request, no ledger line)', async () => {
+    for (const mode of ['evil-payto', 'evil-asset', 'evil-network', 'evil-domain', 'evil-amount', 'evil-timeout', 'evil-resource', 'v2-mismatch']) {
+      const W = await world();
+      try {
+        W.w.state.mode = mode;
+        const r = await W.run(['stamp', '--depth', '18', '--hours', '720', '--max-usd', '2', '--i-mean-mainnet', '--gateway', W.w.gateway]);
+        assert.equal(r.code, 3, mode + '\n' + r.text);
+        assert.equal(W.w.state.requests.filter((q) => q.paid).length, 0, mode);
+        assert.equal(existsSync(W.ledgerPath), false, mode);
+      } finally { await W.done(); }
+    }
+  });
+
+  it('the gateway\'s own refusals: 429 DAILY_SPEND_BUDGET_EXHAUSTED and 400 STAMP_COST_EXCEEDS_LIMIT → exit 4, "refused", nothing settled, still counted until resolved', async () => {
+    for (const [mode, code] of [['budget429', 'DAILY_SPEND_BUDGET_EXHAUSTED'], ['cost400', 'STAMP_COST_EXCEEDS_LIMIT']]) {
+      const W = await world();
+      try {
+        W.w.state.mode = mode;
+        const r = await W.run(W.stampArgs());
+        assert.equal(r.code, 4, r.text);
+        assert.equal(W.w.state.settlements.length, 0);
+        const last = W.ledger().at(-1);
+        assert.equal(last.status, 'refused'); assert.equal(last.code, code);
+        assert.equal(tool.spentOn(W.ledger(), '2026-12-06'), 917462n, 'counted (fail closed) until the chain says otherwise');
+        W.clock.ms += 6 * 60 * 1000; // past validBefore
+        assert.equal((await W.run(['resolve', '--nonce', last.nonce, '--rpc', W.w.rpc])).code, 0);
+        assert.equal(W.ledger().at(-1).status, 'expired-unused');
+        assert.equal(tool.spentOn(W.ledger(), '2026-12-06'), 0n);
+      } finally { await W.done(); }
+    }
+  });
+
+  it('an UNKNOWN outcome (502 PAYMENT_SETTLEMENT_UNKNOWN, or a 2xx without X-PAYMENT-RESPONSE) stops every later payment until resolve reads authorizationState on chain', async () => {
+    for (const mode of ['unknown502', 'noproof']) {
+      const W = await world();
+      try {
+        W.w.state.mode = mode;
+        const r = await W.run(W.stampArgs());
+        assert.equal(r.code, 5, r.text);
+        assert.match(r.text, /Do not pay again|outcome UNKNOWN/);
+        assert.equal(W.ledger().at(-1).status, 'unknown');
+        W.w.state.mode = '';
+        const before = W.w.state.requests.length;
+        const again = await W.run(W.stampArgs());
+        assert.equal(again.code, 5, again.text);
+        assert.equal(W.w.state.requests.length, before, 'refused before the network');
+        const nonce = W.ledger().at(-1).nonce;
+        const res = await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpc]);
+        assert.equal(res.code, 0, res.text);
+        assert.match(res.text, /USED \(the payment moved\)/);
+        assert.match(W.ledger().at(-1).status, /^(?:used-onchain|settled)$/);
+        assert.equal((await W.run(W.stampArgs())).code, 0, 'resolved: paying is allowed again');
+      } finally { await W.done(); }
+    }
+  });
+
+  it('resolve: a nonce the chain has NOT used is still spendable until validBefore (exit 5, keep waiting); after it, "expired-unused" releases the day', async () => {
+    const W = await world();
+    try {
+      W.w.state.mode = 'budget429';
+      await W.run(W.stampArgs());
+      const nonce = W.ledger().at(-1).nonce;
+      W.w.state.chainUsed.delete(nonce);
+      const early = await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpc]);
+      assert.equal(early.code, 5, early.text);
+      W.clock.ms += 301 * 1000;
+      assert.equal((await W.run(['resolve', '--nonce', nonce, '--rpc', W.w.rpc])).code, 0);
+      assert.equal(W.ledger().at(-1).status, 'expired-unused');
+      const l = await W.run(['ledger']);
+      assert.match(l.text, /counted \$0\.000000 of \$5\.000000/);
+    } finally { await W.done(); }
+  });
+});
+
+describe('swarm-x402 · the fake gateway fails closed (it must refuse what the real one refuses)', () => {
+  /** craft an X-PAYMENT by hand with the kit's helpers; `tweak` breaks one thing */
+  function craft({ key, offer, nowSec, tweak = {} }) {
+    const p = createPayer(key);
+    const auth = makeAuthorization({ from: tweak.from || p.address, to: tweak.to || offer.payTo, amount: tweak.amount || offer.maxAmountRequired, nowSec: tweak.nowSec ?? nowSec, timeoutSec: tweak.timeoutSec ?? 300, nonce: tweak.nonce || bytesToHex(randomBytes(32)) });
+    if (tweak.validAfter) auth.validAfter = tweak.validAfter;
+    const domain = { name: 'USD Coin', version: '2', chainId: tweak.chainId || 8453, verifyingContract: LIVE.asset };
+    const signer = tweak.signerKey ? createPayer(tweak.signerKey) : p;
+    const signature = signer.signTypedData(buildTransferWithAuthorizationTypedData({ domain, message: auth }));
+    const payload = toWirePayload({ version: 1, v1Network: tweak.network || 'base', authorization: auth, signature });
+    return { header: Buffer.from(JSON.stringify(payload)).toString('base64'), auth };
+  }
+  const post = (W, header) => fetch(W.w.gateway + '/api/v1/stamps/', { method: 'POST', headers: { 'content-type': 'application/json', ...(header ? { 'x-payment': header } : {}) }, body: JSON.stringify({ depth: 18, duration_hours: 720 }) });
+
+  it('refuses a forged signer, the wrong payee, amount, chain or network, an authorization that expires too soon or is not valid yet, and a replayed nonce; accepts the honest one once', async () => {
+    const W = await world();
+    try {
+      const offer = (await (await post(W)).json()).accepts[0];
+      const nowSec = T0 / 1000;
+      const key = keyFor('fake-judge');
+      const cases = {
+        'forged signer': { signerKey: keyFor('someone else') },
+        'wrong payee': { to: '0x000000000000000000000000000000000000dEaD' },
+        'wrong amount': { amount: '1' },
+        'wrong chain in the domain': { chainId: 84532 },
+        'wrong network': { network: 'base-sepolia' },
+        'expires too soon': { timeoutSec: 60 },
+        'lives too long': { timeoutSec: 3600 },
+        'not valid yet': { validAfter: String(T0 / 1000 + 60) },
+      };
+      for (const [name, tweak] of Object.entries(cases)) {
+        const res = await post(W, craft({ key, offer, nowSec, tweak }).header);
+        assert.equal(res.status, 402, name);
+      }
+      const honest = craft({ key, offer, nowSec });
+      assert.equal((await post(W, honest.header)).status, 201);
+      assert.equal((await post(W, honest.header)).status, 402, 'replayed nonce');
+      assert.equal(W.w.state.settlements.length, 1);
+      const raw = await fetch(W.w.gateway + '/api/v1/data/?stamp_id=' + 'ab'.repeat(32) + '&content_type=text/plain', { method: 'POST', body: 'raw bytes' });
+      assert.equal(raw.status, 422, 'a raw body is not a multipart field `file`');
+    } finally { await W.done(); }
+  });
+
+  it('MUTATION (the fake): with its signature check switched off, the same forged payment is accepted — so the check above is what refuses it', async () => {
+    const W = await world();
+    try {
+      const offer = (await (await post(W)).json()).accepts[0];
+      W.w.state.noVerify = true;
+      const res = await post(W, craft({ key: keyFor('fake-judge'), offer, nowSec: T0 / 1000, tweak: { signerKey: keyFor('someone else') } }).header);
+      assert.equal(res.status, 201);
+    } finally { await W.done(); }
+  });
+});
+
+describe('swarm-x402 · MUTATION twins of the tool (one line broken → the same scenario turns around)', () => {
+  const T = (from, to) => twin(TOOL, from, to);
+
+  it('payTo pin removed → a 402 that pays a stranger is paid', async () => {
+    const m = await T("c(same(entry.payTo, PINS.payTo) && isAddress(entry.payTo)", 'c(isAddress(entry.payTo)');
+    const W = await world();
+    try {
+      W.w.state.mode = 'evil-payto';
+      assert.equal((await W.run(W.stampArgs())).code, 3, 'the real tool refuses');
+      const r = await W.run(W.stampArgs(), { mod: m });
+      assert.notEqual(r.code, 3, 'the twin signs: ' + r.text);
+      assert.equal(W.w.state.requests.filter((q) => q.paid).length, 1);
+    } finally { await W.done(); }
+  });
+
+  it('per-payment cap removed → a payment above --max-usd is signed', async () => {
+    const m = await T('if (capAtomic !== undefined) c(amt <= capAtomic,', 'if (capAtomic !== undefined) c(true,');
+    const W = await world();
+    try {
+      const args = ['stamp', '--depth', '18', '--hours', '720', '--max-usd', '0.5', '--i-mean-mainnet', '--gateway', W.w.gateway];
+      assert.equal((await W.run(args)).code, 3);
+      assert.equal((await W.run(args, { mod: m })).code, 0);
+    } finally { await W.done(); }
+  });
+
+  it('daily cap removed → the sixth $0.92 payment of a day is signed', async () => {
+    const m = await T('if (spent + j.amount > DAILY_MAX_ATOMIC)', 'if (false)');
+    const W = await world();
+    try {
+      for (let i = 0; i < 5; i++) await W.run(W.stampArgs());
+      assert.equal((await W.run(W.stampArgs())).code, 3);
+      assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0);
+    } finally { await W.done(); }
+  });
+
+  it('unknown-outcome stop removed → a new payment goes out while an earlier one is unresolved', async () => {
+    const m = await T('if (open.length) throw', 'if (false) throw');
+    const W = await world();
+    try {
+      W.w.state.mode = 'unknown502';
+      await W.run(W.stampArgs());
+      W.w.state.mode = '';
+      assert.equal((await W.run(W.stampArgs())).code, 5);
+      assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0);
+    } finally { await W.done(); }
+  });
+
+  it('mainnet double lock weakened → a payment goes out without OHANA_MAINNET=1', async () => {
+    const m = await T("ctx.env.OHANA_MAINNET === '1'", 'true');
+    const W = await world();
+    try {
+      const env = { OHANA_X402_KEY_FILE: W.keyFile };
+      assert.equal((await W.run(W.stampArgs(), { envOver: env })).code, 3);
+      assert.equal((await W.run(W.stampArgs(), { envOver: env, mod: m })).code, 0);
+    } finally { await W.done(); }
+  });
+});
