@@ -14,7 +14,7 @@ Read-only census. Three sources, in order of authority:
    An address alone is not membership: a wildcard resolver can answer for a name
    that is not registered. So `holder = registered AND resolves`.
 
-2. **The fork registry** `[private]` — the
+2. **The fork registry** (`--registry <path>`, the signed-consent list the owner keeps) — the
    signed-consent list. An artist only appears there after signing with their
    own key. Today it is empty, and that is a fact, not a bug.
 

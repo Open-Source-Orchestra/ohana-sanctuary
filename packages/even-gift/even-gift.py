@@ -65,7 +65,7 @@ MEMBERSHIP_FILTERS = {
 def file_fingerprint(path):
     """Pin an input file by name + content hash, never by absolute path.
 
-    A ledger that carries [private] in it can only be reproduced on one
+    A ledger that carries an absolute path of one machine in it can only be reproduced on one
     machine. A ledger that carries the sha256 of its inputs can be reproduced
     anywhere the same bytes exist.
     """

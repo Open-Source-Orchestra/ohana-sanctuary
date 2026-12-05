@@ -48,7 +48,7 @@ RPCS = [
 UNIVERSAL_RESOLVER = "0xE4Acdd618deED4e6d2f03b9bf62dc6118FC9A4da"
 # legacy ENS registry — kept for the sanity check (it does NOT know v2 names)
 LEGACY_REGISTRY = "0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e"
-# ENSv2 ETHRegistry (live on mainnet since 27 Oct 2026 per [private])
+# ENSv2 ETHRegistry — address as the ʻohana recorded it on 8 Nov 2026 (live on mainnet since 27 Oct 2026); verify against the ENS documentation (https://docs.ens.domains/) before relying on it
 ENSV2_ETH_REGISTRY = "0xf60aba43e1f7f3dab1186ff03b561401c9df85e2"
 
 SEL_RESOLVE = keccak256(b"resolve(bytes,bytes)")[:4]
