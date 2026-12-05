@@ -1,5 +1,5 @@
 {
-  "slug": "jokufr",
+  "slug": "kujo",
   "parent": "example-owner",
   "tree_root": "example-owner",
   "born": "2026-12-03",
@@ -7,6 +7,6 @@
   "forks": [],
   "lineage": [
     "example-owner",
-    "jokufr"
+    "kujo"
   ]
 }

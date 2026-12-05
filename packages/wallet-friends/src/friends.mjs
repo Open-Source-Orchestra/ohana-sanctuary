@@ -7,7 +7,7 @@
 // a page may instead ship art/friends.css + art/picker.css itself and keep that id so nothing is injected. L7: a non-decorative friend is an
 // image with a name that says what it is — a drawing made by machines of the ʻohana.
 import { ART, FRIENDS_CSS, PICKER_CSS } from './art.mjs';
-import { mountFox } from '../art/jokufr/fox.js';
+import { mountFox } from '../art/kujo/fox.js';
 
 export const STATES = Object.freeze(['idle', 'wave', 'cheer', 'shield']);
 export const STYLE_ID = 'wf-style';
@@ -24,7 +24,7 @@ export function ensureStyle(doc) {
   return true;
 }
 
-export const hasArt = (id) => id === 'jokufr' || Object.prototype.hasOwnProperty.call(ART, id);
+export const hasArt = (id) => id === 'kujo' || Object.prototype.hasOwnProperty.call(ART, id);
 
 /**
  * @param {Element} el          container (the friend is appended, in flow)
@@ -39,7 +39,7 @@ export function mountFriend(el, id, o = {}) {
   const f = (o.manifest && o.manifest.friends && o.manifest.friends[id]) || null;
   const label = f ? `${f.name}, ${f.kind} — ${MACHINE_LINE}` : `${id} — ${MACHINE_LINE}`;
 
-  if (id === 'jokufr') {
+  if (id === 'kujo') {
     // the fox as drawn (3 Dec 2026): its own states idle · talk · cheer · shield; wave is its talk
     const fox = mountFox(el, { size, state: o.state === 'wave' ? 'talk' : (o.state || 'idle'), decorative });
     if (!decorative) { fox.svg.setAttribute('aria-label', label); fox.element.setAttribute('tabindex', '0'); }

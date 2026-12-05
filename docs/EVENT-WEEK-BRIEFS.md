@@ -2,6 +2,8 @@
 <!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
 # Event week — how the AI agents were directed (5 Dec 2026 sprint)
 
+> **5 Dec 2026 10:23 BKK — the fox steward JoKuFr was renamed KuJo (Kumavis + Joseph Lubin) on Shaka's order; the text below is the record as written.**
+
 ETHGlobal's AI-assisted-build rule asks for the prompts, specs and planning artifacts, not only the output. This file is the record of the 5 Dec 2026 sprint: who was asked to do what, in the words used. The plan every lane read first is `EVENT-WEEK-SPRINT.md`. Shaka Lei Kaumaka gave the order in his own words at 07:58 BKK ("go full speed ahead … get as many agents as you need researching and building … go build our project in full. the HACK IS ON!!!"); the coordinator (the agent called sysadmin) wrote the plan and these briefs; four build agents, one reviewer and one documentation lane executed them in separate clones and branches, merged by the coordinator. All of them are machines, and say so.
 
 ## Coordinator's decisions, stated

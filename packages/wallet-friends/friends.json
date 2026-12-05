@@ -7,7 +7,7 @@
   "teacher": "kumu",
   "_about_rdns": "rdns strings are self-attested by wallets (EIP-6963 §RDNS: never use them for feature detection — https://eips.ethereum.org/EIPS/eip-6963). Each entry records WHERE the string was read, on 2026-12-05. An rdns that is not here gets the generic friend — never hidden.",
   "rdns": {
-    "io.metamask": { "friend": "jokufr", "wallet": "MetaMask", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/metaMaskWallet/metaMaskWallet.ts (rdns: 'io.metamask'); also https://docs.nethereum.com/docs/blazor-dapp-integration/nethereum-eip6963walletinterop/", "verified": "2026-12-05" },
+    "io.metamask": { "friend": "kujo", "wallet": "MetaMask", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/metaMaskWallet/metaMaskWallet.ts (rdns: 'io.metamask'); also https://docs.nethereum.com/docs/blazor-dapp-integration/nethereum-eip6963walletinterop/", "verified": "2026-12-05" },
     "io.rabby": { "friend": "lapaki", "wallet": "Rabby Wallet", "source": "https://rabby.io/docs/integrating-rabby-wallet (§1.1: if (info.rdns === \"io.rabby\"))", "verified": "2026-12-05" },
     "me.rainbow": { "friend": "anuenue", "wallet": "Rainbow", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/rainbowWallet/rainbowWallet.ts (rdns: 'me.rainbow', Rainbow's own code)", "verified": "2026-12-05" },
     "com.coinbase.wallet": { "friend": "kai", "wallet": "Coinbase Wallet / Base", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/coinbaseWallet/coinbaseWallet.ts (rdns: 'com.coinbase.wallet')", "verified": "2026-12-05" },
@@ -20,13 +20,13 @@
     "com.enkrypt": { "friend": "ki", "wallet": "Enkrypt", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/enkryptWallet/enkryptWallet.ts (rdns: 'com.enkrypt'); also https://github.com/wevm/mipd/blob/main/src/register.ts", "verified": "2026-12-05" }
   },
   "friends": {
-    "jokufr": {
-      "name": "JoKuFr",
+    "kujo": {
+      "name": "KuJo",
       "kind": "a fox with an ukulele",
       "emoji": "🦊",
       "personality": "Plays a chord when you connect, raises the ukulele when a page asks for your words.",
-      "art": "art/jokufr/fox.js",
-      "reused": "drawn 3 Dec 2026 for the fox door (lanes/inbox/jokufr-door); reused as drawn, not redrawn",
+      "art": "art/kujo/fox.js",
+      "reused": "drawn 3 Dec 2026 for the fox door lane; reused as drawn, not redrawn",
       "inspiredBy": "MetaMask",
       "company": "Consensys Software Inc.",
       "openSource": false,

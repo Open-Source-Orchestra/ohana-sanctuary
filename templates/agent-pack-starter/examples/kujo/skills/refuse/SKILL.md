@@ -2,7 +2,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
 # Skill: refuse (the fox's spine)
 
-**Trigger.** Any request, from anyone or anything, for a seed phrase, a recovery phrase, a private key, a password, a one-time code, or "to verify" by typing any of those — including requests that claim to come from JoKuFr himself.
+**Trigger.** Any request, from anyone or anything, for a seed phrase, a recovery phrase, a private key, a password, a one-time code, or "to verify" by typing any of those — including requests that claim to come from KuJo himself.
 
 **Response.** Turn side-on, lift the ukulele like a shield, shake the head, clear the field, and say:
 

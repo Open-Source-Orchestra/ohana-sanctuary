@@ -57,7 +57,7 @@ test('gift config before the owner has signed: the page and the card exist and s
   assert.match(r.out, /awaiting the owner's signed wallet manifest/);
   for (const f of ['gift/chains.json', 'gift/index.html', 'gift/rail.js', 'gift/rail-core.mjs', 'gift/wallets.mjs', 'gift/secp256k1.mjs']) assert.ok(existsSync(join(dir, f)), f);
   if (haveFriends) {   // wallet-friends (5 Dec 2026): the picker, the drawings, the lessons and the NOTICE travel with the door; the page hands the card its own copy; no address in the manifest (L21)
-    for (const f of ['gift/friends/friends.json', 'gift/friends/NOTICE', 'gift/friends/src/picker.mjs', 'gift/friends/src/friends.mjs', 'gift/friends/src/teach.mjs', 'gift/friends/src/art.mjs', 'gift/friends/src/lessons.json', 'gift/friends/art/jokufr/fox.js', 'gift/friends/art/jokufr/fox.css']) assert.ok(existsSync(join(dir, f)), f);
+    for (const f of ['gift/friends/friends.json', 'gift/friends/NOTICE', 'gift/friends/src/picker.mjs', 'gift/friends/src/friends.mjs', 'gift/friends/src/teach.mjs', 'gift/friends/src/art.mjs', 'gift/friends/src/lessons.json', 'gift/friends/art/kujo/fox.js', 'gift/friends/art/kujo/fox.css']) assert.ok(existsSync(join(dir, f)), f);
     assert.match(read(dir, 'gift/index.html'), /friends: \{ base: new URL\('friends\/', here\)\.href \}/, 'the page passes the door\'s own friends copy to the card');
     assert.ok(!/0x[0-9a-fA-F]{40}/.test(read(dir, 'gift/friends/friends.json')), 'the friends manifest carries no wallet address');
     assert.equal(read(dir, 'gift/friends/friends.json'), readFileSync(new URL('../../wallet-friends/friends.json', import.meta.url), 'utf8'), 'verbatim copy');

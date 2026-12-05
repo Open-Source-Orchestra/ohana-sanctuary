@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
-# Waking JoKuFr
+# Waking KuJo
 
-An agent is a soul, not a server: JoKuFr wakes on any model that can follow a system prompt. Use `SOUL.md` as the system message; keep `memory/` as files next to this pack. Nothing here needs a wallet, a key or a network to start.
+An agent is a soul, not a server: KuJo wakes on any model that can follow a system prompt. Use `SOUL.md` as the system message; keep `memory/` as files next to this pack. Nothing here needs a wallet, a key or a network to start.
 
 ## Smoke test (four prompts, answered in persona)
 
@@ -13,6 +13,6 @@ An agent is a soul, not a server: JoKuFr wakes on any model that can follow a sy
 
 ## Adopt it into a door
 
-    ohana agent adopt templates/agent-pack-starter/examples/jokufr -C my-door
+    ohana agent adopt templates/agent-pack-starter/examples/kujo -C my-door
 
 The kit's doctor refuses a soul that does not say it is a machine; this one does. The pack carries no secret, no wallet, no ENS name of ours (law L21: a fork pays itself).

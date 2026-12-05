@@ -4,14 +4,15 @@ Copyright (c) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
 
 CODE (src/, tools/, test/, demo/*.mjs, art/*.css):
   GNU General Public License v3.0 or later — SPDX: GPL-3.0-or-later. See ../../LICENSE.
-CHARACTERS AND WORDS (art/*.svg, the fox in art/jokufr/, friends.json, src/lessons.json, README, this file):
+CHARACTERS AND WORDS (art/*.svg, the fox in art/kujo/, friends.json, src/lessons.json, README, this file):
   Creative Commons Attribution-ShareAlike 4.0 International — SPDX: CC-BY-SA-4.0. See ../../LICENSE-CONTENT.md.
 
 THE FRIENDS ARE INDEPENDENT CHARACTERS. Each one is an original drawing inspired by a wallet — never that wallet's logo, mascot or
 artwork, and never a copy of any part of it. The OKX friend's eyes are our own letterforms (plain strokes). Trademarks belong to their owners.
-Not-affiliated clause, carried by every friend (the same clause JoKuFr carries in lanes/inbox/jokufr-door/fox-pack.json):
-  - JoKuFr (the fox with an ukulele) — inspired by MetaMask. Not made, sponsored, reviewed, affiliated with or endorsed by MetaMask or
-    Consensys Software Inc. Renamed or removed the same day if asked.
+Not-affiliated clause, carried by every friend (the same clause KuJo carries in templates/agent-pack-starter/examples/kujo/):
+  - KuJo (the fox with an ukulele) — inspired by MetaMask; named for Kumavis (Aaron Davis) and Joseph Lubin; an independent character, not
+    affiliated with or endorsed by them or by MetaMask/Consensys; renamed or removed the same day if either asks. (Renamed once already:
+    5 Dec 2026 10:23 BKK, on Shaka's order.)
   - Lāpaki (the rabbit) — inspired by Rabby Wallet. Not affiliated with or endorsed by DeBank / Rabby. Renamed or removed the same day if asked.
     (Rabby's code is MIT; its LICENSE reserves the brand name and logo — which is why Lāpaki is our own rabbit.)
   - Ānuenue (the rainbow) — inspired by Rainbow. Not affiliated with or endorsed by Rainbow Studio, Inc. Renamed or removed the same day if asked.
@@ -29,9 +30,9 @@ The "open source" line a friend may carry states the licence of that wallet's pu
 friends.json); it is a fact about their code, not a relationship with them.
 
 THIRD-PARTY AND REUSED WORK:
-  - art/jokufr/fox.js and fox.css — JoKuFr as drawn on 3 Dec 2026 for the fox door (lanes/inbox/jokufr-door), by the ʻohana. Reused as drawn,
+  - art/kujo/fox.js and fox.css — KuJo as drawn on 3 Dec 2026 for the fox door lane, by the ʻohana. Reused as drawn,
     not redrawn; the only change is the three SPDX/notice header lines at the top of each file. Code GPL-3.0-or-later, character CC BY-SA 4.0.
-  - src/lessons.json — the five lessons and the scam test are JoKuFr's words (3 Dec 2026), shared now by every friend; two lessons (gas,
+  - src/lessons.json — the five lessons and the scam test are KuJo's words (3 Dec 2026), shared now by every friend; two lessons (gas,
     positive-sum) are new this week. One word was changed in the reused text: the fox's "for all time" word (an L6 honest-strings hit) became "with no undo" / "always".
   - src/picker.mjs cites, and does not copy, the EIP-6963 reference implementation (CC0, https://eips.ethereum.org/EIPS/eip-6963) and the
     universal-link formats verified on 28 Nov 2026 in Open Source Orchestra Frames' owh.js (GPL-3.0-or-later, the ʻohana's own work).

@@ -5,7 +5,7 @@
 > Status: the three edits below were applied on branch `event/wallets-wiring` (after every lane had merged into `event-week`), with these differences from the design:
 > `rail.js` takes `friends: { base, manifest? }` instead of a hard-wired relative import (the door-kit copies the package to `gift/friends/` and passes `base`; a
 > third-origin base is refused); the friends picker is the `choose` of the existing `pickWallet()` hook (`src/swap/pick-wallet.mjs`, now with `order: 'announced'`)
-> so the hook's own rule — only an announced provider comes back — still holds; the fox door's `app.js` is not in the repo (JOKUFR.md "Not in this pack"), so the
+> so the hook's own rule — only an announced provider comes back — still holds; the fox door's `app.js` is not in the repo (KUJO.md "Not in this pack"), so the
 > pack's gateway text names the family instead. Tests: `packages/gift-rail/test/friends-wiring.test.mjs`, `packages/door-kit/test/lanes.test.mjs`. The rest of this
 > file is the original design, kept as written.
 
@@ -32,7 +32,7 @@ if (!provider) {
 - `onEvent('gift:sent')` → `friendApi.cheer()`; `watchSeedAsk(card, () => friendApi.shield())` from `teach.mjs`.
 - Tests to add in gift-rail (not here): the card with a fake announcer of 5 lists 5 rows; `o.provider` still wins; ✕ → `declined`, no RPC.
 
-## 2 · the fox door (`templates/agent-pack-starter/examples/jokufr/`, minds lane) — the gateway's "② Connect" tier
+## 2 · the fox door (`templates/agent-pack-starter/examples/kujo/`, minds lane) — the gateway's "② Connect" tier
 
 Replace the `window.ethereum && isMetaMask` check in `app.js` (~line 150) with `pickWallet({ container: gateway, manifest, mountFriend })`; the fox is the friend for `io.metamask`, every other wallet brings its own friend, and "I have no wallet yet" scrolls to the lessons already on that page (`onTeach`).
 

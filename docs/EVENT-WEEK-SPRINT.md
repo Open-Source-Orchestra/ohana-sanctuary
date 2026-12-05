@@ -2,6 +2,8 @@
 <!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
 # HACK SPRINT — ETHGlobal Agentic Markets · event-week build of ʻOhana Sanctuary
 
+> **5 Dec 2026 10:23 BKK — the fox steward JoKuFr was renamed KuJo (Kumavis + Joseph Lubin) on Shaka's order; the text below is the record as written.**
+
 > **Copied into the repository by the `docs` lane on 5 Dec 2026** so a judge can compare what was asked with what was delivered (`docs/EVENT-WEEK.md` §5). Nothing was changed except that the builders' private folder paths were replaced by the words *the builders' working folder* or by paths relative to this repository.
 **Started Sat 5 Dec 2026 01:10Z (08:10 BKK) · 3-hour autonomous sprint on Shaka's order ("the HACK IS ON") · coordinator: sysadmin 🫡 · every lane on Fable 5.1**
 
