@@ -35,7 +35,8 @@ function fakeSdk({ topicId = '0.0.777', sequence = 42n, fail = null } = {}) {
       this.set.client = client;
       if (fail) throw Object.assign(new Error(fail), { status: fail });
       const kind = this.kind;
-      return { transactionId: { toString: () => ['0.0.4242', '1700000000.000000001'].join('@') }, // the SDK's transaction id form (account id, an at-sign, seconds.nanos), joined so the source holds no address-like literal async getReceipt() { return kind === 'create' ? { status: 'SUCCESS', topicId: { toString: () => topicId } } : { status: 'SUCCESS', topicSequenceNumber: sequence, topicRunningHash: new Uint8Array([1, 2, 3]) }; } };
+      // the SDK's transaction id form (account id, an at-sign, seconds.nanos), joined so the source holds no address-like literal
+      return { transactionId: { toString: () => ['0.0.4242', '1700000000.000000001'].join('@') }, async getReceipt() { return kind === 'create' ? { status: 'SUCCESS', topicId: { toString: () => topicId } } : { status: 'SUCCESS', topicSequenceNumber: sequence, topicRunningHash: new Uint8Array([1, 2, 3]) }; } };
     }
   }
   const sdk = {

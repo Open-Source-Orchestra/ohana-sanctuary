@@ -1,0 +1,17 @@
+{
+ "recorded_at": "2026-12-05T01:52:24.198Z",
+ "verdict": "NOT_FOUND_IN_WINDOW",
+ "topic_id": "0.0.368908",
+ "network": "mainnet",
+ "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+ "kind": null,
+ "scanned_messages": 300,
+ "scan_window": {
+  "truncated": true,
+  "newest_seq": 25401667,
+  "oldest_seq": 25401368
+ },
+ "anchors": [],
+ "expected_bytes_ascii": null,
+ "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+}
