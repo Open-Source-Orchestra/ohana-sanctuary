@@ -15,10 +15,14 @@
 //   `[data-ohana-family]`, so the shelves must not carry that attribute.
 //   `<div data-ohana-family data-pages="sanctuary">` — the family grid, in its own section below (#family), mounted by family.js itself. Stage mode tours both.
 //   KAAAK's canon voice lives in ONE place — `OhanaFamily.speak()` — the grid's tap and the shelf's tap both call it; it closes any open call first (no double voice).
+//   `<div class="lib-copies" id="lib-copies" data-ohana-copies>` — 🌊 the network copies (library-copies lane, 5–6 Dec 2026): data/copies.json, written by
+//   tools/copies-from-index.mjs from the copy driver's PROVEN index files and the Hedera anchors; checked and drawn by js/copies.mjs. Links only — a visitor's tap
+//   opens a gateway or HashScan; this page never fetches one. An empty list says so: the shelf is synthetic.
 // Nothing leaves this page: the fetches below are this site's own data files (connect-src 'self'); family.js makes no request at all.
-import { $, h, announce, prefersReducedMotion } from './util.js';
+import { $, h, announce, prefersReducedMotion, copyText } from './util.js';
 import { characterFrom } from './aria-world.mjs';
 import { membersOf, shelfOf } from './library-registry.mjs';
+import { COPIES, copiesView, renderCopies } from './copies.mjs';
 
 export const TOUR_MS = 20000; // stage mode: the highlight walks the shelves, then the grid, every 20 s (a timer, not a frame loop)
 export const REGISTRY = 'data/family.json';
@@ -35,9 +39,27 @@ function familyRuntime() {
   return new Promise((res) => addEventListener('load', () => res(globalThis.OhanaFamily || null), { once: true }));
 }
 
+/** 🌊 the network copies strip: this site's own data/copies.json (text first — the size cap is checked before parsing), drawn in place; a missing or bad file shows the honest empty line. */
+export async function initCopies() {
+  const strip = $('[data-ohana-copies]');
+  if (!strip) return null;
+  const text = await fetch(COPIES).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+  const view = text === null ? { ...copiesView(''), refused: 'data/copies.json could not be loaded' } : copiesView(text);
+  const onCopy = async (ref, btn) => {
+    const ok = await copyText(ref);
+    btn.textContent = ok ? '✓ copied' : '⧉ select it';
+    announce(ok ? 'Copied the full reference.' : 'Copying was blocked here — the full reference is in the tooltip of the code.');
+    setTimeout(() => { btn.textContent = '⧉ copy'; }, 2200);
+  };
+  $('#lib-copies-body', strip)?.replaceChildren(...renderCopies(view, { h, onCopy }));
+  strip.setAttribute('data-copies', String(view.items.length));
+  return view;
+}
+
 export async function initLibrary() {
   const hook = $('[data-ohana-shelves]');
   if (!hook) return null;
+  const copies = initCopies().catch(() => null); // never in the shelves' way: drawn on its own
   const [manifest, lessons, F] = await Promise.all([
     fetch(REGISTRY).then((r) => r.json()),
     fetch('data/lessons.json').then((r) => r.json()).catch(() => ({ lessons: [] })),
@@ -134,7 +156,7 @@ export async function initLibrary() {
   toggle?.addEventListener('click', () => setStage(!document.documentElement.hasAttribute('data-stage')));
   if (new URLSearchParams(location.search).get('stage') === '1') setStage(true);
 
-  const api = { pick, setStage, friends: () => [...state.friends.keys()], tour: () => [...state.order], chosen: () => state.chosen, touring: () => state.tour !== null, registry: manifest.schema || 'wallet-friends/0.1' };
+  const api = { pick, setStage, friends: () => [...state.friends.keys()], tour: () => [...state.order], chosen: () => state.chosen, touring: () => state.tour !== null, registry: manifest.schema || 'wallet-friends/0.1', copies: () => copies };
   window.__osk && (window.__osk.library = api);
   hook.setAttribute('data-ohana-shelves', manifest.members ? 'ohana-family' : 'wallet-friends'); // which registry is on the shelves
   return api;
