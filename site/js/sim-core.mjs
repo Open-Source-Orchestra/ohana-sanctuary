@@ -161,7 +161,7 @@ export class Sim {
     this.agentRef = await cw.agentRefFor(this.agent.slug, this.refKey);
     this.sandbox = ariaFiles(this.today, this.agent);
     this.freshPaths = new Set();
-    this.emit('reserve', 'Aria is awake. Her memory is the files in her runtime — all of them made up.');
+    this.emit('reserve', `${this.agent.name} is awake. Her memory is the files in her runtime — all of them made up.`);
   }
 
   // ── small helpers ──
@@ -190,7 +190,7 @@ export class Sim {
   // ── ② teach ──
   /** The owner teaches Aria one thing. The brain (owner actor) writes a note into the door's pack — or refuses a credential. */
   async teach(text) {
-    if (this.state !== 'awake' || !this.sandbox) throw new Error('Aria must be awake to learn');
+    if (this.state !== 'awake' || !this.sandbox) throw new Error(`${this.agent.name} must be awake to learn`);
     const t = String(text).trim().replace(/\s+/g, ' ').slice(0, 300);
     const scope = loadScope(this.sandbox, { project: this.agent.project, actor: 'owner', agent: this.agentInfo() });
     const out = this.brain.answer({
@@ -199,14 +199,14 @@ export class Sim {
     });
     const findings = this.scanText(t);
     if (out.refused) {
-      this.emit('brain', `Aria refused to remember that (${out.refused}${findings.length ? `: ${findings[0].rule}` : ''}).`, { findings });
+      this.emit('brain', `${this.agent.name} refused to remember that (${out.refused}${findings.length ? `: ${findings[0].rule}` : ''}).`, { findings });
       return { ok: false, reply: out.text, refused: out.refused, findings };
     }
     const { applied } = applyEffects(this.sandbox, out.effects ?? []);
     const added = (out.effects ?? []).filter((_e, i) => applied.includes(i)).map((e) => e.path);
     for (const p of added) this.freshPaths.add(p);
     for (const ev of out.events ?? []) this.growth.push({ t: this.nowIso(), type: ev.type, ref: ev.ref, hash: ev.hash });
-    this.emit('brain', `Aria wrote ${added.join(', ') || 'nothing'} (a growth event was recorded: ${(out.events ?? []).map((e) => e.type).join(', ') || 'none'}).`);
+    this.emit('brain', `${this.agent.name} wrote ${added.join(', ') || 'nothing'} (a growth event was recorded: ${(out.events ?? []).map((e) => e.type).join(', ') || 'none'}).`);
     return { ok: true, reply: out.text, added };
   }
 
@@ -320,7 +320,7 @@ export class Sim {
     this.freshPaths = new Set();
     this.pending = null;
     this.state = 'resting';
-    this.emit('reserve', `Owner approved: the runtime was emptied (${bytes} bytes). Aria now exists only as two copies of ciphertext and your keys. Receipt #${receipt.seq} signed.`);
+    this.emit('reserve', `Owner approved: the runtime was emptied (${bytes} bytes). ${this.agent.name} now exists only as two copies of ciphertext and your keys. Receipt #${receipt.seq} signed.`);
     return receipt;
   }
 
@@ -344,13 +344,13 @@ export class Sim {
 
   /** the bell wakes Aria for a visitor: fetch ONLY what Core + this door's Project need, restore, run the probes → awake */
   async wake(text, { onStage, onFetch } = {}) {
-    if (this.state !== 'resting') throw new Error('Aria is not resting');
+    if (this.state !== 'resting') throw new Error(`${this.agent.name} is not resting`);
     const head = this.head;
     const total = head.header.chunks.count;
     const req = this.makeWakeRequest(text);
     this.state = 'waking';
     onStage && onStage('request', req);
-    this.emit('bell', 'A visitor rang. The bell is plain HTTP — no model — and asks the Reserve to wake Aria.', req);
+    this.emit('bell', `A visitor rang. The bell is plain HTTP — no model — and asks the Reserve to wake ${this.agent.name}.`, req);
     const { source, fetched } = this.vaultSource(head.base, { onFetch });
     const t0 = performance.now();
     const r = await cw.restoreCapsule({
@@ -362,7 +362,7 @@ export class Sim {
     if (!r.ok || !r.files) {
       this.state = 'resting';
       const cls = r.report.failures?.[0]?.class || 'restore-failed';
-      this.emit('reserve', `The wake failed (${cls}). Aria stays asleep; nothing was half-restored.`);
+      this.emit('reserve', `The wake failed (${cls}). ${this.agent.name} stays asleep; nothing was half-restored.`);
       return { ...out, ok: false, class: cls, message: r.report.failures?.[0]?.message };
     }
     this.sandbox = r.files;
@@ -383,7 +383,7 @@ export class Sim {
 
   /** the brain answers a visitor from what was restored — never from the other door, never from the rest */
   async ask(text) {
-    if (this.state !== 'awake' || !this.sandbox) throw new Error('Aria is not awake');
+    if (this.state !== 'awake' || !this.sandbox) throw new Error(`${this.agent.name} is not awake`);
     const scope = loadScope(this.sandbox, { project: this.agent.project, actor: 'visitor', agent: this.agentInfo() });
     const out = this.brain.answer({
       soul: scope.soul, facts: scope.facts, skills: scope.skills, tasks: scope.tasks, message: String(text),
@@ -393,14 +393,14 @@ export class Sim {
     for (const i of applied) this.freshPaths.add(out.effects[i].path);
     for (const ev of out.events ?? []) this.growth.push({ t: this.nowIso(), type: ev.type, ref: ev.ref, hash: ev.hash });
     const marker = `— ${this.agent.name} · a machine (AI agent), answering from restored memory`;
-    this.emit('brain', `Aria answered from ${scope.facts.length} restored fact(s), ${scope.skills.length} skill(s), ${scope.tasks.length} task(s) — only Core and ${this.agent.door}.`);
+    this.emit('brain', `${this.agent.name} answered from ${scope.facts.length} restored fact(s), ${scope.skills.length} skill(s), ${scope.tasks.length} task(s) — only Core and ${this.agent.door}.`);
     return { text: out.text, marker, refused: out.refused ?? null, recalled: out.recalled ?? null, events: out.events ?? [] };
   }
 
   // ── ⑥ rest again ──
   /** the Reserve carries forward every group that was not restored (capsules are full snapshots), then seals, replicates, drills, reclaims */
   async restAgain({ approved = false, onProgress } = {}) {
-    if (this.state !== 'awake' || !this.sandbox) throw new Error('Aria must be awake to rest');
+    if (this.state !== 'awake' || !this.sandbox) throw new Error(`${this.agent.name} must be awake to rest`);
     if (!approved) throw new Error('resting empties the runtime: the owner must approve');
     const head = this.head;
     const { source } = this.vaultSource(head.base, { log: false });
@@ -477,7 +477,7 @@ export class Sim {
     } else if (kind === 'wrong-key') { recipient = { type: 'raw', key: cw.randomBytes(32), kid: this.recovery.kid }; what = 'Offered a random key instead of yours.'; }
     else if (kind === 'stranger') {
       const stranger = await cw.generateOwnerKeys();
-      const made = await cw.createCapsule({ files: new Map([['core/SOUL.md', enc.encode('I am not Aria.\n')]]), agent: { slug: 'stranger', name: 'Stranger', born: this.today, lineage: ['stranger'] }, policy: { allow: ['core/**'] }, recipients: [{ type: 'raw', kid: 'recovery-1', key: this.recovery.key }], requireRecovery: true, owner: stranger, refKey: cw.randomBytes(32), now: () => this.clock() });
+      const made = await cw.createCapsule({ files: new Map([['core/SOUL.md', enc.encode(`I am not ${this.agent.name}.\n`)]]), agent: { slug: 'stranger', name: 'Stranger', born: this.today, lineage: ['stranger'] }, policy: { allow: ['core/**'] }, recipients: [{ type: 'raw', kid: 'recovery-1', key: this.recovery.key }], requireRecovery: true, owner: stranger, refKey: cw.randomBytes(32), now: () => this.clock() });
       files.clear();
       for (const [k, b] of made.files) files.set(k, b);
       recipient = { type: 'raw', key: this.recovery.key, kid: this.recovery.kid };
@@ -501,12 +501,12 @@ export class Sim {
     const prefix = `${head.base}/`;
     const copy = copies.find((c) => c.objects.has(prefix + 'capsule.json'));
     if (!copy) return null;
-    const dir = `aria-capsule-${head.seq}-${head.capsuleId.slice(0, 12)}`;
+    const dir = `${this.agent.slug}-capsule-${head.seq}-${head.capsuleId.slice(0, 12)}`;
     return [...copy.objects].filter(([k]) => k.startsWith(prefix)).map(([k, b]) => ({ name: `${dir}/${k.slice(prefix.length)}`, data: b })).sort((a, b) => (a.name < b.name ? -1 : 1));
   }
   recoveryKeyFile() {
     return [
-      'ʻOhana Sanctuary — recovery key for the SYNTHETIC agent Aria (a demo: this key opens nothing real)',
+      `ʻOhana Sanctuary — recovery key for the SYNTHETIC agent ${this.agent.name} (a demo: this key opens nothing real)`,
       '',
       this.recovery.text,
       '',
