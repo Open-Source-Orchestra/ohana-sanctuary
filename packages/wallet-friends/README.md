@@ -49,7 +49,7 @@ if (picked) {
 }
 ```
 
-Wiring into `gift-rail`'s `rail.js` and the fox door is **designed, not built** this week: `rail.js` already takes `o.provider`; the plan is `provider: (await pickWallet({…})).provider` at its first tap. See `[private]`.
+Wiring into `gift-rail`'s `rail.js` and the fox door is **designed, not built** this week: `rail.js` already takes `o.provider`; the plan is `provider: (await pickWallet({…})).provider` at its first tap. The exact patch is [`docs/WIRING.md`](docs/WIRING.md); the lane report is kept with the builders' working papers, outside this repository.
 
 ## Art law
 
