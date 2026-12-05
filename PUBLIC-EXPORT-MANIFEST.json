@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "2d04916c5ca212233b894f655c11c2348885a453",
+    "head": "5ab932610a90544b3faf8482ffdc694b7a7a8df4",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
@@ -41,7 +41,7 @@
     ],
     "text_files": 954,
     "binary_files": 46,
-    "findings": 2,
+    "findings": 1,
     "excused_by_allowlist": 176,
     "stale_allowlist_entries": 0
   },
@@ -51,11 +51,6 @@
       {
         "file": "packages/wallet-friends/README.md",
         "line": 52,
-        "rule": "private-path"
-      },
-      {
-        "file": "packages/wallet-friends/src/picker.mjs",
-        "line": 14,
         "rule": "private-path"
       }
     ],
