@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { main, parseArgs, readKeyFile, liveGates, loadSdk, LiveError, runwayText } from '../../../tools/filecoin-live.mjs';
+import { main, parseArgs, readKeyFile, liveGates, loadSdk, LiveError, runwayText, parseUsdfc, DEPOSIT_CAP } from '../../../tools/filecoin-live.mjs';
 import { startFakeSynapse } from './helpers/fake-synapse.mjs';
 import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
 
@@ -33,7 +33,14 @@ async function run(argv, env, sdk) { const lines = []; const code = await main({
 
 describe('arguments and gates (laws L2, L16, L19) — refused before anything is read or loaded', () => {
   test('parseArgs: defaults, the flags, and what it refuses (a secret flag or a key-shaped argument is never echoed)', () => {
-    assert.deepEqual(parseArgs([]), { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false });
+    assert.deepEqual(parseArgs([]), { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false, pieces: null, copies: null, runwayDays: null, deposit: null });
+    const sized = parseArgs(['--prepare', '--deposit', '5.5', '--pieces', '726,86,28356', '--copies', '2', '--runway-days', '365']);
+    assert.deepEqual([sized.deposit, sized.pieces, sized.copies, sized.runwayDays], [5_500_000_000_000_000_000n, [726, 86, 28356], 2, 365]);
+    for (const [argv, exit] of [[['--prepare', '--deposit', '10.000000000000000001'], 3], [['--prepare', '--deposit', '11'], 3], [['--prepare', '--deposit', '0'], 3], [['--deposit', '5'], 2], [['--prepare', '--check-only', '--deposit', '5'], 2], [['--prepare', '--deposit', 'five'], 2], [['--copies', '9'], 2], [['--pieces', '1,x'], 2], [['--runway-days', '5000'], 2]]) {
+      let e = null; try { parseArgs(argv); } catch (x) { e = x; }
+      assert.ok(e instanceof LiveError && e.exit === exit, `${argv.join(' ')} → exit ${exit} (got ${e?.exit})`);
+    }
+    assert.equal(parseArgs(['--prepare', '--deposit', '10']).deposit, DEPOSIT_CAP, 'the cap itself is allowed');
     assert.equal(parseArgs(['--network', 'mainnet', '--i-mean-mainnet', '--prepare', '--check-only']).network, 'mainnet');
     const cases = [[['--key', KEY], 3], [[`--private-key=${KEY}`], 3], [['--mnemonic'], 3], [[KEY], 3], [['--network', KEY], 3], [['--fixtures', KEY.slice(2)], 3], [['--network', 'devnet'], 2], [['--bogus'], 2], [['--network'], 2], [['--fixtures', 'relative/dir'], 2]];
     for (const [argv, exit] of cases) {
@@ -128,6 +135,48 @@ describe('the tool\'s spend surface, pinned (law L1: the kit holds nothing — t
     assert.ok(!/eth_sendRawTransaction|eth_signTransaction|eth_sign\b|signTransaction|sendTransaction/.test(code), 'no raw transaction');
     assert.ok(!/\b(?:privateKey|mnemonic|seedPhrase)\b\s*[=:]/.test(code), 'the key lives in keyHex, read from the 0600 file only');
     assert.equal((code.match(/walletBalance\(/g) ?? []).length, 2, 'the two READ-only balance checks (FIL, USDFC) are the only balance calls');
+    // the owner's explicit --deposit (5 Dec 2026, night): ONE more place that BUILDS a transaction — the SDK's own fundSync, the very call prepare's execute()
+    // makes — and it is still signed only through the single `.execute(` above, behind --prepare; the cap and the need check sit before it
+    assert.equal((code.match(/fundSync\(/g) ?? []).length, 1, 'one explicit-deposit call: the SDK\'s own fundSync');
+    const f = code.indexOf('fundSync(');
+    assert.ok(code.lastIndexOf('if (o.deposit < need) throw', f) > 0 && code.lastIndexOf('if (o.deposit !== null)', f) > 0, 'it is built only on the --deposit path, after the need check');
+    assert.ok(code.lastIndexOf("if (!o.prepare) throw new LiveError(3, 'refused: signing needs --prepare')", at) > 0, 'signing re-checks --prepare right before execute()');
+    assert.ok(/if \(v > DEPOSIT_CAP\) throw/.test(code), 'the hard cap is in the parser');
+  });
+});
+
+describe('sizing for the real upload, and the owner\'s explicit deposit (laws L1, L16: capped, never below the need, printed before signing)', () => {
+  const REAL = ['--pieces', '726,86,2834,1157,28356,9366', '--copies', '2'];
+  test('--check-only with the real pieces × 2 copies (+ a year of runway): the SDK\'s prepare() computes the need; nothing is signed', async () => {
+    const f = startFakeSynapse({ approved: false, funds: 0n }); const sdk = fakeSdk(f); const kf = await keyFile();
+    const r = await run(['--check-only', ...REAL, '--runway-days', '365'], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk);
+    assert.equal(r.code, 0, r.text); assert.match(r.text, /6 piece\(s\) of 726, 127, 2834, 1157, 28356, 9366 B × 2 copies \+ 365 days of runway \(computed, not signed\)/);
+    assert.match(r.text, /the SDK says these pieces need: a deposit of \d+(\.\d+)? USDFC · operator approval needed · ready: no/);
+    const prep = f.calls.find((c) => c.op === 'prepare'); assert.equal(prep.contexts, 2); assert.equal(prep.extraRunwayEpochs, 365n * 2880n);
+    assert.deepEqual(f.calls.find((c) => c.op === 'createContexts'), { op: 'createContexts', copies: 2 });
+    assert.equal(f.calls.filter((c) => ['fundSync', 'execute', 'upload'].includes(c.op)).length, 0, 'nothing signed or sent');
+  });
+  test('--prepare --deposit 5: the explicit amount is printed, then signed ONCE through the SDK\'s fundSync (deposit + approval), then the one synthetic object goes up and back', async () => {
+    const f = startFakeSynapse({ approved: false, funds: 0n }); const sdk = fakeSdk(f); const kf = await keyFile(); const fixtures = await makeTmp('fc-live-dep-');
+    f.state.funds = 0n; const wallet = f.client.payments.walletBalance; f.client.payments.walletBalance = async (o) => (o && o.token ? 6n * 10n ** 18n : wallet());
+    const r = await run(['--prepare', '--deposit', '5', ...REAL, '--fixtures', fixtures], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk);
+    assert.equal(r.code, 0, r.text);
+    const fund = f.calls.filter((c) => c.op === 'fundSync'); assert.equal(fund.length, 1); assert.equal(fund[0].amount, 5n * 10n ** 18n); assert.equal(fund[0].needsFwssMaxApproval, true);
+    assert.equal(f.calls.filter((c) => c.op === 'execute').length, 0, 'not the prepared transaction: the explicit one');
+    assert.ok(r.text.indexOf("signing the owner's explicit deposit of 5 USDFC into the owner's own Filecoin Pay account + the storage service approval") < r.text.indexOf('prepared: tx 0x'), 'printed before it is signed');
+    const ops = f.calls.map((c) => c.op); assert.ok(ops.indexOf('fundSync') < ops.indexOf('upload'), ops.join());
+    assert.ok(!r.text.includes(KEY.slice(2)), 'the key is never printed');
+  });
+  test('refused: below what the SDK says the pieces need (exit 3) · the wallet holds less than the deposit (exit 4) · above the cap (exit 3, before anything loads) — nothing signed', async () => {
+    const kf = await keyFile(); const env = { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf };
+    const poor = startFakeSynapse({ approved: false, funds: 0n });
+    const low = await run(['--prepare', '--deposit', '0.001', ...REAL], env, fakeSdk(poor));
+    assert.equal(low.code, 3, low.text); assert.match(low.text, /below what the SDK says these pieces need \(0\.\d+ USDFC\)/); assert.equal(poor.calls.filter((c) => c.op === 'fundSync').length, 0);
+    const thin = startFakeSynapse({ funds: 10n ** 18n });                   // 1 USDFC everywhere: the need is met, the wallet cannot pay 5
+    const r4 = await run(['--prepare', '--deposit', '5', ...REAL], env, fakeSdk(thin));
+    assert.equal(r4.code, 4, r4.text); assert.match(r4.text, /the wallet holds 1 USDFC, less than --deposit 5/); assert.equal(thin.calls.filter((c) => c.op === 'fundSync').length, 0);
+    const cap = fakeSdk(startFakeSynapse()); const r3 = await run(['--prepare', '--deposit', '25', ...REAL], env, cap);
+    assert.equal(r3.code, 3); assert.match(r3.text, /hard cap of 10 USDFC/); assert.equal(cap.loads(), 0);
   });
 });
 
@@ -154,6 +203,18 @@ describe('mutation twins of the tool — break one line in a throw-away copy, th
     const loose = await keyFile(0o644);
     assert.equal(m.readKeyFile({ OHANA_FILECOIN_KEY_FILE: loose }), KEY, 'the mutant reads it');
     assert.throws(() => readKeyFile({ OHANA_FILECOIN_KEY_FILE: loose }), (e) => e.exit === 3);
+  });
+  test('twin D: drop the 10-USDFC cap → --deposit 50 would be signed (red)', async () => {
+    const m = await mutantTool('if (v > DEPOSIT_CAP) throw', 'if (false) throw');
+    assert.equal(m.parseUsdfc('50'), 50n * 10n ** 18n, 'the mutant takes 50');
+    assert.throws(() => parseUsdfc('50'), (e) => e.exit === 3);
+  });
+  test('twin E: drop the need check → a deposit below what the pieces need would be signed (red)', async () => {
+    const m = await mutantTool('if (o.deposit < need) throw', 'if (false) throw');
+    const f = startFakeSynapse({ approved: false, funds: 0n }); const kf = await keyFile();
+    const wallet = f.client.payments.walletBalance; f.client.payments.walletBalance = async (o) => (o && o.token ? 6n * 10n ** 18n : wallet());
+    const code = await m.main({ argv: ['--prepare', '--deposit', '0.001', '--pieces', '726,86', '--copies', '2', '--fixtures', await makeTmp('fc-live-twin-')], env: { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, load: fakeSdk(f).load, out: () => {} });
+    assert.ok(f.calls.some((c) => c.op === 'fundSync'), `the mutant signed a deposit below the need (exit ${code})`);
   });
   test('twin C: drop the mainnet half of the gate → --network mainnet would run without OHANA_MAINNET=1 (red)', async () => {
     const m = await mutantTool("if (o.network === 'mainnet' && !(o.iMeanMainnet === true && env.OHANA_MAINNET === '1')) throw", "if (false) throw");

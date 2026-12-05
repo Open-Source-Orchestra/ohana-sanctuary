@@ -5,12 +5,21 @@
 // It is NOT run by the kit, by a test or by an agent: it needs the owner's funded wallet, so it refuses to start unless the owner says so in the environment.
 //
 //   OHANA_LIVE=1 OHANA_FILECOIN_KEY_FILE=/abs/path/0600-key-file OHANA_SYNAPSE_DIR=/abs/dir-with-node_modules \
-//     node tools/filecoin-live.mjs [--network calibration|mainnet] [--check-only] [--prepare] [--i-mean-mainnet] [--fixtures DIR]
+//     node tools/filecoin-live.mjs [--network calibration|mainnet] [--check-only] [--prepare [--deposit USDFC]] [--i-mean-mainnet] [--fixtures DIR]
+//                                  [--pieces BYTES,BYTES,…] [--copies N] [--runway-days D]
 //
 //   1. checks, printed first, all read-only: the chain, the wallet's FIL (gas) and USDFC, the Filecoin Pay account (funds, available, debt, runway in days),
 //      the storage service approval, and what ONE small upload would need (`getUploadCosts`); `--check-only` stops here;
 //   2. if the account is not ready: `--prepare` has the owner's wallet sign the ONE transaction the SDK prepares (deposit + operator approval into the owner's
 //      OWN Filecoin Pay account — the kit holds nothing; the amount is printed before it is signed); without `--prepare` it stops, exit 4;
+//      `--prepare --deposit USDFC` signs the owner's EXPLICIT amount instead (the SDK's own `payments.fundSync({ amount, needsFwssMaxApproval })` — the very call
+//      prepare's transaction makes: deposit + operator approval in ONE transaction), refused above a hard cap of 10 USDFC, refused below what the SDK says the
+//      pieces need, refused (exit 4) when the wallet holds less; it is signed even when the account is already ready (the extra is runway);
+//   sizing (night of 5 Dec 2026, after reading the SDK 3.2.0 source): `--pieces` names the REAL upload sizes (each padded to the 127-byte floor like the
+//      adapter does; default one 1 KiB piece), `--copies N` sizes N provider copies (`storage.createContexts({ copies })` → `prepare({ context })`; without it
+//      `prepare()` takes the SDK's default contexts — 2 copies — and the plain check reads `getUploadCosts` for ONE data set), `--runway-days D` adds D days of
+//      runway (`extraRunwayEpochs` = D × 2880; the SDK default is 0: the deposit then covers only the 30-day lockup and the reserves). With any of these the
+//      check prints the SDK's `prepare` costs — computed only, nothing signed;
 //   3. uploads ONE synthetic object (random bytes, ciphertext-shaped, no memory of anyone) through the Reserve's own adapter — consent signed by a throwaway
 //      owner key made for this run — reads it back, compares, and writes a fixture (PieceCID, our CID, provider / data-set / piece ids, the chain's block
 //      number after the commit; never the wallet address) to packages/reserve/test/fixtures/ (or --fixtures DIR).
@@ -30,17 +39,31 @@ import { createFilecoinStorage, signFilecoinConsent, FILECOIN_NETWORKS } from '.
 import { generateOwnerKeys } from '../packages/reserve/src/capsule-bridge.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const FLAGS = new Set(['--network', '--check-only', '--prepare', '--i-mean-mainnet', '--fixtures', '--help']);
+const FLAGS = new Set(['--network', '--check-only', '--prepare', '--i-mean-mainnet', '--fixtures', '--help', '--pieces', '--copies', '--runway-days', '--deposit']);
 const SECRET_FLAG = /^--?(?:key|private-key|privatekey|secret|seed|mnemonic|passphrase|password|token|wallet-key)(?:=|$)/i;
 const KEY_SHAPE = /^(?:0x)?[0-9a-fA-F]{64}$/;
 const SMALL_PIECE = 1024; // the synthetic object: 1 KiB (above the 127-byte floor; https://docs.filecoin.cloud/developer-guides/synapse/ "Size Constraints")
-export const USAGE = 'usage: OHANA_LIVE=1 OHANA_FILECOIN_KEY_FILE=<abs 0600 file> OHANA_SYNAPSE_DIR=<abs dir holding node_modules/@filoz/synapse-sdk and viem> node tools/filecoin-live.mjs [--network calibration|mainnet] [--check-only] [--prepare] [--i-mean-mainnet] [--fixtures DIR]';
+const MIN_PIECE = 127; const MAX_PIECE = 68_182_605_824; // the same page: minimum 127 bytes, maximum 68,182,605,824 bytes
+const USDFC = 10n ** 18n; // USDFC has 18 decimals
+export const DEPOSIT_CAP = 10n * USDFC; // the hard cap of an explicit --deposit: 10 USDFC (sysadmin, 5 Dec 2026, for the mainnet day)
+const EPOCHS_PER_DAY = 2880n; // 30-second epochs (TIME_CONSTANTS.EPOCHS_PER_DAY in the SDK)
+export const USAGE = 'usage: OHANA_LIVE=1 OHANA_FILECOIN_KEY_FILE=<abs 0600 file> OHANA_SYNAPSE_DIR=<abs dir holding node_modules/@filoz/synapse-sdk and viem> node tools/filecoin-live.mjs [--network calibration|mainnet] [--check-only] [--prepare [--deposit USDFC]] [--i-mean-mainnet] [--fixtures DIR] [--pieces BYTES,BYTES,…] [--copies N] [--runway-days D]';
+
+/** "5" | "5.5" | "0.25" → USDFC base units (18 decimals). Anything else is a usage error; 0 or above the cap is refused (exit 3). */
+export function parseUsdfc(text) {
+  const m = /^(\d{1,3})(?:\.(\d{1,18}))?$/.exec(String(text));
+  if (!m) throw new LiveError(2, '--deposit takes an amount of USDFC like 5 or 5.5');
+  const v = BigInt(m[1]) * USDFC + BigInt((m[2] ?? '').padEnd(18, '0') || '0');
+  if (v <= 0n) throw new LiveError(3, 'refused: --deposit must be more than 0 USDFC');
+  if (v > DEPOSIT_CAP) throw new LiveError(3, 'refused: --deposit is above the hard cap of 10 USDFC; nothing was read or signed');
+  return v;
+}
 
 export class LiveError extends Error { constructor(exit, message) { super(message); this.exit = exit; } }
 
 /** argv → options. A secret-looking flag or a key-shaped argument is refused (exit 3) and NEVER echoed; anything unknown is a usage error (exit 2). */
 export function parseArgs(argv) {
-  const o = { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false };
+  const o = { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false, pieces: null, copies: null, runwayDays: null, deposit: null };
   for (let i = 0; i < argv.length; i++) {
     const a = String(argv[i]);
     if (SECRET_FLAG.test(a)) throw new LiveError(3, `refused: argument #${i + 1} looks like a secret flag — the wallet key comes from the 0600 file named by OHANA_FILECOIN_KEY_FILE, never from argv (law L2)`);
@@ -56,8 +79,18 @@ export function parseArgs(argv) {
       if (KEY_SHAPE.test(String(v))) throw new LiveError(3, `refused: argument #${i + 1} looks like a key — keys never travel in argv (law L2)`);
       if (a === '--network') { if (!Object.hasOwn(FILECOIN_NETWORKS, v)) throw new LiveError(2, '--network is calibration or mainnet'); o.network = v; }
       if (a === '--fixtures') { if (!isAbsolute(String(v))) throw new LiveError(2, '--fixtures needs an absolute directory'); o.fixtures = String(v); }
+      if (a === '--pieces') {
+        const list = String(v).split(',');
+        if (list.length > 64 || !list.every((x) => /^[1-9][0-9]{0,11}$/.test(x) && Number(x) <= MAX_PIECE)) throw new LiveError(2, '--pieces takes up to 64 byte counts, comma-separated (each 1..68182605824)');
+        o.pieces = list.map(Number);
+      }
+      if (a === '--copies') { if (!/^[1-8]$/.test(String(v))) throw new LiveError(2, '--copies is an integer 1..8'); o.copies = Number(v); }
+      if (a === '--runway-days') { if (!/^(0|[1-9][0-9]{0,3})$/.test(String(v)) || Number(v) > 1100) throw new LiveError(2, '--runway-days is an integer 0..1100'); o.runwayDays = Number(v); }
+      if (a === '--deposit') o.deposit = parseUsdfc(v);
     }
   }
+  if (o.deposit !== null && !o.prepare) throw new LiveError(2, '--deposit signs, so it needs --prepare');
+  if (o.deposit !== null && o.checkOnly) throw new LiveError(2, '--deposit and --check-only exclude each other');
   return o;
 }
 
@@ -137,24 +170,45 @@ export async function main({ argv = process.argv.slice(2), env = process.env, lo
     out(`Filecoin Pay account: funds ${units(acct?.funds)} · available ${units(acct?.availableFunds)} · debt ${units(acct?.debt)} · runway ${runway}`);
     const appr = await synapse.payments.serviceApproval();
     out(`storage service approved as operator: ${appr?.isApproved === true ? 'yes' : 'no'}`);
-    const costs = await synapse.storage.getUploadCosts({ pieceSizes: [BigInt(SMALL_PIECE)] });
-    out(`one ${SMALL_PIECE}-byte upload: ${json(costs)}`);
+    const pieceSizes = (o.pieces ?? [SMALL_PIECE]).map((n) => BigInt(Math.max(MIN_PIECE, n)));
+    const sized = o.pieces !== null || o.copies !== null || o.runwayDays !== null || o.deposit !== null;
+    let costs; let prep = null;
+    if (!sized) {
+      costs = await synapse.storage.getUploadCosts({ pieceSizes });
+      out(`one ${SMALL_PIECE}-byte upload: ${json(costs)}`);
+    } else {
+      // the REAL pieces × the copies (× the runway): the SDK's own prepare() computes it; nothing is signed here (execute() is never called on this path)
+      const contexts = o.copies !== null ? await synapse.storage.createContexts({ copies: o.copies }) : null;
+      prep = await synapse.storage.prepare({ pieceSizes, ...(contexts ? { context: contexts } : {}), ...(o.runwayDays !== null ? { extraRunwayEpochs: BigInt(o.runwayDays) * EPOCHS_PER_DAY } : {}) });
+      costs = prep?.costs;
+      out(`${pieceSizes.length} piece(s) of ${pieceSizes.join(', ')} B × ${o.copies ?? 'the SDK default of 2'} cop${o.copies === 1 ? 'y' : 'ies'}${o.runwayDays !== null ? ` + ${o.runwayDays} days of runway` : ''} (computed, not signed): ${json(costs)}`);
+      out(`the SDK says these pieces need: a deposit of ${units(costs?.depositNeeded)} USDFC · operator approval ${costs?.needsFwssMaxApproval ? 'needed' : 'already given'} · ready: ${costs?.ready === true ? 'yes' : 'no'}`);
+    }
     if (o.checkOnly) { out('check only: nothing was signed or sent'); return 0; }
-    // 2 · not ready → the owner's own wallet signs the one prepared transaction, only with --prepare
-    if (costs?.ready !== true) {
+    // 2 · the ONE signing step, only with --prepare: the SDK-prepared transaction when not ready, or the owner's explicit --deposit (capped, never below the need)
+    let tx = null;
+    if (o.deposit !== null) {
+      const need = typeof costs?.depositNeeded === 'bigint' ? costs.depositNeeded : null;
+      if (need === null) throw new LiveError(1, 'the SDK gave no deposit figure for these pieces; nothing was signed');
+      if (o.deposit < need) throw new LiveError(3, `refused: --deposit ${units(o.deposit)} USDFC is below what the SDK says these pieces need (${units(need)} USDFC); nothing was signed`);
+      if (typeof usdfc === 'bigint' && usdfc < o.deposit) { out(`not ready: the wallet holds ${units(usdfc)} USDFC, less than --deposit ${units(o.deposit)}; nothing was signed`); return 4; }
+      const approval = costs?.needsFwssMaxApproval === true;
+      tx = { depositAmount: o.deposit, includesApproval: approval, execute: () => synapse.payments.fundSync({ amount: o.deposit, needsFwssMaxApproval: approval }) };
+    } else if (costs?.ready !== true) {
       if (!o.prepare) { out('not ready: the account needs USDFC in Filecoin Pay and/or the storage service approved. Re-run with --prepare to sign the one transaction the SDK prepares (its amount is printed first).'); return 4; }
-      const prep = await synapse.storage.prepare({ pieceSizes: [BigInt(SMALL_PIECE)] });
-      if (prep?.transaction) {
-        out(`signing the prepared transaction: ${json({ ...prep.transaction, execute: undefined })}`);
-        const tx = await prep.transaction.execute();
-        out(`prepared: tx ${tx?.hash}`);
-      }
+      tx = (prep ?? await synapse.storage.prepare({ pieceSizes }))?.transaction ?? null;
+    }
+    if (tx) {
+      if (!o.prepare) throw new LiveError(3, 'refused: signing needs --prepare');
+      out(`signing ${o.deposit !== null ? `the owner's explicit deposit of ${units(o.deposit)} USDFC into the owner's own Filecoin Pay account${tx.includesApproval ? ' + the storage service approval' : ''}` : 'the prepared transaction'}: ${json({ ...tx, execute: undefined })}`);
+      const signed = await tx.execute();
+      out(`prepared: tx ${signed?.hash}`);
     }
     // 3 · one synthetic object through the Reserve's own adapter, read back
     const owner = generateOwnerKeys();
     const agentRef = `live-check-${randomBytes(6).toString('hex')}`;
     const gate = { agentRef, choice: 'ciphertext-copy', ownerPub: owner.publicKey, consent: signFilecoinConsent({ agentRef, chain: o.network, ownerKeys: owner }) };
-    const fc = createFilecoinStorage({ client: synapse, gate, network: o.network, allowMainnet: o.iMeanMainnet, env });
+    const fc = createFilecoinStorage({ client: synapse, gate, network: o.network, allowMainnet: o.iMeanMainnet, env, ...(o.copies !== null ? { copies: o.copies } : {}) });
     const path = `capsules/${agentRef}/0-live/chunks/live.chunk`;
     const bytes = randomBytes(SMALL_PIECE);
     const put = await fc.put(path, bytes);

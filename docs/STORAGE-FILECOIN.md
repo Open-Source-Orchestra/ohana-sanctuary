@@ -88,7 +88,13 @@ OHANA_LIVE=1 node tools/filecoin-live.mjs                    # once ready: one s
 
 # mainnet — only after calibration passed AND his bless
 OHANA_LIVE=1 OHANA_MAINNET=1 node tools/filecoin-live.mjs --network mainnet --i-mean-mainnet --check-only
+
+# sized for the REAL upload (added the night of 5 Dec 2026): the pieces' byte sizes, the copies, the runway; then the owner's explicit deposit
+OHANA_LIVE=1 OHANA_MAINNET=1 node tools/filecoin-live.mjs --network mainnet --i-mean-mainnet --check-only --pieces <bytes,bytes,…> --copies 2 --runway-days 365
+OHANA_LIVE=1 OHANA_MAINNET=1 node tools/filecoin-live.mjs --network mainnet --i-mean-mainnet --prepare --deposit 5 --pieces <bytes,bytes,…> --copies 2
 ```
+
+**Why the sizing flags** (read in the `@filoz/synapse-sdk` 3.2.0 source on 5 Dec 2026, `storage/manager.js` `prepare` and synapse-core `utils/calculate-upload-costs.js`, `pay/fund.js`): `prepare()` without a context takes the SDK's default contexts (2 copies) and adds NO runway (`DEFAULT_RUNWAY_EPOCHS = 0`), so the plain `--prepare` deposits what ONE 1 KiB piece needs on 2 copies for the 30-day lockup and the reserves — not tomorrow's real pieces, not a year. `--pieces` / `--copies` (→ `storage.createContexts({ copies })`, `prepare({ context })`) / `--runway-days` (→ `extraRunwayEpochs`) make the check and the prepared transaction match the real upload. `--deposit USDFC` signs the owner's explicit amount through the SDK's own `payments.fundSync({ amount, needsFwssMaxApproval })` — the very call prepare's transaction makes (deposit + operator approval in one transaction) — printed first, refused above 10 USDFC, refused below what the SDK says the pieces need, refused (exit 4) when the wallet holds less. **Built and tested against the fake only.**
 
 Exit codes: 0 ok · 1 failed · 2 usage · 3 refused by a law · 4 the account is not ready. The fixture records the PieceCID, our CID, the provider / data-set / piece ids and the chain's block number after the commit — never the wallet address.
 

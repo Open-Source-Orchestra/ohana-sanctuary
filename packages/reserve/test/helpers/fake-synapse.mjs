@@ -18,6 +18,7 @@ import { pieceCidOf } from '../../src/piece-cid.mjs';
 const MIN = 127;
 const MAX = 68_182_605_824;
 export const FAKE_PER_UPLOAD = 11_000_000_000_000_000n; // 0.011 "USDFC" (18 decimals) — the docs' single-piece add-pieces fee ($0.008 + $0.003), charged by the fake per upload
+export const FAKE_RATE = 1_000_000_000_000n; // the fake's spend per epoch per copy (as in accountSummary below)
 
 class NamedError extends Error {
   constructor(name, message, extra = {}) { super(message); this.name = name; Object.assign(this, extra); }
@@ -80,15 +81,22 @@ export function startFakeSynapse({ chainId = 314159, approved = true, funds = 10
         if (state.validate && fakePieceCid(p.bytes) !== key) throw new NamedError('DownloadPieceError', 'downloaded bytes do not match the PieceCID', { status: 0 });
         return new Uint8Array(p.bytes);
       },
-      async getUploadCosts({ pieceSizes } = {}) {
+      async getUploadCosts({ pieceSizes, copies = 1, extraRunwayEpochs = 0n } = {}) {
         calls.push({ op: 'getUploadCosts' });
         const n = BigInt(Array.isArray(pieceSizes) ? pieceSizes.length : 0);
-        const needed = FAKE_PER_UPLOAD * n;
+        // per copy: the per-piece fee; plus the runway asked for at the fake's rate of 1e12 per epoch per copy (the real formula: lockup + runway + debt − available + buffer)
+        const needed = (FAKE_PER_UPLOAD * n + BigInt(extraRunwayEpochs) * FAKE_RATE) * BigInt(copies);
         return { ready: state.approved && state.funds >= needed, needsFwssMaxApproval: !state.approved, depositNeeded: state.funds >= needed ? 0n : needed - state.funds, rates: { perEpoch: 1n, perMonth: 86_400n }, fees: { total: needed }, lockups: { total: 0n } };
       },
-      async prepare({ pieceSizes } = {}) {
-        calls.push({ op: 'prepare' });
-        const costs = await client.storage.getUploadCosts({ pieceSizes });
+      /** like the SDK: N contexts (default 2), one per provider copy; provider selection is pretended, no data set exists until a commit */
+      async createContexts({ copies = 2 } = {}) {
+        calls.push({ op: 'createContexts', copies });
+        return Array.from({ length: copies }, (_, i) => ({ provider: { id: BigInt(i + 1) }, dataSetId: null }));
+      },
+      async prepare({ pieceSizes, context, extraRunwayEpochs } = {}) {
+        calls.push({ op: 'prepare', contexts: Array.isArray(context) ? context.length : context ? 1 : null, extraRunwayEpochs: extraRunwayEpochs ?? null });
+        // without `context` the fake keeps its old single-copy sum (the real SDK would take its 2 default contexts); with contexts it sums per context
+        const costs = await client.storage.getUploadCosts({ pieceSizes, copies: Array.isArray(context) ? context.length : 1, extraRunwayEpochs: extraRunwayEpochs ?? 0n });
         // execute() is FAKE: it flips the fake's own approval and funds as the real transaction would (deposit + operator approval); no transaction exists anywhere
         return { costs, transaction: costs.ready ? null : { depositAmount: costs.depositNeeded + FAKE_PER_UPLOAD, includesApproval: costs.needsFwssMaxApproval, execute: async () => { calls.push({ op: 'execute' }); state.approved = true; state.funds += costs.depositNeeded + FAKE_PER_UPLOAD; return { hash: '0x' + 'fa4e'.repeat(16), receipt: null }; } } };
       },
@@ -101,6 +109,15 @@ export function startFakeSynapse({ chainId = 314159, approved = true, funds = 10
         return { funds: state.funds, availableFunds: state.funds, debt: 0n, runwayInEpochs: state.funds / rate };
       },
       async serviceApproval() { calls.push({ op: 'serviceApproval' }); return { isApproved: state.approved }; },
+      /** FAKE of the SDK's fund path (synapse-core pay/fund.js): approval needed → deposit + approval in one "transaction"; else a deposit; nothing to do → throws */
+      async fundSync({ amount, needsFwssMaxApproval } = {}) {
+        calls.push({ op: 'fundSync', amount, needsFwssMaxApproval });
+        const approve = needsFwssMaxApproval ?? !state.approved;
+        if (!approve && !(amount > 0n)) throw new NamedError('Error', 'Nothing to fund: account is already approved and deposit amount is 0');
+        if (approve) state.approved = true;
+        if (amount > 0n) state.funds += amount;
+        return { hash: '0x' + 'f00d'.repeat(16), receipt: null };
+      },
     },
   };
   return {
