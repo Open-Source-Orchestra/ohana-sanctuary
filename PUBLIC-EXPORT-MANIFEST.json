@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "3bea8cc13fa745b69085c63d4f183b99bb1663d9",
+    "head": "b74c587e95e99060fc23eb9040ae940af69b10d0",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 832,
-    "list_sha256": "8a30710e00c657b8007581284d088f7cf725499804b31a50d2b1bceaac4219cd"
+    "count": 834,
+    "list_sha256": "cc5a7ea080038a987e5c984696e4e1deb95a2675ec4c2c84261686d893ae3d97"
   },
   "left_out": {
     "count": 4,
@@ -39,15 +39,25 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 786,
+    "text_files": 788,
     "binary_files": 46,
-    "findings": 1,
+    "findings": 3,
     "excused_by_allowlist": 174,
     "stale_allowlist_entries": 0
   },
   "history_export": {
     "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
     "redactions": [
+      {
+        "file": "docs/EVENT-WEEK.md",
+        "line": 72,
+        "rule": "dangling-link"
+      },
+      {
+        "file": "docs/EVENT-WEEK.md",
+        "line": 72,
+        "rule": "dangling-link"
+      },
       {
         "file": "docs/STATUS.md",
         "line": 27,
