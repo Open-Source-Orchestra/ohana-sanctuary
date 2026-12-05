@@ -60,6 +60,7 @@ const ALLOW_ORIGINATOR = makeAllow([
 ]);
 const OK_EMAILS = ['aloha@myagentohana.com', 'contribute@opensourceorchestra.org'];
 const ALLOW_PII = makeAllow([
+  { path: 'packages/even-gift/tests/golden/ledger-golden.json', rule: 'phone', re: /[0-9]+\.[0-9]{6}/, why: 'a USDC amount rendered with six decimals (micro-units, e.g. a lane total) in a synthetic golden ledger: an amount string of the engine, not a phone number' },
   { path: 'docs/SPEC-NOTES.md', rule: 'email', re: /V1's "always consent@publicinform\.com/, why: 'the PIT Standard\'s own contact address, quoted in the note that explains why a fork must NEVER inherit it (the kit presets no contact: a fork\'s takedowns go to the fork\'s own owner)' },
   { paths: ['spec/vectors/secrets.json', 'site/data/vectors/secrets.json'], rule: 'email', re: /git@github\.com/, why: 'the SSH remote syntax of a git URL (user "git" at a host) inside a secret-scanner vector: a protocol user name, not a person' },
   { paths: ['packages/pit-kit/test/consent-flow.test.mjs', 'packages/pit-kit/test/scan.test.mjs'], rule: 'phone', re: new RegExp(frag('\\+66 81 2', '34 5678')), why: 'a made-up number (the digits count up 1-2-3-4-5-6-7-8) typed as the INPUT of a test that proves pit-kit refuses phone numbers in captions' },

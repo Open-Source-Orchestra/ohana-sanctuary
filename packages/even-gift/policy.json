@@ -1,0 +1,20 @@
+{
+ "policy_id": "even-gift-example-001",
+ "parent_ens": "artists.example.eth",
+ "version": 1,
+ "currency": "USDC",
+ "decimals": 6,
+ "split_bps": { "artist_lane": 9630, "steward_compute_lane": 369, "even_gift_lane": 1 },
+ "artist_share_bps": 7000,
+ "agent_compute_bps": 3000,
+ "agent_slots": 2,
+ "agents_present_default": 0,
+ "unborn_agent_rule": "escrow_to_artist",
+ "membership": "registered_slug_subdomain",
+ "min_payout_micro": 1000,
+ "carry_forward": true,
+ "rail": "base_usdc_transfer",
+ "rounding": "largest_remainder",
+ "rotation": 0,
+ "notes": "0.01 % of every flow, to every artist holding <slug>.<parent_ens>, evenly; 70 % of the slice to the artist's own wallet, 30 % to the compute meter of both agent slots. Shaka's order 2026-12-03."
+}

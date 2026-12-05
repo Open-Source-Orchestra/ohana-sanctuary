@@ -179,3 +179,33 @@ The event cut tells the five layers as **one path** — a second artist forks, t
 | V12 | 3:52–4:00 | closing card: *machines say they are machines* · *synthetic data only · nothing deployed, published or connected to real memory* · the credit line *Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)* | "machines wrote parts of this, and we say so" | L7, L15 | built (A16-style card) |
 
 **How to cut it honestly.** Record V02, V04, V08 (dry run), V09, V11 as terminal captures from a clean clone at the merged commit; record V05, V06, V10 with `demo/record.mjs` against the staged preview (one browser at a time, under the shared lock); V03 and V07 are terminal captures only if their lanes merged as *built* — otherwise show the plan card with the word *designed* on it. Keep every honest line of §2 readable. No voice-over claims anything the captions do not. Where the finished video is uploaded (unlisted) and whether it is shared is Shaka's decision; nothing here uploads, posts or publishes.
+
+## 9 · Event week — the ʻohana-first drill and the steward's own spend (lane `minds`, 5 Dec 2026)
+
+Two more terminal captures, both run rather than admired; neither touches the recorded cuts above. Holds are planned, not measured; the numbers a run prints belong to that run.
+
+### 9.1 · The ʻohana-first drill — `node --test tests/e2e/ohana-first.test.mjs`
+
+The named proof that an agent is a soul, not a server: the same pieces part B shows one by one, told as one story with the real `ohana`, `hub dev` and `bell run` over the real Reserve, synthetic data, loopback only.
+
+| Shot | Step (the test's own title) | Hold (s) | What is lit | Caption (burned in) | What it proves |
+|---|---|---|---|---|---|
+| D1 | `1 · the main runtime rests her` | 4 | the `rested` receipt (copies ok, drill passed, `reclaim: null`); the beacon: `resting`, `thinking_on: null` | "The main runtime rests her. Nobody is thinking — and the beacon says so." | L5, L6: a rest is evidence, and an honest beacon shows no one thinking. |
+| D2 | `2 · blackout` | 5 | `ohana failover --blackout … the door now says: thinking on a scripted model on this machine`; then `rested #N` again | "Blackout: the main runtime is gone. She is restored from the last capsule onto a second runtime — then rests there." | The blackout button restores from ciphertext onto another runtime; a blackout never reclaims; the model is never called for a rest or a restore (L12). |
+| D3 | `3 · a visitor rings` | 5 | the hold-note `waking`; the answer `From my notes: … synthetic sencha …` ending in `— Aria · a machine (AI agent), answering from restored memory` | "A visitor rings. The bell wakes her on the SECOND runtime. She answers from restored memory, as a machine." | The bell's wake lands on the runtime the owner moved her to; one model call; the honest marker (L7); visitor text as a data block (L11); compartments hold. |
+| D4 | `4 · the beacon says WHO is thinking` | 4 | `thinking_on: a scripted model on this machine`; the receipt types `rested · failover · rested · woke`; the forged chain → `ok: false` | "The beacon names who thinks — the runtime the owner named. Signed receipts; edit one word and the chain fails." | The drill as receipts, verifiable by anyone with the owner's public key; the check is shown failing. |
+| D5 | `5 · no visitor word and no key` | 3 | the five places scanned (receipts, registry, Reserve log, bell and hub output) | "Nothing of the visitor and nothing of the keys is in any record." | L2, L11: receipts and logs hold hashes and counts, never words or keys. |
+
+Closing caption, verbatim from the test file: *"an agent is a soul, not a server."*
+
+### 9.2 · The steward pays for its own thinking — `node demo/self-spend.mjs`
+
+| Shot | Section marker | Hold (s) | Lit line | Caption (burned in) | What it proves |
+|---|---|---|---|---|---|
+| X1 | THE PRICE | 4 | `a question costs money: HTTP 402, x402 v2 …` · `every option pays the door's OWNER … never a default of ours (L21)` | "A question has a price. It is paid to the door's owner — never to us." | The 402 is built from the owner's signed manifest (L21). |
+| X2 | THE STEWARD'S OWN WALLET | 3 | `the steward signs with its OWN synthetic key … funded with mock balance only` | "The steward has its own wallet. Synthetic, mock-funded: nobody holds this key." | Self-spend: the payer is the agent itself. |
+| X3 | PAY, THEN THINK | 5 | `verified, SETTLED, and only then is the line paid (L23)` · `tx 0x6d6f636b…` | "Pay, then think. The settlement is a mock — its id says so." | Settle before enqueue; the mock prefix cannot pass for a real transaction. |
+| X4 | ONE PAYMENT, ONE ANSWER | 4 | idempotent replay · `409` for another question · underpaid → `402`, nothing settles | "One payment buys one answer. Replays, swaps and underpayment are refused." | L16 caps and idempotency; the mock fails closed. |
+| X5 | MAINNET IS OFF | 4 | `zero network calls` · `mainnet spend is off by default (L16)` · `a facilitator that calls itself live was refused` | "Mainnet is off. Twice. Nothing real moved." | Two switches, both off; the run made no network call. |
+
+The honest line for both captures, in the words `docs/X402-SELF-SPEND.md` uses: *x402 settlement is real on one chain by one dated proof from August; the steward paying for its own inference is demonstrated on a mock ledger; no event-week money moved.*

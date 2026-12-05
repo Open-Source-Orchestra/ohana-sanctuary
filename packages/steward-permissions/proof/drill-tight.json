@@ -1,0 +1,138 @@
+{
+  "meta": {
+    "chain_head_at_run": 65645070,
+    "generated_at": "2026-12-03T17:37:20Z",
+    "grants_file": "grants-drill-tight.json",
+    "grants_sha256": "4196665096d029c856f4383ce4fb99273130fadbb52aa8c9f2f46d3ec7aa7cd5",
+    "requested_blocks": null,
+    "rpc_calls": 17,
+    "rpc_endpoints": [
+      "https://base-rpc.publicnode.com",
+      "https://mainnet.base.org",
+      "https://base.drpc.org"
+    ],
+    "skipped_grants_other_chain": [],
+    "timestamp_source": "log blockTimestamp when the node supplies it, else eth_getBlockByNumber",
+    "tool_version": "1.0.0",
+    "transfer_errors": []
+  },
+  "monitor": "ohana-spend-limit-monitor",
+  "receipt": {
+    "as_of_ts": 1796317079,
+    "blind_spots": [],
+    "chain": {
+      "blocks": 30001,
+      "chain_id": 8453,
+      "from_block": 65603521,
+      "from_ts": 1796311079,
+      "name": "base",
+      "to_block": 65633521,
+      "to_ts": 1796317079
+    },
+    "counts": {
+      "BREACH": 1,
+      "EXPIRED_BUT_SPENDING": 0,
+      "NEAR_LIMIT": 0,
+      "NO_DATA": 0,
+      "OK": 0,
+      "UNEXPECTED_REDEEMER": 0,
+      "UNMATCHED_DELEGATION": 0
+    },
+    "exit_code": 20,
+    "grants": [
+      {
+        "cap": 250000000000000000,
+        "caveat_enforcers": [
+          "0x474e3ae7e169e940607cc624da8a15eb120139ab",
+          "0x92bf12322527caa612fd31a0e810472bbb106a8f",
+          "0x1046bb45c8d673d4ea75321280db34899413c069",
+          "0xde4f2fac4b3d87a1d9953ca5fc09fca7f366254f"
+        ],
+        "consented_redeemers": [],
+        "decimals": 18,
+        "delegate": "0x2fb0e30932616a6ee78592273abca3d4a2fc0182",
+        "delegation_hash": "0x11b8cb7984cedffcf7f696c72f78c17aca425fc6f3a6af70a962b471595ed638",
+        "delegator": "0x3ced050f10f4568a005acf36cc7fc0ae80c7bc50",
+        "expiry": null,
+        "flags": [
+          "BREACH"
+        ],
+        "label": "drill-tight-cap",
+        "notes": [],
+        "out_of_scope_transfers": 0,
+        "period_index": 0,
+        "period_seconds": 2592000,
+        "permission_type": "erc20-token-periodic",
+        "reasons": [
+          "spent 300000000000000000 > cap 250000000000000000 in [1796312561, 1798904561)"
+        ],
+        "redemptions": [
+          {
+            "block": 65615821,
+            "log_index": 58,
+            "redeemer": "0x2fb0e30932616a6ee78592273abca3d4a2fc0182",
+            "tx_hash": "0x09f89ba99f20b05cb64c06200be32204cfb18c430653f71007f8ab6bc682854f"
+          },
+          {
+            "block": 65617672,
+            "log_index": 208,
+            "redeemer": "0x2fb0e30932616a6ee78592273abca3d4a2fc0182",
+            "tx_hash": "0x0d948916d324c9bd632aa08448ca65cfb9e42c6714bcac41c01db613a00ec960"
+          },
+          {
+            "block": 65623301,
+            "log_index": 201,
+            "redeemer": "0x2fb0e30932616a6ee78592273abca3d4a2fc0182",
+            "tx_hash": "0x9e098d2edc5f6c2e6f33a46bcfddebaa9087b23ef6ec2e5cee4b5689b1d7e2fd"
+          }
+        ],
+        "remaining": -50000000000000000,
+        "scope": [
+          1796312561,
+          1798904561
+        ],
+        "spent": 300000000000000000,
+        "start": 1796312561,
+        "start_source": "enforcer-terms",
+        "symbol": "3URO",
+        "token": "0x45589d40f193a175b60d7ae40835a5046f2a9bf0",
+        "transfers": [
+          {
+            "block": 65615821,
+            "from": "0x3ced050f10f4568a005acf36cc7fc0ae80c7bc50",
+            "to": "0x18f6873a24fb446f238e6fa186fe2116b21e299c",
+            "tx_hash": "0x09f89ba99f20b05cb64c06200be32204cfb18c430653f71007f8ab6bc682854f",
+            "value": 150000000000000000
+          },
+          {
+            "block": 65617672,
+            "from": "0x3ced050f10f4568a005acf36cc7fc0ae80c7bc50",
+            "to": "0x18f6873a24fb446f238e6fa186fe2116b21e299c",
+            "tx_hash": "0x0d948916d324c9bd632aa08448ca65cfb9e42c6714bcac41c01db613a00ec960",
+            "value": 50000000000000000
+          },
+          {
+            "block": 65623301,
+            "from": "0x3ced050f10f4568a005acf36cc7fc0ae80c7bc50",
+            "to": "0x18f6873a24fb446f238e6fa186fe2116b21e299c",
+            "tx_hash": "0x9e098d2edc5f6c2e6f33a46bcfddebaa9087b23ef6ec2e5cee4b5689b1d7e2fd",
+            "value": 100000000000000000
+          }
+        ],
+        "utilisation_ppm": 1200000,
+        "verdict": "BREACH"
+      }
+    ],
+    "nothing_measurable": false,
+    "receipt_version": 1,
+    "shared_delegate_redemptions": {
+      "count": 0,
+      "delegates": [],
+      "distinct_delegations": 0,
+      "note": "redemptions by an agent we watch, on behalf of people we were not told about. Normal for a shared agent or a bundler; worth a look for a single-purpose one. Deliberately not a verdict."
+    },
+    "unmatched_delegations": []
+  },
+  "receipt_sha256": "7aed2be2e1287e52321f72856de714add31adcaee1f8c53c584df952f9af4f7a",
+  "receipt_version": 1
+}
