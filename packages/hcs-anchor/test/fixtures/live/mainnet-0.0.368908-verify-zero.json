@@ -1,5 +1,5 @@
 {
- "recorded_at": "2026-12-05T01:52:24.198Z",
+ "recorded_at": "2026-12-05T18:34:20.143Z",
  "verdict": "NOT_FOUND_IN_WINDOW",
  "topic_id": "0.0.368908",
  "network": "mainnet",
@@ -8,8 +8,8 @@
  "scanned_messages": 300,
  "scan_window": {
   "truncated": true,
-  "newest_seq": 25401667,
-  "oldest_seq": 25401368
+  "newest_seq": 25413689,
+  "oldest_seq": 25413390
  },
  "anchors": [],
  "expected_bytes_ascii": null,

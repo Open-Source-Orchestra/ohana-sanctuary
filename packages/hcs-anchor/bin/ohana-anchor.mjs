@@ -146,7 +146,7 @@ async function main(argv) {
       ...r.steps.map((s, i) => s.step === 'fund'
         ? `${i + 1}. fund (HIS HANDS): send HBAR to ${s.to} — the sender pays about ${s.sender_fee.hbar} HBAR (${s.sender_fee.usd}) for the transfer + the account creation; the result is ${s.result}`
         : s.step === 'topic-create'
-          ? `${i + 1}. topic-create: ${s.fee.hbar} HBAR (${s.fee.usd}) · --max-fee ${s.max_fee_hbar}${s.completes_hollow_account ? ' · this first transaction completes the hollow account' : ''}`
+          ? `${i + 1}. topic-create: ${s.fee.hbar} HBAR (${s.fee.usd}) · --max-fee ${s.max_fee_hbar}${s.completes_hollow_account ? ' · this transaction completes the hollow account' : ''}`
           : `${i + 1}. anchor × ${s.count}: ${s.fee_each.hbar} HBAR (${s.fee_each.usd}) each · --max-fee ${s.max_fee_hbar}`),
       `total paid by our account: ${r.total.hbar} HBAR · fees: ${r.fee_source}`,
     ];

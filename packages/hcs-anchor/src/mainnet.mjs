@@ -37,7 +37,7 @@ export const FEES_TINYCENTS = Object.freeze({
   ConsensusCreateTopic: 100_000_000n, // $0.01
   ConsensusSubmitMessage: 8_000_000n, // $0.0008
   CryptoTransfer: 1_000_000n, // $0.0001
-  CryptoCreate: 500_000_000n, // $0.05 — the auto-created account's fee, charged to whoever SENDS the first HBAR (not to us)
+  CryptoCreate: 500_000_000n, // $0.05 — the auto-created account's fee, charged to whoever SENDS the opening HBAR (not to us)
   SubmitMessageBytesExtra: 6_800n, // $0.00000068 per byte above the 100 included
   SignatureExtra: 100_000n, // $0.00001 per signature above the 1 included
 });
@@ -180,12 +180,12 @@ export async function preflight({ network = 'mainnet', evmAddress = null, accoun
   if (topic === null) {
     const t = FEES_TINYCENTS.ConsensusCreateTopic;
     total += tinybarsWorst(t, rates);
-    steps.push({ step: 'topic-create', paid_by: acct.account ?? `the account ${acct.evm_address} will get`, fee: fee(t), max_fee_hbar: cap(t), completes_hollow_account: acct.state !== 'ECDSA', note: 'submit key = the operator key · no admin key · the first transaction of a hollow account completes it (its ECDSA key signs as payer)' });
+    steps.push({ step: 'topic-create', paid_by: acct.account ?? `the account ${acct.evm_address} will get`, fee: fee(t), max_fee_hbar: cap(t), completes_hollow_account: acct.state !== 'ECDSA', note: 'submit key = the operator key · no admin key · a hollow account is completed by the transaction it pays and its ECDSA key signs — this one' });
   }
   if (anchors > 0) {
     const one = submitTinycents(MAX_ANCHOR_BYTES);
     total += tinybarsWorst(one, rates) * BigInt(anchors);
-    steps.push({ step: 'anchor', count: anchors, paid_by: acct.account ?? `the account ${acct.evm_address} will get`, fee_each: fee(one), max_fee_hbar: cap(one), note: `one ohatag/0.1 line of at most ${MAX_ANCHOR_BYTES} bytes each (the first ${SUBMIT_BYTES_INCLUDED} bytes are in the base fee)` });
+    steps.push({ step: 'anchor', count: anchors, paid_by: acct.account ?? `the account ${acct.evm_address} will get`, fee_each: fee(one), max_fee_hbar: cap(one), note: `one ohatag/0.1 line of at most ${MAX_ANCHOR_BYTES} bytes each (${SUBMIT_BYTES_INCLUDED} bytes are included in the base fee)` });
   }
   const balance = acct.balance_tinybars;
   let verdict;

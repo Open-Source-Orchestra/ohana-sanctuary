@@ -5,6 +5,9 @@
 //     bigger than the window) — the verdict must match `truncated`.
 //   · testnet: the ʻohana's own funded testnet account 0.0.11345895 (a public account id on a test network; its key lives only in the steward's vault) has transactions.
 //   · if OHANA_ANCHOR_TOPIC is set (the topic sysadmin creates with the operator file), its messages are read and every ohatag line in it must parse.
+//   · mainnet day: the network's exchange rate (with the mirror's own timestamp) · a HOLLOW account found among the newest mainnet accounts (not ours: it shows the shape a
+//     `key: null` account has) · an address nothing was sent to is NOT_CREATED · if OHANA_PREFLIGHT_EVM is set (the steward's PUBLIC operator address), its preflight.
+//     The ʻohana's own address is never written into this file (law L21: forks pay themselves).
 // With OHANA_RECORD=1 the responses are saved under test/fixtures/live/ with their own consensus timestamps (evidence, never typed by hand).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +16,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseAnchor } from '../src/envelope.mjs';
 import { mirrorGet, topicMessages, verifyAnchor } from '../src/readback.mjs';
+import { lookupAccount, preflight, readExchangeRate } from '../src/mainnet.mjs';
 
 const LIVE = process.env.OHANA_LIVE === '1';
 const skip = LIVE ? false : 'set OHANA_LIVE=1 for the live keyless reads';
@@ -39,6 +43,28 @@ describe('live keyless reads (OHANA_LIVE=1)', () => {
     assert.ok(Array.isArray(r.transactions) && r.transactions.length > 0);
     assert.match(r.transactions[0].consensus_timestamp, /^\d+\.\d{9}$/);
     record('testnet-0.0.11345895-transactions.json', { network: 'testnet', account: '0.0.11345895', transactions: r.transactions.map((t) => ({ consensus_timestamp: t.consensus_timestamp, name: t.name, result: t.result, transaction_id: t.transaction_id })) });
+  });
+  test('mainnet: the network exchange rate is readable keyless, with its own timestamp', { skip }, async () => {
+    const r = await readExchangeRate({ network: 'mainnet' });
+    assert.match(r.timestamp, /^\d+\.\d{9}$/);
+    assert.ok(r.current.cent_equivalent > 0 && r.current.hbar_equivalent > 0);
+    record('mainnet-exchangerate.json', r);
+  });
+  test('mainnet: a hollow account (key null) among the newest accounts reads as HOLLOW; an address nothing was sent to is NOT_CREATED', { skip }, async () => {
+    const list = await mirrorGet('/api/v1/accounts?order=desc&limit=100&balance=false', { network: 'mainnet' });
+    const hollow = (list.accounts ?? []).find((a) => a.key === null && typeof a.evm_address === 'string' && !/^0x0{24}/.test(a.evm_address) && a.deleted === false);
+    if (hollow) {
+      const a = await lookupAccount(hollow.evm_address, { network: 'mainnet' });
+      assert.equal(a.state, 'HOLLOW'); assert.equal(a.account, hollow.account);
+      record('mainnet-hollow-account-shape.json', { account: a.account, state: a.state, key_type: a.key_type, created_timestamp: a.created_timestamp, balance_timestamp: a.balance_timestamp });
+    }
+    const none = await lookupAccount(`0x${'7e57'.repeat(10)}`, { network: 'mainnet' });
+    assert.equal(none.state, 'NOT_CREATED');
+  });
+  test('mainnet: preflight of the steward\'s PUBLIC operator address (OHANA_PREFLIGHT_EVM)', { skip: skip || (process.env.OHANA_PREFLIGHT_EVM ? false : 'OHANA_PREFLIGHT_EVM not set') }, async () => {
+    const r = await preflight({ network: 'mainnet', evmAddress: process.env.OHANA_PREFLIGHT_EVM, anchors: 4 });
+    assert.ok(['NOT_CREATED', 'READY', 'UNDERFUNDED'].includes(r.verdict), r.why);
+    record('mainnet-preflight.json', r);
   });
   test('testnet: the ʻohana anchor topic (OHANA_ANCHOR_TOPIC) carries only ohatag lines', { skip: skip || (process.env.OHANA_ANCHOR_TOPIC ? false : 'OHANA_ANCHOR_TOPIC not set (no topic of ours exists until sysadmin runs topic-create)') }, async () => {
     const topic = process.env.OHANA_ANCHOR_TOPIC;

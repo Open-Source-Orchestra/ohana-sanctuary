@@ -17,7 +17,7 @@
 //   the payer: an operator account must be the account NUMBER (the 0.0.<evm> alias form is valid only in transfers and account queries,
 //   https://docs.hedera.com/learn/core-concepts/accounts/auto-account-creation); on mainnet (and whenever ACCOUNT_ID is left out) it is resolved and CHECKED on the public
 //   mirror before anything is signed: the key must be the account's key, or — for a HOLLOW account — must derive to its EVM address. A hollow account is completed by
-//   the first transaction it pays and its ECDSA key signs ("Build any transaction, set the hollow account as the fee payer, and sign with the ECDSA key",
+//   a transaction it pays and its ECDSA key signs ("Build any transaction, set the hollow account as the fee payer, and sign with the ECDSA key",
 //   https://docs.hedera.com/evm/development/accounts); the SDK puts the FULL compressed public key in the signature map (PublicKey._toProtobufSignature →
 //   pubKeyPrefix = toBytesRaw(), https://github.com/hiero-ledger/hiero-sdk-js/blob/main/src/PublicKey.js), which is what lets the network match key and alias.
 // Networks: testnet by DEFAULT. Mainnet is refused unless `--network mainnet --i-mean-mainnet` AND the environment says OHANA_MAINNET=1 (law L19: no spend without a specific bless;
