@@ -215,7 +215,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env, fe
       writeFileSync(o.out, JSON.stringify(q, null, 1) + '\n');
       const f = response.fees ?? {}; const fee = (k) => (f[k]?.amountFormatted ? `${k} ${f[k].amountFormatted} ${f[k].currency?.symbol ?? ''}`.trim() : null);
       out(`relay-to-bee quote · ${fetchedAt} · a tool written by machines of the ʻohana (information only: nothing was signed or sent)`);
-      out(`  ${formatUnits(amount, 6)} USDC on Base → ≈ ${v.outText} xBZZ (minimum ${formatUnits(v.minOut, 16)}) + ${v.topup ?? '?'} xDAI gas top-up → ${o.recipient} on Gnosis`);
+      out(`  ${formatUnits(amount, 6)} USDC on Base → ≈ ${v.outText} xBZZ (minimum ${formatUnits(v.minOut, 16)} xBZZ) + ${v.topup ?? '?'} xDAI gas top-up → ${o.recipient} on Gnosis`);
       out(`  fees: ${['relayer', 'relayerGas', 'relayerService', 'app', 'gas'].map(fee).filter(Boolean).join(' · ') || '?'} · impact ${response.details?.totalImpact?.percent ?? '?'} % · ~${response.details?.timeEstimate ?? '?'} s`);
       out(`  deposit address ${v.deposit} (strict: one deposit) · requestId ${v.requestId}`);
       out(`  refunds (if Relay cannot fill) → ${o.refundTo} on Base · quote written to ${o.out} · send within 120 s`);
