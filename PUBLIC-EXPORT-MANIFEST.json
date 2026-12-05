@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "6c1dd7f5462a340fe8110e98147a3135acc40464",
+    "head": "5b78e606379b106b4103a7a988121351b3446879",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
@@ -50,7 +50,7 @@
     "redactions": [
       {
         "file": "tools/public-scan-allow.json",
-        "line": 117,
+        "line": 118,
         "rule": "email"
       }
     ],
