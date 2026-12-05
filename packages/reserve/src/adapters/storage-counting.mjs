@@ -13,6 +13,7 @@ export function createCountingStorage(inner, { name } = {}) {
     kind: 'counting',
     describe: () => ({ ...inner.describe(), counting: true }),
     ...(typeof inner.place === 'function' ? { place: () => inner.place() } : {}),
+    ...(typeof inner.proof === 'function' ? { proof: (base) => inner.proof(base) } : {}), // a wrapper hides nothing a ciphertext drill reads (the filecoin adapter's runway)
     async put(path, bytes) { record('put', path); return inner.put(path, bytes); },
     async get(path) { record('get', path); return inner.get(path); },
     async has(path) { record('has', path); return inner.has(path); },
