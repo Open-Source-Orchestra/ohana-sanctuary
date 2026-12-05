@@ -7,6 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { main, parseArgs, readKeyFile, liveGates, loadSdk, LiveError } from '../../../tools/filecoin-live.mjs';
 import { startFakeSynapse } from './helpers/fake-synapse.mjs';
 import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
@@ -113,6 +114,51 @@ describe('the run against the fake: checks first, then --prepare, then ONE synth
     f.client.storage.download = async (a) => { const b = Buffer.from(await real(a)); b[7] ^= 1; return new Uint8Array(b); };
     const r = await run(['--fixtures', await makeTmp('fc-live-x-')], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, sdk);
     assert.equal(r.code, 1); assert.match(r.text, /failed: integrity/);
+  });
+});
+
+describe('the tool\'s spend surface, pinned (law L1: the kit holds nothing — the owner\'s wallet pays the owner\'s own Filecoin Pay account)', () => {
+  test('exactly one signing call — the SDK-prepared transaction, reached only with --prepare; no approve / deposit / withdraw / permit / transferFrom of its own, no raw transaction, no key in a variable named like one', () => {
+    const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+    const code = strip(readFileSync(new URL('../../../tools/filecoin-live.mjs', import.meta.url), 'utf8'));
+    assert.equal((code.match(/\.execute\(/g) ?? []).length, 1, 'one signing call');
+    const at = code.indexOf('.execute(');
+    assert.ok(code.lastIndexOf('if (!o.prepare)', at) > 0 && code.lastIndexOf('if (!o.prepare)', at) < at, 'it sits behind the --prepare check');
+    assert.ok(!/\.(?:approve|deposit|depositWithPermit|withdraw|permit|transferFrom|approveService|revokeService|terminateService|deletePiece)\s*\(/.test(code), 'no payment or removal verb of its own');
+    assert.ok(!/eth_sendRawTransaction|eth_signTransaction|eth_sign\b|signTransaction|sendTransaction/.test(code), 'no raw transaction');
+    assert.ok(!/\b(?:privateKey|mnemonic|seedPhrase)\b\s*[=:]/.test(code), 'the key lives in keyHex, read from the 0600 file only');
+    assert.equal((code.match(/walletBalance\(/g) ?? []).length, 2, 'the two READ-only balance checks (FIL, USDFC) are the only balance calls');
+  });
+});
+
+describe('mutation twins of the tool — break one line in a throw-away copy, the same gate goes red', () => {
+  async function mutantTool(from, to) {
+    const root = await makeTmp('fc-live-mutant-');
+    mkdirSync(join(root, 'tools'));
+    symlinkSync(new URL('../../../packages', import.meta.url).pathname, join(root, 'packages'));
+    const src = readFileSync(new URL('../../../tools/filecoin-live.mjs', import.meta.url), 'utf8');
+    assert.equal(src.split(from).length - 1, 1, `mutation target must occur exactly once: ${from.slice(0, 60)}`);
+    writeFileSync(join(root, 'tools', 'filecoin-live.mjs'), src.replace(from, () => to));
+    return import(pathToFileURL(join(root, 'tools', 'filecoin-live.mjs')).href);
+  }
+  test('twin A: drop the OHANA_LIVE gate → the tool would load the SDK and talk to a network without the owner saying so (red)', async () => {
+    const m = await mutantTool("if (env.OHANA_LIVE !== '1') throw", "if (false) throw");
+    const f = startFakeSynapse(); const sdk = fakeSdk(f); const kf = await keyFile();
+    const code = await m.main({ argv: ['--check-only'], env: { OHANA_FILECOIN_KEY_FILE: kf }, load: sdk.load, out: () => {} });
+    assert.equal(code, 0); assert.equal(sdk.loads(), 1, 'the mutant loaded the SDK');
+    const pristine = fakeSdk(startFakeSynapse());
+    assert.equal(await main({ argv: ['--check-only'], env: { OHANA_FILECOIN_KEY_FILE: kf }, load: pristine.load, out: () => {} }), 3); assert.equal(pristine.loads(), 0);
+  });
+  test('twin B: drop the 0600 check → a key file others can read would be used (red)', async () => {
+    const m = await mutantTool("if ((st.mode & 0o077) !== 0) throw", "if (false) throw");
+    const loose = await keyFile(0o644);
+    assert.equal(m.readKeyFile({ OHANA_FILECOIN_KEY_FILE: loose }), KEY, 'the mutant reads it');
+    assert.throws(() => readKeyFile({ OHANA_FILECOIN_KEY_FILE: loose }), (e) => e.exit === 3);
+  });
+  test('twin C: drop the mainnet half of the gate → --network mainnet would run without OHANA_MAINNET=1 (red)', async () => {
+    const m = await mutantTool("if (o.network === 'mainnet' && !(o.iMeanMainnet === true && env.OHANA_MAINNET === '1')) throw", "if (false) throw");
+    assert.doesNotThrow(() => m.liveGates({ network: 'mainnet', iMeanMainnet: true }, { OHANA_LIVE: '1' }));
+    assert.throws(() => liveGates({ network: 'mainnet', iMeanMainnet: true }, { OHANA_LIVE: '1' }), (e) => e.exit === 3);
   });
 });
 

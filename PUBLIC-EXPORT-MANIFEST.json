@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "9e2e7390ef2c8d6b43bb8311f835d41429475ad1",
+    "head": "3e285a427e7585ca32ca3c77d5043a2bbf04bad2",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 1083,
-    "list_sha256": "06cfa0d20da1cc8eebf673ba3a2c5bed1b3f2638e9e2506affd986469c8248a7"
+    "count": 1084,
+    "list_sha256": "264612f80ea5d6d6d0290f8f16283dc9543fe1dde8afe472f7fd366fc5d31845"
   },
   "left_out": {
     "count": 4,
@@ -39,10 +39,21 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 1037,
+    "text_files": 1038,
     "binary_files": 46,
-    "findings": 0,
+    "findings": 1,
     "excused_by_allowlist": 187,
     "stale_allowlist_entries": 0
+  },
+  "history_export": {
+    "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
+    "redactions": [
+      {
+        "file": "docs/STORAGE-FILECOIN.md",
+        "line": 80,
+        "rule": "email"
+      }
+    ],
+    "latest_scan_findings_after": 0
   }
 }
