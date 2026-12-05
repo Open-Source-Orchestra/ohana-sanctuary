@@ -17,4 +17,4 @@ export { quoteExactInputSingle, providerSource, rpcSource, QuoteRefused } from '
 export { buildNativeGiftSwap, payeesProblems } from './swap/build.mjs';
 export { routerSplit } from './swap/split.mjs';
 export { BASE as SWAP_BASE } from './swap/addresses.mjs';
-export { pickWallet, discoverWallets } from './swap/pick-wallet.mjs';
+export { pickWallet, discoverWallets, LEGACY_RDNS } from './swap/pick-wallet.mjs';

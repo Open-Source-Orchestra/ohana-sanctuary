@@ -31,6 +31,10 @@
   .status{min-height:1.5em;margin:6px 0 0;color:#5B4F47}
   .two{display:grid;grid-template-columns:1fr;gap:16px}
   @media (min-width:760px){.two{grid-template-columns:200px 1fr;align-items:start}}
+  .steps{margin:0;padding-left:22px;display:grid;gap:10px}
+  .steps ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:#5B4F47;word-break:break-word}
+  .steps button{min-height:44px;padding:0 12px;border:1px solid #DCD6CC;border-radius:10px;background:#fff;font:inherit;cursor:pointer;touch-action:manipulation}
+  .steps button:hover,.steps button:focus-visible{border-color:#3B5BDB;outline:2px solid #3B5BDB;outline-offset:1px}
   footer{font-size:13px;color:#7A6E66}
   code{background:#F0EAE0;padding:0 4px;border-radius:4px}
 </style>
@@ -62,6 +66,16 @@
     <p class="status" id="before" aria-live="polite"></p>
     <div id="picker"></div>
     <p class="status" id="after" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="gift">
+    <h2 id="gift">The gift path: quote → what your wallet will say → choose a wallet</h2>
+    <p class="lede">What the gift card (<code>packages/gift-rail</code>) does on its "gift any token" route, replayed offline: a <em>recorded</em> Uniswap quote (its own block number), the exact lines the card shows before any wallet is asked, then the picker — every wallet with its friend. The three payees here are synthetic test addresses from the recorded vector; a real door takes them from its owner's gift configuration, never from us.</p>
+    <ol class="steps">
+      <li><strong>Quote</strong> — <span id="gift-quote">…</span></li>
+      <li><strong>Your wallet will be asked to send exactly this:</strong><ul id="gift-preview"></ul></li>
+      <li><strong>Choose a wallet</strong> — <button type="button" id="gift-choose">Choose a wallet to send it</button><div id="gift-picker"></div><p class="status" id="gift-after" aria-live="polite"></p></li>
+    </ol>
   </section>
 
   <section aria-labelledby="learn" class="two">

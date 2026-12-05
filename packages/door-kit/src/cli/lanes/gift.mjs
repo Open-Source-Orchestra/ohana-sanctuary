@@ -22,6 +22,19 @@ import { EXIT, CREDIT_LINE } from '../../kit/constants.mjs';
 
 const SPEC = { bool: ['dry-run', 'check', 'help'], string: ['dir', 'signed-at', 'artist', 'signature-file'], alias: { '-h': 'help', '-C': 'dir' } };
 const SRC = () => join(packageDir(), '..', 'gift-rail', 'src');
+const FRIENDS_SRC = () => join(packageDir(), '..', 'wallet-friends');
+// the wallet-friends files rail.js imports from `friends.base` (packages/wallet-friends, 5 Dec 2026): drawings, the picker, the lessons, the fox, the
+// not-affiliated NOTICE. Copied verbatim beside the card so the page makes no request off its own origin. The manifest maps rdns → drawing and holds no
+// address (law L21: payees come from the owner's gift config, never from here); a forker extends it by editing gift/friends/friends.json + src/art.mjs.
+export const FRIENDS_FILES = Object.freeze(['friends.json', 'NOTICE', 'src/picker.mjs', 'src/friends.mjs', 'src/teach.mjs', 'src/art.mjs', 'src/lessons.json', 'art/jokufr/fox.js', 'art/jokufr/fox.css']);
+export const haveFriends = () => existsSync(join(FRIENDS_SRC(), 'friends.json'));
+/** The wallet-friends copy a door carries, verbatim, as Map<'friends/<rel>', text>; empty when the package is not built. */
+export function friendsBundle() {
+  const out = new Map();
+  if (!haveFriends()) return out;
+  for (const rel of FRIENDS_FILES) out.set('friends/' + rel, readFileSync(join(FRIENDS_SRC(), rel), 'utf8'));
+  return out;
+}
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export async function loadGiftRail() {
@@ -73,7 +86,7 @@ export function giftPage(cfg) {
 <script type="module">
   import { mount } from './rail.js';
   const here = new URL('.', location.href);
-  mount({ registryUrl: new URL('chains.json', here).href, walletsUrl: new URL(${JSON.stringify(toManifest)}, here).href, anchor: '#give' });
+  mount({ registryUrl: new URL('chains.json', here).href, walletsUrl: new URL(${JSON.stringify(toManifest)}, here).href, anchor: '#give'${haveFriends() ? ', friends: { base: new URL(\'friends/\', here).href } /* every wallet with its friend: loaded when the visitor taps Give, from this door\'s own copy */' : ''} });
 </script>
 </body>
 </html>
@@ -106,6 +119,7 @@ export async function giftConfig(argv, ctx) {
   extra.set(W('gift/chains.json'), JSON.stringify(slice, null, 2) + '\n');
   extra.set(W('gift/index.html'), giftPage(cfg));
   for (const [name, text] of railBundle()) extra.set(W('gift/' + name), text);
+  for (const [name, text] of friendsBundle()) extra.set(W('gift/' + name), text);
   const facts = {};
   const mpath = W(normalizeRel(cfg.owner.wallet_manifest));
   const m = readManifest(snapshot, mpath);
@@ -194,7 +208,7 @@ export async function giftVerify(argv, ctx) {
     R('gift.x402', bad.length ? 'fail' : 'pass', bad.length ? bad.length + ' problem(s): ' + bad.slice(0, 3).join('; ') : 'accepts[] ⊆ registry, every payTo is the signer', bad.some((b) => /signer|verified/.test(b)) ? 3 : 1);
   } else R('gift.x402', 'skip', 'no x402-bless.json yet');
   // 4 · the browser card is the unmodified one; nothing of the originator
-  const bundle = railBundle();
+  const bundle = new Map([...railBundle(), ...friendsBundle()]);
   const stale = [...bundle].filter(([n, t]) => snapshot.files.get(W('gift/' + n)) !== t).map(([n]) => n);
   R('gift.card', snapshot.files.has(W('gift/index.html')) && !stale.length ? 'pass' : 'fail', snapshot.files.has(W('gift/index.html')) ? (stale.length ? 'gift/' + stale.join(', gift/') + ' differ from the gift-rail release — run `ohana gift config`' : 'gift/index.html and the card are in place, unmodified') : 'gift/index.html is missing — run `ohana gift config`');
   const listed = ownerListed(cfg);
@@ -221,4 +235,4 @@ ohana gift config [-C dir] [--dry-run|--check]                                  
 ohana gift verify [-C dir]                                                              re-check the slice, the signature, accepts[] ⊆ registry, payTo = signer, law L21 (exit 1 failed · 3 refused)
   The kit never holds a key and never types an address for the owner: only the owner's own signature makes an address payable.`;
 
-void dirname; void kdir; void existsSync;
+void dirname; void kdir;

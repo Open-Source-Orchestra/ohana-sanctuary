@@ -15,6 +15,7 @@ A second example pack beside Aria — and one friend in a family of wallet frien
 | `skills/refuse/SKILL.md` | the refusal — the character's spine |
 | `fox-pack.json` | the character sheet as data (`jokufr-cub/0.1`), for any runtime that wants the whole fox in one file |
 | `JOKUFR.md` | the condensed spec: tiers, MetaMask surfaces, what waits for Shaka |
+| *(sibling)* `packages/wallet-friends/` | the family the fox belongs to: one picker where every wallet is equal, a friend per wallet (`friends.json` maps `io.metamask` → JoKuFr; the fox art is reused there as drawn, `art/jokufr/`), the lessons shared by every friend (`src/lessons.json`); `gift-rail`'s card and the door-kit gift page take the picker through `pickWallet()` |
 
 What this is not: no wallet, no key, no ENS name, no network call, nothing for sale. The door's web pages are not in this pack (see `JOKUFR.md`, "Not in this pack").
 

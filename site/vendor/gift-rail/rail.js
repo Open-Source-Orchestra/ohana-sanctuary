@@ -76,6 +76,22 @@ const LABELS = {
   settling: 'Settling…',
   checking: 'Checking the token through your wallet…',
   switching: (name) => `Switching your wallet to ${name}…`,
+  // the swap route (src/swap): any token → USDC through Uniswap, split 96.3 / 3.69 / 0.01 by the router inside the visitor's own transaction
+  routeSwap: (sym) => `${sym || 'ETH'} → lands as USDC through Uniswap, split 96.3 / 3.69 / 0.01 — you pay the network fee`,
+  quote: 'Quote',
+  quoting: 'Asking two independent sources for the price…',
+  swapNeedsRpc: 'This page has no second price source configured, so nothing is offered on this route. Nothing was sent.',
+  swapRefused: (why) => `The price could not be agreed (${why}). Nothing was sent.`,
+  swapPreview: 'Your wallet will be asked to send exactly this:',
+  sendSwap: 'Send with my wallet',
+  reviewSwap: (amt, sym, chain) => `You send ${amt} ${sym} on ${chain}; Uniswap's router turns it into USDC and pays the three configured addresses inside the same transaction. Tap Quote to see exactly what your wallet will be asked.`,
+  // EIP-6963: every wallet this browser announced, equal, alphabetical; the wallet's own announced name is the only name shown
+  pickWallet: 'More than one wallet is installed here. Every wallet this browser announced, in alphabetical order — choose the one to give with:',
+  legacyWallet: 'The wallet installed in this browser',
+  // wallet-friends (packages/wallet-friends, 5 Dec 2026): the same wallets, in announce order, each with its friend; the picker folds in place inside the card
+  pickerClosed: 'Closed. Nothing was asked of any wallet.',
+  friendWith: (name) => `${name} is with you.`,
+  friendShield: (name) => `${name} raised a shield: something on this page asks for secret words. A wallet never needs them from a page. Nothing was sent.`,
 };
 
 const MAX_USD = 10000;
@@ -115,6 +131,7 @@ select,input[type=text]{width:100%;min-height:44px;padding:9px 12px;border-radiu
 .radio input{flex:none;margin:4px 0 0;width:20px;height:20px;accent-color:#7fd8a4}
 .addr{display:block;margin:2px 0 6px;padding:9px 11px;border-radius:12px;border:1px solid #4a3565;background:#0b0710;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;color:#f5efe6}
 .badge{display:inline-block;margin:0 0 8px;font-size:13px;color:#7fd8a4}
+.friend{display:flex;align-items:center;gap:10px;margin:0 0 8px}.friend .hint{margin:0}
 .review{margin:4px 0 12px;padding:10px 12px;border-radius:12px;background:#1a1028;border:1px solid #4a3565;font-size:14px}
 .status,.alert{min-height:0;margin:10px 0 0;font-size:14px}
 .status{color:#cfc6e8}
@@ -186,6 +203,10 @@ const facText = (reason) => FAC_REASONS[reason] || `The payment service refused 
  *   mode                     'dialog' (default) | 'embed' (render into `container`; the host owns open/close and focus)
  *   maxNative                optional ceiling for the native route, in whole native units ("0.5"); there is no default — see docs/SECURITY-NOTES.md
  *   labels, testnets, provider, fetch, prices, amountsUsd, demo, now, random, onClose
+ *   friends                  optional { base, manifest? } — `base` = same-origin URL of a packages/wallet-friends copy (ending in '/'); loaded at the FIRST TAP, never at mount
+ *                            (L10). With it the wallet is chosen through the wallet-friends picker wrapped around pickWallet(): every announced wallet, announce order kept,
+ *                            none hidden, no default, each with its friend; on a phone the picker offers wallet-app links that come back, copy-the-link and the teacher;
+ *                            the chosen friend stays on the card, cheers on connect and on `gift:sent`, shields when a seed-phrase ask appears. `manifest` skips the fetch.
  * @returns {{mounted:boolean, reason?:string, open():void, close():void, destroy():void}}
  */
 export function mount(o = {}) {
@@ -215,6 +236,8 @@ export function mount(o = {}) {
   let opener = null, inertSaved = [], provider = null, account = null, walletChain = null, working = false, onChain = null, moved = false;
   let sel = { key: null, route: null, amount: '0.01', custom: '' };
   let plan = null;
+  let friends = null, friendApi = null, friendId = null, friendsClosed = false, stopSeedWatch = null;   // wallet-friends: loaded after the tap; the friend on the card
+  let swapTx = null, swapQuote = null;   // the swap route's two taps: the built, SHOWN call (tap 1) that the wallet is then asked to send (tap 2); any change of selection clears it
   let openSeq = 0;
   const state = { name: 'closed' };
 
@@ -318,6 +341,8 @@ export function mount(o = {}) {
     if (state.name === 'opening') { openSeq++; state.name = 'closed'; return; }
     if (onChain && provider && provider.removeListener) { try { provider.removeListener('chainChanged', onChain); } catch { /* ignore */ } }
     onChain = null; working = false;
+    if (stopSeedWatch) { try { stopSeedWatch(); } catch { /* ignore */ } stopSeedWatch = null; }
+    friendApi = null; friendId = null;
     document.removeEventListener('keydown', onDocKey, true);
     inertOthers(false);
     if (host) host.remove();
@@ -361,7 +386,7 @@ export function mount(o = {}) {
     provider = o.provider || (typeof window !== 'undefined' ? window.ethereum : null) || null;
     const hand = core.planChoices({ registry: ctx.registry, recipients: ctx.recipients, walletChainId: null, allowTestnets });
     const parts = [recipientBlock()];
-    if (provider) parts.push(h('button', { type: 'button', class: 'btn primary', 'data-testid': 'give', onclick: connect, text: T('connect') }));
+    if (provider || o.friends) parts.push(h('button', { type: 'button', class: 'btn primary', 'data-testid': 'give', onclick: () => connect(), text: T('connect') }));   // with friends: a phone with no injected wallet still gets a tap — the picker's wallet-app links come back here
     else parts.push(h('p', { class: 'hint', text: T('noWallet') }), copyBtn(ctx.recipients.evm.address));
     if (hand.hand.length) {
       parts.push(h('details', {}, h('summary', { text: T('byHand') }), h('p', { class: 'hint', text: T('byHandNote') }),
@@ -371,10 +396,93 @@ export function mount(o = {}) {
     setState('intro');
   }
 
-  async function connect() {
+  function renderWalletPicker(wallets) {
+    setState('intro');
+    bodyEl.replaceChildren(recipientBlock(), h('p', { class: 'hint', text: T('pickWallet') }),
+      ...wallets.map((w) => h('button', { type: 'button', class: 'btn', 'data-testid': 'wallet', 'data-rdns': w.rdns, onclick: () => connect(w.provider), text: w.name })),   // the announced name as TEXT, never markup; no icon (an SVG data URI can carry script)
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => close(), text: T('cancel') }));
+    focusTitle();
+  }
+
+  // ---- wallet-friends (optional) --------------------------------------------------------------------------------------
+  // Loaded here, inside the first tap — never at mount or open (L10). `base` must be same-origin (the door copies packages/wallet-friends beside the card);
+  // anything that fails to load falls back to the plain picker above, so a missing drawing never blocks a gift.
+  async function loadFriends() {
+    if (friends) return friends;
+    if (!o.friends || typeof o.friends.base !== 'string') return null;
+    try {
+      const base = new URL(o.friends.base, location.href);
+      if (base.origin !== location.origin) return null;                                              // drawings travel with the door; never from a third origin
+      const b = base.href.replace(/\/?$/, '/');
+      const [picker, art, teach] = await Promise.all([import(b + 'src/picker.mjs'), import(b + 'src/friends.mjs'), import(b + 'src/teach.mjs')]);
+      const manifest = o.friends.manifest || await (await doFetch(b + 'friends.json')).json();
+      const problems = picker.checkManifest(manifest);
+      if (problems.length) return null;
+      if (!root.getElementById('wf-style')) {                                                         // the card lives in a shadow root: its styles must live there too
+        const css = (await import(b + 'src/art.mjs'));
+        const fox = await (await doFetch(b + 'art/jokufr/fox.css')).text();
+        root.append(h('style', { id: 'wf-style', text: css.FRIENDS_CSS + '\n' + css.PICKER_CSS + '\n' + fox }));
+      }
+      friends = { picker, art, teach, manifest, mountFriend: (el, id, opts) => art.mountFriend(el, id, { ...opts, manifest }) };
+      return friends;
+    } catch { return null; }
+  }
+  // the friends picker as pickWallet()'s `choose`: the SAME announced list (announce order kept, the fail-over last), each row with its friend; rendered in flow inside the card
+  async function chooseWithFriends(fr, wallets) {
+    const seen = new Map();
+    const rows = wallets.map((w, i) => {
+      const legacy = !!w.legacy;
+      const rdns = legacy ? '' : w.rdns;
+      const row = { uuid: w.uuid || '', name: legacy ? T('legacyWallet') : w.name, rdns, icon: '', provider: w.provider, friendId: legacy ? fr.manifest.generic : fr.picker.friendIdFor(rdns, fr.manifest), twin: false, legacy, order: i };
+      if (rdns) { if (seen.has(rdns)) { seen.get(rdns).twin = true; row.twin = true; } else seen.set(rdns, row); }
+      return row;
+    });
+    const discovery = { wallets: rows, onChange: () => () => {}, settled: Promise.resolve(rows), request() {} };
+    const hostEl = h('div', { 'data-testid': 'friends' });
+    bodyEl.replaceChildren(recipientBlock(), hostEl);
+    setState('intro');
+    const picked = await fr.picker.pickWallet({ container: hostEl, manifest: fr.manifest, discovery, mountFriend: fr.mountFriend, doc: document, win: window,
+      onTeach: () => { if (typeof o.friends.onTeach === 'function') { try { o.friends.onTeach(); } catch { /* ignore */ } } } });
+    if (!picked) { friendsClosed = true; return null; }
+    friendId = picked.friendId;
+    return { provider: picked.provider, uuid: wallets.find((w) => w.provider === picked.provider)?.uuid, rdns: picked.rdns };
+  }
+  function mountCardFriend() {
+    if (!friends || !friendId || !bodyEl) return null;
+    const f = friends.manifest.friends[friendId];
+    const cell = h('div', { class: 'friend', 'data-testid': 'friend', 'data-friend': friendId });
+    try {
+      friendApi = friends.mountFriend(cell, friendId, { size: 64, decorative: false });
+      cell.append(h('p', { class: 'hint', text: `${T('friendWith', f.name)} ${f.personality}` }));
+    } catch { friendApi = null; return null; }
+    if (!stopSeedWatch) {
+      const onAsk = () => { if (friendApi) friendApi.shield(5000); fail(T('friendShield', f.name)); };   // the scam test: a seed-phrase ask on the page or in the card
+      const a = friends.teach.watchSeedAsk(document.body, onAsk);
+      const b = friends.teach.watchSeedAsk(card, onAsk);
+      stopSeedWatch = () => { a(); b(); };
+    }
+    return cell;
+  }
+
+  async function connect(chosen) {
     if (working) return;
     working = true; setState('connecting'); say(T('connecting'));
     try {
+      // EIP-6963 (src/swap/pick-wallet.mjs): every wallet this browser announced is offered equally — alphabetical, no default, no favourite; `window.ethereum` only as the
+      // fail-over the EIP recommends; an integrator's explicit `provider` option is honoured as before. With `friends`, the same hook is wrapped by the wallet-friends
+      // picker (announce order kept, each wallet with its friend, the phone path when nothing announced); the friends' code loads only now, after this tap.
+      if (chosen) provider = chosen;
+      else if (!o.provider) {
+        const fr = await loadFriends();
+        friendsClosed = false;
+        const picked = await core.pickWallet({ windowRef: window, legacyName: T('legacyWallet'), ...(fr ? { order: 'announced', choose: (ws) => chooseWithFriends(fr, ws) } : {}) });
+        if (fr && friendsClosed) { working = false; renderIntro(); say(T('pickerClosed')); return; }   // ✕ or "I have no wallet yet": nothing was asked of any wallet
+        if (fr && !picked.provider && picked.wallets.length === 0) { await chooseWithFriends(fr, []); working = false; renderIntro(); say(T('pickerClosed')); return; }   // nobody announced: the phone path (links that come back, copy, the teacher), then back
+        if (!picked.provider && picked.wallets.length > 1) { renderWalletPicker(picked.wallets); working = false; return; }
+        if (picked.provider) provider = picked.provider;
+        if (fr && picked.provider && !friendId) friendId = picked.rdns === core.LEGACY_RDNS ? fr.manifest.generic : fr.picker.friendIdFor(picked.rdns, fr.manifest);   // one wallet: no choice to make — its friend still comes along
+      }
+      if (!provider) throw Object.assign(new Error(T('noWallet')), { refusal: true });
       const accounts = await provider.request({ method: 'eth_requestAccounts' });
       if (!Array.isArray(accounts) || !accounts[0]) throw Object.assign(new Error(T('noAccount')), { refusal: true });
       account = core.toChecksumAddress(String(accounts[0]));
@@ -382,6 +490,7 @@ export function mount(o = {}) {
       if (provider.on && !onChain) { onChain = (id) => { walletChain = Number(id); if (working) moved = true; /* GIFT-4: a move during a send is a refusal at the next checkpoint */ if (state.name === 'form') renderForm(true); }; try { provider.on('chainChanged', onChain); } catch { /* ignore */ } }
       say(''); working = false;
       renderForm(false);
+      if (friendApi) friendApi.cheer();                                                                // the wallet connected: the friend cheers
     } catch (e) { working = false; setState('intro'); fail(e && e.refusal ? e.message : walletErr(e, T)); }
   }
 
@@ -391,6 +500,8 @@ export function mount(o = {}) {
   function renderForm(keepSelection) {
     plan = core.planChoices({ registry: ctx.registry, recipients: ctx.recipients, walletChainId: walletChain, allowTestnets });
     if (!plan.chains.length) { renderRefused(T('awaiting'), null); return; }
+    // the swap route exists only where the OWNER configured its three payees (law L21: no default of ours) and only on Base, where the cited Uniswap contracts live
+    if (o.swap && o.swap.payees) for (const c of plan.chains) if (c.row && c.row.chain_id === core.SWAP_BASE.chainId && core.payeesProblems(o.swap.payees).length === 0 && !c.routes.some((r) => r.id === 'swap')) c.routes.push({ id: 'swap', native: c.row.native, gasFree: false });
     titleEl.textContent = T('title', ctx.artist);
     if (!keepSelection || !currentChoice()) {
       const cur = plan.chains.find((c) => c.current) || plan.chains[0];
@@ -403,8 +514,10 @@ export function mount(o = {}) {
     const amtBox = h('fieldset', { 'data-testid': 'amounts' });
     const review = h('div', { class: 'review', 'data-testid': 'review', 'aria-live': 'polite' });
     const send = h('button', { type: 'button', class: 'btn primary', 'data-testid': 'send', onclick: () => doSend(), text: T('send') });
+    const friendCell = mountCardFriend();
     bodyEl.replaceChildren(
       recipientBlock(),
+      friendCell || '',
       h('fieldset', {}, h('label', { class: 'l', for: 'ogr-chain', text: T('chain') }), chainSel),
       routeBox, amtBox, review, send,
       h('div', { style: 'height:8px' }),
@@ -428,7 +541,7 @@ export function mount(o = {}) {
     form.routeBox.replaceChildren(h('legend', { text: T('route') }));
     for (const r of c.routes) {
       const sym = symbolOf(r, c);
-      const text = r.id === 'x402' ? T('routeX402', sym) : r.id === 'erc20' ? T('routeErc20', sym) : T('routeNative', sym);
+      const text = r.id === 'x402' ? T('routeX402', sym) : r.id === 'erc20' ? T('routeErc20', sym) : r.id === 'swap' ? T('routeSwap', sym) : T('routeNative', sym);
       const inp = h('input', { type: 'radio', name: 'ogr-route', value: r.id, checked: r.id === sel.route });
       inp.addEventListener('change', () => { sel.route = r.id; paintAmounts(); });
       form.routeBox.append(h('label', { class: 'radio' }, inp, h('span', { text })));
@@ -503,6 +616,9 @@ export function mount(o = {}) {
     form.send.disabled = working;
     const human = core.formatAtomic(a.atomic, a.decimals);
     const where = c.row ? c.name : `chain ${walletChain}`;
+    swapTx = null; swapQuote = null;   // a new amount or route: whatever was quoted and shown is stale
+    if (r.id === 'swap') { form.review.textContent = T('reviewSwap', human, sym, where); form.send.textContent = T('quote'); return; }
+    form.send.textContent = T('send');
     const route = r.id === 'x402' ? ' Gas-free: you sign, a payment service settles it.' : ' You pay the network fee.';
     form.review.textContent = T('review', human, sym, where, short(ctx.recipients.evm.address)) + route;
     if (!r.token && priceFor(c) && form.hintEl) form.hintEl.textContent = T('approx', core.atomicToUsdApprox(a.atomic, a.decimals, priceFor(c).usd), priceFor(c).source, priceFor(c).as_of);
@@ -624,6 +740,27 @@ export function mount(o = {}) {
         say(T('sending'));
         await assertChain(want);
         rawTx = await rpc('eth_sendTransaction', [{ from: account, to: route.token.address, data: core.transferCalldata(to, a.atomic), chainId: hexChain(want) }]);
+      } else if (route.id === 'swap') {
+        if (!swapTx) {
+          // tap 1 of 2: quote through TWO sources that must agree (the visitor's wallet node + the public RPC the owner configured), build the unsigned call, and SHOW every line
+          // of what the wallet will be asked — nothing is sent on this tap (law L16 as amended: the kit swaps nothing; the giver's wallet swaps)
+          const rpcUrl = o.swap && o.swap.rpc;
+          if (!rpcUrl) throw Object.assign(new Error(T('swapNeedsRpc')), { refusal: true });
+          say(T('quoting'));
+          let quote;
+          try { quote = await core.quoteExactInputSingle({ amountIn: a.atomic, sources: [core.providerSource(provider, 'wallet'), core.rpcSource(rpcUrl, { fetchImpl: doFetch })] }); }
+          catch (e) { throw Object.assign(new Error(T('swapRefused', cleanMsg(String((e && e.code) || 'refused')))), { refusal: true }); }
+          const built = core.buildNativeGiftSwap({ amountIn: a.atomic, quote, payees: o.swap.payees, nowSec: Math.floor(now() / 1000) });
+          form.review.replaceChildren(h('p', { text: T('swapPreview') }), h('ul', {}, built.preview.map((line) => h('li', { text: line }))));
+          swapTx = built; swapQuote = quote;
+          form.send.textContent = T('sendSwap');
+          working = false; form.send.disabled = false; setState('form'); say('');
+          return;
+        }
+        // tap 2 of 2: the visitor's wallet signs and sends the very call it was shown — `to` is Uniswap's router, `value` the ETH; the kit never sees a key
+        say(T('sending'));
+        await assertChain(want);
+        rawTx = await rpc('eth_sendTransaction', [{ from: account, to: swapTx.to, data: swapTx.data, value: swapTx.valueHex, chainId: hexChain(want) }]);
       } else {
         say(T('sending'));
         await assertChain(want);
@@ -634,7 +771,11 @@ export function mount(o = {}) {
       bodyEl.replaceChildren(h('p', { class: 'badge', role: 'status', text: T('done') }), h('p', { class: 'hint', text: `${human} ${sym} · ${choice.name}` }), explorerLink(choice, tx, demo, mock), h('button', { type: 'button', class: 'btn', onclick: () => close(), text: T('close') }));
       focusTitle();
       working = false;
-      emit('gift:sent', { network: choice.caip2, tx, payload_hash: payloadHash, amount: human, symbol: sym, route: route.id, demo, mock });
+      // the swap route adds the ledger row's ingredients (src/swap/ledger.mjs hashes them Node-side into `ohatag/0.1 gift sha256:…`); amounts as decimal strings, minimums — the chain may pay more
+      const swap = swapTx ? { tokenIn: 'ETH', amountIn: swapTx.value.toString(), usdcOutMin: swapTx.amountOutMin.toString(), splitsAtMin: Object.fromEntries(Object.entries(swapTx.split.atMin).map(([k, v]) => [k, v.toString()])), payees: swapTx.payees, block: swapQuote ? swapQuote.block.toString() : null } : undefined;
+      swapTx = null; swapQuote = null;
+      emit('gift:sent', { network: choice.caip2, tx, payload_hash: payloadHash, amount: human, symbol: sym, route: route.id, demo, mock, ...(swap ? { swap } : {}) });
+      if (friendApi && friendApi.element && friendApi.element.isConnected) friendApi.cheer(); else if (friendId) { const c = mountCardFriend(); if (c) { bodyEl.prepend(c); if (friendApi) friendApi.cheer(); } }   // the gift is sent: the friend cheers on the receipt
     } catch (e) {
       working = false;
       if (state.name === 'working') setState('form');

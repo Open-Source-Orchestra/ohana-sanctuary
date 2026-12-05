@@ -7,6 +7,10 @@ import { discover, pickWallet, ANNOUNCE } from '../src/picker.mjs';
 import { renderLessons, renderScamTest, watchSeedAsk } from '../src/teach.mjs';
 import manifest from '../friends.json' with { type: 'json' };
 import lessons from '../src/lessons.json' with { type: 'json' };
+// the gift path (5 Dec 2026): gift-rail's own swap builder and its recorded golden vector — the preview lines here are the card's, not a copy
+import { buildNativeGiftSwap } from '../../gift-rail/src/swap/build.mjs';
+import GOLD from '../../gift-rail/test/fixtures/swap-golden.json' with { type: 'json' };
+import { BASE } from '../../gift-rail/src/swap/addresses.mjs';
 
 const $ = (s) => document.querySelector(s);
 const friends = new Map();
@@ -94,6 +98,32 @@ $('#announcers').addEventListener('click', (ev) => {
   if (what === 'twin') { announce('io.metamask', 'MetaMask (look-alike)'); $('#before').textContent = 'A second wallet claiming io.metamask: both rows are shown and both are marked — the picker detects, it does not silently drop.'; }
 });
 resetPicker();
+
+// ── the gift path: quote → preview lines → a wallet with its friend (offline: a recorded quote, synthetic payees; the demo connects and stops before any send) ──
+{
+  const quote = { amountIn: BigInt(GOLD.amountIn), amountOut: BigInt(GOLD.quoteAmountOut), tokenIn: BASE.weth, tokenOut: BASE.usdc, block: BigInt(GOLD.block) };
+  const built = buildNativeGiftSwap({ amountIn: quote.amountIn, quote, payees: GOLD.payees, nowSec: GOLD.nowSec, deadlineSec: GOLD.deadlineSec, slippageBips: Number(GOLD.slippageBips) });
+  $('#gift-quote').textContent = `recorded on Base at block ${GOLD.block}: 0.01 ETH → ${(Number(GOLD.quoteAmountOut) / 1e6).toFixed(6)} USDC (Uniswap v3 QuoterV2, two sources that agreed; replayed, not fetched).`;
+  for (const line of built.preview) { const li = document.createElement('li'); li.textContent = line; $('#gift-preview').append(li); }
+  let giftDisc = null;
+  $('#gift-choose').addEventListener('click', async () => {
+    $('#gift-after').textContent = '';
+    $('#gift-picker').textContent = '';
+    giftDisc = discover({ win: window, manifest, settleMs: 150 });
+    if (announced === 0) for (const [r, n] of FAKES) announce(r, n);   // the fake announcer, if the picker above has not been used yet
+    const picked = await pickWallet({ container: $('#gift-picker'), manifest, discovery: giftDisc, mountFriend, onTeach: () => $('#lessons').scrollIntoView({ block: 'start' }) });
+    if (!picked) { $('#gift-after').textContent = 'Closed. Nothing was asked of any wallet.'; return; }
+    const f = friends.get(picked.friendId);
+    $('#gift-after').textContent = `Your wallet (${picked.name}) will now ask: “Connect to this site?” — then it will show the lines above and ask you to confirm the send.`;
+    try {
+      await picked.provider.request({ method: 'eth_requestAccounts' });   // connect only — the demo stops before the send (the card's second tap); no write method is named here
+      if (f) f.cheer();
+      $('#gift-after').textContent = `Connected to ${picked.name} — ${picked.friend.name} cheered. On a real door the card would now show the lines above and your wallet would ask you to confirm them (to ${built.to}, ${built.valueHex} wei). This demo stops here. Nothing was sent.`;
+    } catch (e) {
+      $('#gift-after').textContent = `Your wallet said no: ${String(e && e.message || e).slice(0, 120)}. Nothing was sent.`;
+    }
+  });
+}
 
 // ── Kumu teaches ──
 const kumu = mountFriend($('#kumu'), manifest.teacher, { size: 180, manifest });
