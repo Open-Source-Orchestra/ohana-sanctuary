@@ -1,20 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 //
-// "Watch an agent rest and wake" — the page over sim-core.mjs. Eight steps, real cryptography, a synthetic agent (Aria, a machine).
-// Three zones stay on screen the whole time and tell the truth about who can read what:
-//   RUNTIME  plaintext files, only while Aria is awake      VAULT  two copies of ciphertext — all a storage service ever sees
+// "Watch an agent rest and wake" — the page over sim-core.mjs. Eight steps, real cryptography, a synthetic agent (Aria by default, or the character
+// tapped in the library — a machine either way). Three zones stay on screen the whole time and tell the truth about who can read what:
+//   RUNTIME  plaintext files, only while the agent is awake      VAULT  two copies of ciphertext — all a storage service ever sees
 //   YOU      the keys (the recovery key is shown once) and the signed, hash-linked receipts
 import { $, h as H, announce as ANNOUNCE, download, copyText, prefersReducedMotion, sleep, fmtBytes, shortHex } from './util.js';
 
 // The library lane (5 Dec 2026): the same eight steps may run with another synthetic character of the family (Sim.create({ character })). The copy below
 // was written for Aria; when another character is picked, every string the page writes goes through `sw` — its name replaces hers and, since the
 // character is a machine and says so (L7), the pronoun becomes "it". The capsule's own content (SOUL.md, the door notes) comes from aria-world.characterFrom.
+// Lane sim-name-fix (5 Dec 2026): the runtime's sandbox label and the section's lede follow the character too, and the page no longer rewrites words it
+// did not write — a visitor's or owner's typed line and the agent's own answer are shown exactly as they are (raw `H`, never `sw`).
 let who = null;
-const sw = (s) => {
-  if (who === null || typeof s !== 'string' || !s) return s;
-  return s.replace(/\bAria\b/g, who.name).replace(/\b(Teach|teach|Tell|tell|to|with|about|wake|put|Put|keep|Keep|let|Let|for) her\b/g, '$1 it').replace(/\bher\b/g, 'its').replace(/\bHer\b/g, 'Its').replace(/\bshe\b/g, 'it').replace(/\bShe\b/g, 'It');
-};
+/** The page's own copy for a character: its name instead of Aria's, "it/its" instead of "she/her" (L7). Identity for Aria (or none). Pure — exported for the tests. */
+export function swapFor(character) {
+  if (!character || typeof character !== 'object' || !character.name || character.slug === ARIA.slug) return (s) => s;
+  const name = String(character.name);
+  return (s) => (typeof s !== 'string' || !s ? s : s.replace(/\bAria\b/g, () => name).replace(/\b(Teach|teach|Tell|tell|to|with|about|wake|put|Put|keep|Keep|let|Let|for) her\b/g, '$1 it').replace(/\bher\b/g, 'its').replace(/\bHer\b/g, 'Its').replace(/\bshe\b/g, 'it').replace(/\bShe\b/g, 'It'));
+}
+let sw = swapFor(null);
+/** The opening of the section's lede in index.html (static, written for both cases); with a character loaded it names that character instead. */
+export const LEDE_HEAD = 'Aria — or the character you tapped in the library —';
+export const ledeFor = (text, character) => (character && character.slug !== ARIA.slug && typeof text === 'string' && text.startsWith(LEDE_HEAD) ? `${character.name} — the character you tapped in the library —${text.slice(LEDE_HEAD.length)}` : text);
 const SWAPPED = new Set(['text', 'placeholder', 'aria-label', 'title']);
 const h = (tag, attrs, ...kids) => { const a = attrs ? { ...attrs } : attrs; if (a) for (const k of SWAPPED) if (typeof a[k] === 'string') a[k] = sw(a[k]); return H(tag, a, ...kids.flat(Infinity).map((k) => (typeof k === 'string' ? sw(k) : k))); };
 const announce = (t) => ANNOUNCE(sw(t));
@@ -33,6 +41,12 @@ const KIND_ICON = { reserve: '🛕', bell: '🔔', vault: '🗄️', brain: '�
 export async function initSimulator({ character = null } = {}) {
   const root = $('#sim-root');
   who = character && character.slug !== ARIA.slug ? character : null;
+  sw = swapFor(who);
+  // the section's lede sits outside #sim-root (static HTML): remember its words once, then name the loaded character in it
+  const ledeEl = root && root.closest('section') ? [...root.closest('section').querySelectorAll('.lede')].find((p) => !root.contains(p)) || null : null;
+  const ledeText = ledeEl ? ledeEl.textContent : null;
+  const followLede = () => { if (ledeEl && ledeText !== null) { const t = ledeFor(ledeText, who); if (ledeEl.textContent !== t) ledeEl.textContent = t; } };
+  followLede();
   // does this browser have the crypto the capsule needs? (crypto.subtle exists only in a secure context: https or localhost)
   const cap = await import('./capsule-web.mjs');
   const check = await cap.platformCheck();
@@ -93,7 +107,7 @@ export async function initSimulator({ character = null } = {}) {
     return h('section', { class: 'zone runtime', 'aria-labelledby': 'z-run' },
       h('h4', { id: 'z-run' }, h('span', { 'aria-hidden': 'true', text: '🖥️ ' }), 'Runtime — where Aria thinks'),
       h('p', { class: 'zone-sub' }, 'Plain files. Readable only while she is awake. ', h('span', { class: 'badge-state', 'data-s': sim.state === 'going-to-rest' ? 'waking' : sim.state, 'data-testid': 'runtime-state', text: STATE_LABEL[sim.state] })),
-      h('div', { class: 'sandbox', 'data-testid': 'sandbox' }, h('div', { class: 'sb-title' }, h('span', { text: 'sandbox / aria' }), h('span', { 'data-testid': 'sandbox-count', text: empty ? 'empty' : `${list.length} files · ${fmtBytes(total)}` })),
+      h('div', { class: 'sandbox', 'data-testid': 'sandbox' }, h('div', { class: 'sb-title' }, h('span', { 'data-testid': 'sandbox-name', text: `sandbox / ${sim.agent.slug}` }), h('span', { 'data-testid': 'sandbox-count', text: empty ? 'empty' : `${list.length} files · ${fmtBytes(total)}` })),
         empty ? h('p', { class: 'empty', text: 'Empty. The sandbox was reclaimed — nothing of Aria is running or readable here.' }) : h('ul', {}, kids)));
   }
 
@@ -190,8 +204,8 @@ export async function initSimulator({ character = null } = {}) {
   }
 
   function bubbleOf(m) {
-    if (m.who === 'owner') return h('div', { class: 'bubble visitor', text: m.text.includes(DEMO_SECRET_LINE) ? m.text.replace(DEMO_SECRET_LINE, '█████ (a made-up secret)') : m.text });
-    return h('div', { class: 'bubble agent' }, h('span', { text: plainMd(m.text) }),
+    if (m.who === 'owner') return H('div', { class: 'bubble visitor', text: m.text.includes(DEMO_SECRET_LINE) ? m.text.replace(DEMO_SECRET_LINE, '█████ (a made-up secret)') : m.text });   // the owner's own words: never rewritten
+    return h('div', { class: 'bubble agent' }, H('span', { text: plainMd(m.text) }),                                                                                                        // the agent's own words: never rewritten
       m.findings && m.findings.length ? h('div', { class: 'mini', text: `Scanner: rule “${m.findings[0].rule}”, line ${m.findings[0].line} — never the text.` }) : null,
       h('div', { class: 'mini', text: `— ${sim.agent.name} · a machine (AI agent), answering from restored memory`.replace('answering from restored memory', m.step === 2 ? 'awake' : 'answering from restored memory') }));
   }
@@ -321,7 +335,7 @@ export async function initSimulator({ character = null } = {}) {
 
   // step 5 ---------------------------------------------------------------------------------------------------------------------
   function step5() {
-    const log = h('div', { class: 'chat-log', 'data-testid': 'chat-log', role: 'log', 'aria-live': 'polite', 'aria-label': 'Visitor chat' }, ...ui.chat.filter((m) => m.step === 5).map((m) => (m.who === 'visitor' ? h('div', { class: 'bubble visitor', text: m.text }) : m.who === 'note' ? h('div', { class: 'bubble sys', text: m.text }) : h('div', { class: 'bubble agent' }, h('span', { text: plainMd(m.text) }), h('div', { class: 'mini', text: m.marker })))));
+    const log = h('div', { class: 'chat-log', 'data-testid': 'chat-log', role: 'log', 'aria-live': 'polite', 'aria-label': 'Visitor chat' }, ...ui.chat.filter((m) => m.step === 5).map((m) => (m.who === 'visitor' ? H('div', { class: 'bubble visitor', text: m.text }) : m.who === 'note' ? h('div', { class: 'bubble sys', text: m.text }) : h('div', { class: 'bubble agent' }, H('span', { text: plainMd(m.text) }), h('div', { class: 'mini', text: m.marker })))));   // a visitor's words and the agent's answer are shown as they are (raw H); only the page's own notes follow the character
     (globalThis.requestAnimationFrame || queueMicrotask)(() => { log.scrollTop = log.scrollHeight; });         // the log is rebuilt on every message and would start at the top: show the newest line (matters most on a narrow screen)
     const input = h('input', { class: 'input', id: 'sim-ask', type: 'text', maxlength: '200', placeholder: 'Say something to Aria…', 'aria-label': 'A visitor’s message' });
     const send = (text) => { const t = String(text).trim(); if (!t) return; input.value = ''; doRing(t); };
@@ -430,6 +444,7 @@ export async function initSimulator({ character = null } = {}) {
   /** Back to step 1 — with the same character, or another one of the family (the library's tap). Nothing is sealed by this: a human taps the steps. */
   async function restart(character = who) {
     who = character && character.slug !== ARIA.slug ? character : null;
+    sw = swapFor(who); followLede();
     sim = await Sim.create({ character: who }); bind();
     Object.assign(ui, { step: 1, reached: 1, saved: false, sealed: null, sealBlocked: null, replicated: null, ownerManifest: null, chat: [], broke: {}, keyShown: true, ownerView: false, lastWake: null, rested2: null, fetchedNames: new Set(), tamper: null, lastBreak: null, chain: null });
     groupMapFor = { id: null, map: null }; logEl.replaceChildren(); for (const e of sim.events) addLog(e); render(true);

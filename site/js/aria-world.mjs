@@ -44,7 +44,7 @@ export function ariaFiles(today = '2026-11-28', who = ARIA) {
     '- Example Door is a sample door that does not exist; it has three pages: home, about and contact.',
     `- ${who.lesson}`,
     who !== ARIA ? `- ${who.name} teaches: ${who.lesson}` : '- Visitors mostly ask how to give and who built the door.',
-    who.personality ? `- ${who.name}, in one line: ${who.personality}` : '- Aria keeps her notes short.',
+    who.personality ? `- ${who.name}, in one line: ${who.personality}` : who.slug === ARIA.slug ? '- Aria keeps her notes short.' : `- ${who.name} keeps its notes short.`,
     '- Gifts go from a visitor\'s wallet to the owner\'s own wallet, and can pay only that address; on the USDC path the wallet signs an EIP-3009 authorization and a relay of the ʻohana submits it to the facilitator, holding nothing.',
     '',
   ].join('\n'));
@@ -68,7 +68,7 @@ export function ariaFiles(today = '2026-11-28', who = ARIA) {
     '',
     '- Alex is a pretend owner. Alex likes quiet mornings and a very small garden.',
     '- Alex is thinking about a second pretend door, a radio, and a longer lunch.',
-    '- Reminder for later: ask Aria to summarise the week, when there is a week to summarise.',
+    `- Reminder for later: ask ${who.name} to summarise the week, when there is a week to summarise.`,
     '',
   ].join('\n'));
   return out;
