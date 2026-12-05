@@ -14,7 +14,7 @@ import { SITE } from '../helpers/paths.mjs';
 import { auditPages, startServer } from '../../../packages/door-kit/src/audit/frame-audit.mjs';
 import { PROBE } from '../../../packages/door-kit/src/audit/probe.mjs';
 import { writeFixtures } from '../../lib/copies-fixtures.mjs';
-import { buildCopies } from '../../../tools/copies-from-index.mjs';
+import { buildCopies, withStaticBlock } from '../../../tools/copies-from-index.mjs';
 
 const { values: v } = parseArgs({ options: { out: { type: 'string' }, copies: { type: 'string' }, tag: { type: 'string' } }, strict: true });
 const prefix = v.tag ? `library-copies-${v.tag.replace(/[^a-z0-9-]/g, '')}` : 'library-copies';
@@ -31,6 +31,7 @@ else {
   copiesText = buildCopies({ swarm: [file(fx.swarmBundle), file(fx.swarmCapsule)], filecoin: [file(fx.filecoinCapsule)], anchors: [file(fx.anchorMainnet), file(fx.verifyTestnet)], capsuleLayer: 'synthetic' }).text;
 }
 writeFileSync(join(root, 'data', 'copies.json'), copiesText);
+writeFileSync(join(root, 'index.html'), withStaticBlock(readFileSync(join(root, 'index.html'), 'utf8'), JSON.parse(copiesText))); // as `copies-from-index --html` does
 const want = JSON.parse(copiesText).copies.length;
 const srv = await startServer(root);
 const VIEWS = [{ name: 'desktop-1280', w: 1280, h: 800 }, { name: 'phone-390', w: 390, h: 844, mobile: true }];
