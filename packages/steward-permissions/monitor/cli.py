@@ -21,7 +21,6 @@ from .abi import (DELEGATION_MANAGER, REDEEMED_DELEGATION_TOPIC, decode_redeemed
                   decode_transfer_log, get_delegation_hash_calldata)
 from .chain import CHAINS, Chain, MonitorError
 from .grants import GrantError, load_grants
-from .notify import NotifyError, send
 from .reconcile import reconcile
 from .report import build_document, canonical, dumps, format_table, one_line, utc_iso, verify_document
 from .watch import DEFAULT_MAX_BLOCKS, MAX_BLOCKS_HARD_CAP, collect, resolve_window
@@ -115,16 +114,6 @@ def cmd_check(args) -> int:
     else:
         print(f"\nreceipt sha256 {doc['receipt_sha256']}")
 
-    if args.notify:
-        result = send(one_line(receipt) + "\n\n" + format_table(receipt),
-                      token_file=args.token_file, chat_id=args.chat_id,
-                      api=args.api, dry_run=args.dry_run)
-        if result.get("dry_run"):
-            print("\n--- webhook dry run ---\n" + result["preview"])
-        elif result.get("sent"):
-            print("notification sent")
-        else:
-            print(f"monitor: notification NOT sent ({result.get('error')})", file=sys.stderr)
     return receipt["exit_code"]
 
 
@@ -221,11 +210,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--rpc", action="append", default=None, help="RPC endpoint (repeatable)")
     c.add_argument("--json", dest="json", default=None, help="write the receipt here")
     c.add_argument("--explain", action="store_true", help="say why each verdict was reached")
-    c.add_argument("--notify", action="store_true", help="shout on the verdict")
-    c.add_argument("--dry-run", action="store_true", help="print the webhook instead of sending")
-    c.add_argument("--token-file", default=None, help="file holding the bot token")
-    c.add_argument("--chat-id", default=None)
-    c.add_argument("--api", default="https://api.telegram.org")
     c.set_defaults(func=cmd_check)
 
     d = sub.add_parser("decode", help="decode a redemption: tx hash or log file")

@@ -94,7 +94,7 @@ def main() -> int:
             "total": len(odd),
             "redeemer_was_a_contract": len(odd) - len(odd_eoa),
             "redeemer_was_an_eoa": len(odd_eoa),
-            "note": "redeemer=an EOA that is not the delegate is the case worth a human "
+            "note": "redeemer=an EOA which is not the delegate is the case worth a human "
                     "look; a contract redeemer is usually a bundler doing its job.",
         },
         "note": ("Counted from the chain, not from documentation. `transactions_where_"

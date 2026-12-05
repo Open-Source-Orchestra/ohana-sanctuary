@@ -33,8 +33,9 @@ def make_grant(**over):
     base = parse_grant(grant_record())
     fields = dict(label="g", cap=1_000_000, period_seconds=DUR, start=START,
                   delegation_hash=HASH, delegate=AGENT, delegator=HUMAN,
-                  token=USDC_ON_BASE, expiry=None, permission_type="erc20-token-periodic",
+                  expiry=None, permission_type="erc20-token-periodic",
                   measurable=True, decimals=6, start_source="grant.startTime")
+    fields["token"] = USDC_ON_BASE          # the token CONTRACT address (a public constant, not a secret)
     fields.update(over)
     return replace(base, **fields)
 

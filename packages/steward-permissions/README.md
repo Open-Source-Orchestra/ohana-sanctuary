@@ -31,7 +31,7 @@ python3 -I -m pytest -q tests          # the count is printed by the run; the ki
 
 Exit codes, because a monitor that cannot fail loudly is decoration: `0` under every cap · `10` something is at or above 80 % of its cap (`NEAR_LIMIT`) · `20` `BREACH`, `EXPIRED_BUT_SPENDING`, `UNEXPECTED_REDEEMER` or `UNMATCHED_DELEGATION` · `30` the monitor could not do its job (no RPC, bad grant, oversized scan) — **never a silent pass**.
 
-`--notify` sends one Telegram-compatible `sendMessage`; the token comes from `--token-file` or `$MONITOR_WEBHOOK_TOKEN`, never from the command line (law L2), and a failed send never changes the exit code. `--dry-run` prints instead of sending.
+The exit code is the whole signal: this kit posts nothing (law L19), so the webhook notifier of the 3 Dec prototype was left out on import — wire the exit code into whatever watches your machines.
 
 ## The grants file
 
@@ -62,7 +62,7 @@ Money models measured: `erc20-token-periodic`, `erc20-token-allowance`, `erc20-t
 ```
 monitor/      abi.py (decode / encode / hash a Delegation, stdlib) · grants.py (ERC-7715 model + period arithmetic) · chain.py (keyless JSON-RPC, failover, chunking)
               watch.py (scan a window: redemptions, then transfers, joined by tx hash) · reconcile.py (the verdicts, nothing but) · report.py (deterministic receipt + sha256 + table)
-              notify.py (optional webhook, fails closed) · cli.py (python3 -m monitor check | decode | verify)
+              cli.py (python3 -m monitor check | decode | verify)
 fixtures/     real Base logs, the manager's own hashes (the oracle our stdlib hash is measured against), three drill grants
 proof/        the drill, the census, the enforcer cross-check, NO-OUR-GRANT.md
 tests/        pytest, offline; dev_crosscheck_ethabi.py is a second opinion that needs eth_abi and never ships

@@ -10,6 +10,7 @@ eth_getLogs, eth_getTransactionReceipt, eth_call.
 """
 
 import json
+import os
 import time
 import urllib.error
 import urllib.request
@@ -66,6 +67,8 @@ class Chain:
 
     # -- plumbing ------------------------------------------------------------
     def _post(self, url: str, payload: dict):
+        if os.environ.get("OHANA_LIVE") != "1":   # live reads are OFF by default (keyless, read-only, still a network call): the tests never set it
+            raise MonitorError("live RPC reads are off by default: set OHANA_LIVE=1 to read a public endpoint")
         req = urllib.request.Request(
             url, data=json.dumps(payload).encode(),
             headers={"Content-Type": "application/json", "User-Agent": UA,

@@ -110,6 +110,8 @@ class RPC:
 
     # -- call -------------------------------------------------------------- #
     def call(self, method, params, allow_error=False):
+        if os.environ.get("OHANA_LIVE") != "1":   # live reads are OFF by default (keyless, read-only, still a network call): the tests never set it
+            raise RPCError("live RPC reads are off by default: set OHANA_LIVE=1 to read a public endpoint")
         cached = self._cache_get(method, params)
         if cached is not None:
             if isinstance(cached, dict) and "__error__" in cached:
