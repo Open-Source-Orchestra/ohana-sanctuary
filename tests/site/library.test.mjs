@@ -27,7 +27,7 @@ test('the library is the first section of the page, holds the two shelves and th
   assert.equal(first && first[1], 'library', 'the library comes first in <main>');
   assert.match(html, /<h2 id="library-h">The library — where memory lives on<\/h2>/);
   assert.match(html, /<div class="lib-shelves" data-ohana-shelves>/, 'the shelves have their own hook (library-family lane, 5 Dec 2026)');
-  assert.doesNotMatch(section, /data-ohana-family[\s>]/, 'the grid script mounts into every [data-ohana-family] — the shelves must not carry that attribute (the two would collide)');
+  assert.doesNotMatch(main.slice(0, main.indexOf('</section>')), /data-ohana-family[\s>]/, 'the grid script mounts into every [data-ohana-family] — the shelves must not carry that attribute (the two would collide)');
   // the family grid lives in its own section right below the library, mounted by family.js (a deferred classic script placed before the page module)
   const fam = /<section class="sec family" id="family"[\s\S]*?<\/section>/.exec(main);
   assert.ok(fam, 'the family section exists');
