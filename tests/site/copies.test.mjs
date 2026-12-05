@@ -71,7 +71,8 @@ test('one copy renders: badges, the short reference with a copy button that carr
 test('three copies render (Swarm public · Swarm synthetic · Filecoin synthetic): mainnet and testnet anchors are labelled and linked differently; private layers say ciphertext', () => {
   const v = copiesView(doc(swarmPublic({ anchor: { network: 'testnet', topic: '0.0.9000002', sequence: 7, consensus_timestamp: null } }), swarmSynthetic(), filecoinSynthetic()));
   assert.equal(v.items.length, 3);
-  assert.match(v.line, /^3 copies of the Sanctuary, proven on Swarm and Filecoin/);
+  assert.match(v.line, /^3 network copies, proven on Swarm and Filecoin — tap a link to see for yourself\.$/);
+  assert.match(copiesView(doc(swarmPublic())).line, /^One network copy, proven on Swarm — /);
   const tree = renderCopies(v, { h });
   const items = all(tree, cls('copy'));
   assert.deepEqual(items.map((n) => [n.attrs['data-network'], n.attrs['data-chain'], n.attrs['data-layer']]), [['swarm', 'mainnet', 'public'], ['swarm', 'mainnet', 'synthetic'], ['filecoin', 'mainnet', 'synthetic']]);

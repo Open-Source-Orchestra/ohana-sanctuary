@@ -151,7 +151,7 @@ export function copiesView(input) {
   }
   if (out.items.length) {
     const nets = [...new Set(out.items.map((i) => NETWORKS[i.network].label))].join(' and ');
-    out.line = `${out.items.length === 1 ? 'One copy' : `${grouped(out.items.length)} copies`} of the Sanctuary, proven on ${nets} — tap a link to see for yourself.`;
+    out.line = `${out.items.length === 1 ? 'One network copy' : `${grouped(out.items.length)} network copies`}, proven on ${nets} — tap a link to see for yourself.`;
   }
   return out;
 }
