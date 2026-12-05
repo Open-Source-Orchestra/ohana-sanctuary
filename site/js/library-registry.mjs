@@ -6,7 +6,7 @@
 // (packages/ohana-family, lane `family`, 5 Dec 2026 — its members carry their own one-line lesson and the doors they belong to).
 // `lessons` is wallet-friends' lessons.json (id → the line the friend says); a member with its own `lesson` needs none.
 
-/** @returns {{ id: string, name: string, kind: string, emoji: string, personality: string, lesson: string, artId: string|null }[]} in registry order */
+/** @returns {{ id, name, kind, emoji, personality, lesson, artId: string|null, call: string|null, pages: string[]|null, mount: 'ohana-family'|'wallet-friends' }[]} in registry order */
 export function membersOf(manifest, { lessons = null, page = 'sanctuary' } = {}) {
   if (!manifest || typeof manifest !== 'object') throw new Error('library: a registry object is required');
   const says = new Map(((lessons && lessons.lessons) || []).map((l) => [l.id, l.says || (Array.isArray(l.body) && l.body[0]) || l.title || '']));
@@ -18,9 +18,11 @@ export function membersOf(manifest, { lessons = null, page = 'sanctuary' } = {})
     if (Array.isArray(m.pages) && page && !m.pages.includes(page)) continue; // ohana-family: only the members of this door
     const lesson = typeof m.lesson === 'string' && m.lesson.trim() ? m.lesson.trim()
       : (Array.isArray(m.teaches) ? m.teaches.map((t) => says.get(t)).find((s) => s && s.trim()) : '') || String(m.personality || '').trim();
-    // wallet-friends: every friend's art is mountable (its `art` is a file path inside that package); ohana-family: only `wallet-friends:<id>` art is, today
-    const artId = manifest.members ? (typeof m.art === 'string' && m.art.startsWith('wallet-friends:') ? m.art.slice('wallet-friends:'.length) : null) : id;
-    out.push({ id, name: m.name, kind: String(m.kind || ''), emoji: String(m.emoji || '✨'), personality: String(m.personality || ''), lesson, artId });
+    // ohana-family: every member is mountable by its own id (family.js mountMember — the fox by his module, the rest as drawn; 5 Dec 2026); wallet-friends: by id too (mountFriend).
+    // A member without an `art` reference has no drawing: the page shows its emoji.
+    const artId = typeof m.art === 'string' && m.art.trim() ? id : manifest.members ? null : id;
+    out.push({ id, name: m.name, kind: String(m.kind || ''), emoji: String(m.emoji || '✨'), personality: String(m.personality || ''), lesson, artId,
+      call: typeof m.call === 'string' && m.call ? m.call : null, pages: Array.isArray(m.pages) ? m.pages.slice() : null, mount: manifest.members ? 'ohana-family' : 'wallet-friends' });
   }
   if (!out.length) throw new Error('library: the registry holds no member for this door');
   return out;

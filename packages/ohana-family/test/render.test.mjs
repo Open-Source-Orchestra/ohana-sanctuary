@@ -67,6 +67,25 @@ describe('ohana-family · renderHTML in Node', () => {
   });
 });
 
+describe('ohana-family · one member alone (the shelves of the library, a door\'s own layout)', () => {
+  it('memberHTML(id) draws every member of the registry by itself — the fox as his mount point, everyone else as a named wf-wrap with sparkles; an unknown id is refused', () => {
+    for (const [id, m] of Object.entries(reg.members)) {
+      const h = F.memberHTML(id);
+      if (m.art === 'wallet-friends:kujo') assert.ok(h.startsWith('<div class="of-fox" data-fox="kujo"'), id);
+      else { assert.ok(h.startsWith('<div class="wf-wrap wf-wrap--auto" role="img" tabindex="0" aria-label="' + escape(m.name)), id); assert.ok(h.includes('data-friend="' + id + '"') && h.includes('a drawing made by machines of the ʻohana') && count(h, /class="wf-sp /g) === 3, id); }
+    }
+    assert.throws(() => F.memberHTML('nobody'), /no member nobody/);
+    for (const k of ['mountMember', 'cards', 'speak', 'mountAll']) assert.equal(typeof F[k], 'function', k + ' is exported for a page that lays the family out itself');
+    assert.deepEqual(F.states, ['idle', 'wave', 'cheer', 'shield']);
+  });
+  it('the crow is the only member with a call, and his call is the canon line — one voice, held in the registry once', () => {
+    const callers = Object.entries(reg.members).filter(([, m]) => m.call).map(([id]) => id);
+    assert.deepEqual(callers, ['kaaak']);
+    assert.equal(reg.members.kaaak.call, "KAAAK!!! I'M KAAAK — KICK ASS AGENT ASSISTANT KIT");
+    assert.equal(count(code, /KICK ASS AGENT ASSISTANT KIT/g), 1, 'the words live in the registry alone; speak() reads them — no second copy in the script');
+  });
+});
+
 describe('ohana-family · mutation twins', () => {
   it('a member without pages, a grid without the machines line, a second ✕ — each is caught', () => {
     const noPages = load(code.replace('"pages":["buskerbot","sanctuary"],"art":"own:nalu"', '"pages":[],"art":"own:nalu"'));
@@ -75,5 +94,9 @@ describe('ohana-family · mutation twins', () => {
     assert.doesNotMatch(noMachine.renderHTML(), /machines and say so/);
     const twoX = load(code.replace('<ul class="of-grid">', '<button class="of-x" aria-label="close the family">✕</button><ul class="of-grid">'));
     assert.notEqual(count(twoX.renderHTML(), /class="of-x" aria-label="close the family">✕/g), 1);
+    const lostArt = load(code.replace('"nalu": "<svg', '"nalu-gone": "<svg'));
+    assert.throws(() => lostArt.memberHTML('nalu'), /no art for nalu/, 'the twin: a member whose drawing vanished cannot be mounted alone either');
+    const secondVoice = load(code.replace('b.textContent = m.call;', "b.textContent = 'KAAAK!!! I\\'M KAAAK — KICK ASS AGENT ASSISTANT KIT';"));
+    assert.notEqual(count(String(secondVoice.memberHTML && code.replace('b.textContent = m.call;', "b.textContent = 'KAAAK!!! I\\'M KAAAK — KICK ASS AGENT ASSISTANT KIT';")), /KICK ASS AGENT ASSISTANT KIT/g), 1, 'the twin: a script that carried the words itself has two voices');
   });
 });

@@ -14,6 +14,7 @@
 <meta name="description" content="A staged alpha preview of the ʻOhana Sanctuary Kit: a front door, a chat bell, a home where agents sleep and wake, and a gift rail on every chain. Synthetic data only.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23231b40'/%3E%3Cpath d='M32 10v8M20 26q12-14 24 0l6 5H14zM14 40q18-16 36 0l8 6H6z' fill='none' stroke='%23e8c476' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="vendor/ohana-family/family.css">
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to the page</a>
@@ -99,7 +100,7 @@
         <g class="lib-book"><rect x="300" y="268" width="130" height="18" rx="4" fill="#ff5e5b"/><rect x="306" y="248" width="118" height="18" rx="4" fill="#2a9d8f"/><path d="M290 236h150v12H290z" fill="#ffa94d"/><g class="lib-page"><path d="M365 236c-20-10-50-12-75-6v6h75z" fill="#fffdf8" stroke="#e8c476" stroke-width="2"/></g><path d="M365 236c20-10 50-12 75-6v6h-75z" fill="#fffdf8" stroke="#e8c476" stroke-width="2"/></g>
         <g class="lib-motes" fill="#ffa94d"><circle class="lib-mote m1" cx="840" cy="120" r="3"/><circle class="lib-mote m2" cx="900" cy="200" r="2.5"/><circle class="lib-mote m3" cx="760" cy="240" r="2"/><circle class="lib-mote m4" cx="1140" cy="150" r="2.5"/><circle class="lib-mote m5" cx="240" cy="110" r="2"/><circle class="lib-mote m6" cx="400" cy="90" r="3"/></g>
       </svg>
-      <div class="lib-shelves" data-ohana-family>
+      <div class="lib-shelves" data-ohana-shelves>
         <div class="shelf" id="shelf-wrap-public">
           <h3 class="shelf-title"><span aria-hidden="true">🌐</span> Public shelf → Swarm</h3>
           <p class="shelf-sub">Sealed capsules anyone may read — ciphertext on a public store. The kit’s Swarm adapter exists; this page writes nothing anywhere.</p>
@@ -122,6 +123,19 @@
     <p class="hint wrap lib-honest" id="lib-machine" style="margin:1rem auto 0">The family on the shelves are drawings made by machines of the ʻohana. Every capsule is synthetic; every character is a machine and says so.</p>
     <p class="hint wrap" style="margin:.5rem auto 0">Nothing leaves this page: the keys are made here with your browser’s own cryptography, the capsules are sealed here, and no store — public or private — is written. The library is the picture; the simulator below is the proof.</p>
     <noscript><p class="note warn wrap">The library needs JavaScript to place the family on the shelves. Nothing is sent anywhere.</p></noscript>
+  </div>
+</section>
+
+<!-- 1b · the family ───────────────────────────────────────────────────────────────────────────────── -->
+<section class="sec family" id="family" aria-labelledby="family-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">The family · who lives here</p>
+      <h2 id="family-h">The family — who lives here</h2>
+      <p class="lede">Every character of the ʻohana, what it does in the kit and the lesson it carries — the same family that rests on the shelves above. Tap one here and it waves and cheers; KAAAK the crow says who he is. Tap a capsule on a shelf and that character wakes in the simulator. Every one of them is a drawing made by machines of the ʻohana, and says so.</p>
+    </div>
+    <div data-ohana-family data-pages="sanctuary" data-title="The whole family, as drawn"><p class="hint">Loading the family…</p></div>
+    <noscript><p class="note warn wrap">The family grid needs JavaScript to draw itself. Nothing is sent anywhere.</p></noscript>
   </div>
 </section>
 
@@ -492,6 +506,7 @@ node --test tests/site/*.test.mjs</pre>
 </footer>
 
 <noscript><div class="wrap"><p class="note warn">This preview needs JavaScript: every demo runs in your browser, and nothing is sent anywhere.</p></div></noscript>
+<script src="vendor/ohana-family/family.js" defer></script>
 <script type="module" src="js/app.js"></script>
 <!-- ohana:frame:start v0.1 -->
 <script src="/vendor/frames/frames.js" data-frame="/frames/doors/preview.example.invalid.json" defer></script>

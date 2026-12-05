@@ -78,14 +78,15 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
     // the library (lane library, 5 Dec 2026): the family is on the shelves, nothing is chosen or sealed before a tap (L10); a tap hands THAT character to the simulator, which stays at step 1 (a human seals)
     await page.waitForFunction(() => document.querySelectorAll('#library .cap').length > 0 && window.__osk.library, null, { timeout: 15000 });
     const lib = await page.evaluate(async () => {
-      const m = await (await fetch('data/friends.json')).json();
+      const m = await (await fetch('data/family.json')).json(); // the ʻohana family (5 Dec 2026): every member of the sanctuary door sits on a shelf
       const caps = [...document.querySelectorAll('#library .cap')].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.friend, shelf: b.dataset.shelf, h: Math.round(r.height), w: Math.round(r.width), chosen: b.classList.contains('chosen') }; });
-      const before = { step: window.__sim ? window.__sim.step : null, agent: window.__osk.simulator ? window.__osk.simulator.agent().name : null, hook: document.querySelector('[data-ohana-family]') && document.querySelector('[data-ohana-family]').getAttribute('data-ohana-family') };
-      return { friends: Object.keys(m.friends).length, caps, before, shelves: [...new Set(caps.map((c) => c.shelf))].sort(), text: document.getElementById('library').textContent, stage: document.documentElement.hasAttribute('data-stage') };
+      const before = { step: window.__sim ? window.__sim.step : null, agent: window.__osk.simulator ? window.__osk.simulator.agent().name : null, hook: document.querySelector('[data-ohana-shelves]') && document.querySelector('[data-ohana-shelves]').getAttribute('data-ohana-shelves'),
+        grid: document.querySelectorAll('#family [data-ohana-family-mounted] .of-card').length, gridNames: [...document.querySelectorAll('#family .of-card .of-art [aria-label]')].filter((x) => /machines of the ʻohana/.test(x.getAttribute('aria-label'))).length };
+      return { friends: Object.keys(m.members).filter((id) => m.members[id].pages.includes('sanctuary')).length, caps, drawn: [...document.querySelectorAll('#library .cap .cap-art')].filter((a) => a.querySelector('svg')).length, before, shelves: [...new Set(caps.map((c) => c.shelf))].sort(), text: document.getElementById('library').textContent, stage: document.documentElement.hasAttribute('data-stage') };
     });
     const libOk = lib.caps.length === lib.friends && lib.caps.every((c) => c.h >= 44 && c.w >= 44 && !c.chosen) && lib.shelves.join() === 'private,public' && lib.before.step === 1 && lib.before.agent === 'Aria'
-      && lib.before.hook === 'wallet-friends' && /Public shelf → Swarm/.test(lib.text) && /Private shelf → encrypted/.test(lib.text) && /machines of the ʻohana/.test(lib.text) && /Nothing leaves this page/.test(lib.text) && !lib.stage;
-    rec(`${vp}: the library — every friend of the manifest on a shelf (public + private), each capsule ≥ 44 px, none chosen, the simulator at step 1 with Aria (nothing before a tap), the honest lines`, libOk, JSON.stringify(lib).slice(0, 400));
+      && lib.before.hook === 'ohana-family' && lib.drawn === lib.caps.length && lib.before.grid === lib.friends && lib.before.gridNames === lib.friends && /Public shelf → Swarm/.test(lib.text) && /Private shelf → encrypted/.test(lib.text) && /machines of the ʻohana/.test(lib.text) && /Nothing leaves this page/.test(lib.text) && !lib.stage;
+    rec(`${vp}: the library — every member of the family on a shelf (public + private), each DRAWN (no emoji stand-in), each capsule ≥ 44 px, none chosen; the family grid below holds the same members, each named a machine; the simulator at step 1 with Aria (nothing before a tap), the honest lines`, libOk, JSON.stringify(lib).slice(0, 400));
     const picked = await page.evaluate(async () => {
       const b = document.querySelectorAll('#library .cap')[2]; b.click();
       await new Promise((r) => setTimeout(r, 1500));
