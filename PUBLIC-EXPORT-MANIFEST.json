@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "3459a1b13c7dca9f186e527c7db78447c8b8d06d",
+    "head": "38861480c105176b898c496d83664c916db26942",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
@@ -41,18 +41,13 @@
     ],
     "text_files": 955,
     "binary_files": 46,
-    "findings": 2,
+    "findings": 1,
     "excused_by_allowlist": 176,
     "stale_allowlist_entries": 0
   },
   "history_export": {
     "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
     "redactions": [
-      {
-        "file": "packages/wallet-friends/README.md",
-        "line": 52,
-        "rule": "private-path"
-      },
       {
         "file": "packages/wallet-friends/src/picker.mjs",
         "line": 14,

@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
-# Wiring the picker into the gift card and the fox door — designed, not built (5 Dec 2026)
+# Wiring the picker into the gift card and the fox door — APPLIED in round 2 (5 Dec 2026)
+
+> Status: the three edits below were applied on branch `event/wallets-wiring` (after every lane had merged into `event-week`), with these differences from the design:
+> `rail.js` takes `friends: { base, manifest? }` instead of a hard-wired relative import (the door-kit copies the package to `gift/friends/` and passes `base`; a
+> third-origin base is refused); the friends picker is the `choose` of the existing `pickWallet()` hook (`src/swap/pick-wallet.mjs`, now with `order: 'announced'`)
+> so the hook's own rule — only an announced provider comes back — still holds; the fox door's `app.js` is not in the repo (JOKUFR.md "Not in this pack"), so the
+> pack's gateway text names the family instead. Tests: `packages/gift-rail/test/friends-wiring.test.mjs`, `packages/door-kit/test/lanes.test.mjs`. The rest of this
+> file is the original design, kept as written.
 
 The sprint plan asks that `packages/gift-rail/src/rail.js` and the fox door take the picker through one function, `pickWallet() → { provider, rdns, friend }`, and that the door-kit `gift` page gets it. Those files belong to other packages that other lanes are editing this same hour (`rail.js` is the uniswap lane's); this lane does not touch them (BUILD-RULES: touch only your own package). What follows is the exact change, small enough for sysadmin to apply at merge time, with the proof it needs.
 

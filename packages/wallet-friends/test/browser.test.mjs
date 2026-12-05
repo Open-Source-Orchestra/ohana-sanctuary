@@ -5,6 +5,7 @@
 // Chromium missing, or the lock is not free within 120 s (the sprint rule). What it proves:
 //   · the family renders (every friend of friends.json is on the page, with role=img and a name that says "machines")
 //   · the fake announcer: 5 wallets → 5 rows in announce order; an unknown → the generic friend's row; the ✕ closes the picker
+//   · the gift path: gift-rail's seven preview lines (recorded quote) are shown before any wallet is asked; a pick connects (the friend cheers) and the demo stops before any send
 //   · no request leaves the page's origin (a traffic recorder over the whole run — L10 and "zero external requests")
 //   · L9 no-covered-text audit: for every visible text node of the page, the element under its centre is the node's own element or an ancestor —
 //     nothing of ours sits on a word — on desktop and phone, at the top and after a scroll
@@ -88,6 +89,14 @@ test('wallet-friends · browser: family, picker order, ✕, zero foreign request
       await page.waitForFunction(() => document.querySelectorAll('#picker .wf-row[data-rdns]').length === 6);
       assert.equal(await page.$eval('#picker .wf-row[data-rdns="xyz.example.newwallet"]', (e) => e.dataset.friend), 'hoa', label + ': unknown → generic friend');
       // the ✕ — a 44 px target that closes the picker
+      // the gift path: the card's own preview lines (7, from gift-rail's builder and its recorded vector) are on the page before any wallet is asked; the picker renders for the send
+      assert.equal(await page.$$eval('#gift-preview li', (els) => els.length), 7, label + ': seven preview lines');
+      assert.match(await page.$eval('#gift-preview li', (e) => e.textContent), /^Your wallet will send 0\.01 ETH on Base \(chain 8453\)/, label + ': the first line is the card\'s');
+      await page.click('#gift-choose');
+      await page.waitForFunction(() => document.querySelectorAll('#gift-picker .wf-row[data-rdns]').length >= 5);
+      await page.click('#gift-picker .wf-row[data-rdns="io.rabby"] .wf-pick');
+      await page.waitForFunction(() => /Nothing was sent/.test(document.querySelector('#gift-after').textContent));
+      assert.match(await page.$eval('#gift-after', (e) => e.textContent), /Lāpaki cheered.*This demo stops here/, label + ': the friend cheered on connect; the demo stops before any send');
       const x = await page.$('#picker .wf-x');
       const box = await x.boundingBox();
       assert.ok(box.width >= 44 && box.height >= 44, label + ': the ✕ is a 44 px target');

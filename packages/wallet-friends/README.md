@@ -49,7 +49,7 @@ if (picked) {
 }
 ```
 
-Wiring into `gift-rail`'s `rail.js` and the fox door is **designed, not built** this week: `rail.js` already takes `o.provider`; the plan is `provider: (await pickWallet({…})).provider` at its first tap. See `[private]`.
+**Wired (5 Dec 2026, round 2):** `gift-rail`'s card takes `mount({ …, friends: { base } })` — at the tap on Give it imports `src/picker.mjs`, `src/friends.mjs`, `src/teach.mjs` from the door's own same-origin copy of this package, fetches `friends.json`, and wraps its `pickWallet()` hook with this picker (`order: 'announced'`, every wallet with its friend, the phone path when nothing announced, the ✕ → "Closed. Nothing was asked of any wallet."). The chosen friend stays on the card, cheers on connect and on `gift:sent`, and shields when a seed-phrase ask appears on the page or in the card. The door-kit `ohana gift config` copies the files beside the card (`gift/friends/`) and `ohana gift verify` refuses a modified copy. The fox pack names the family. Proof: `packages/gift-rail/test/friends-wiring.test.mjs`, `packages/door-kit/test/lanes.test.mjs`; the demo's "gift path" section shows quote → preview lines → the picker. Not proven: a real wallet extension, a real phone hand-off, a real send.
 
 ## Art law
 
@@ -72,7 +72,7 @@ States: `idle` (breathe, blink, ears) · `wave` (also on hover / keyboard focus)
 
 ```
 npm test                      # node --test test/*.test.mjs — offline
-node tools/serve-demo.mjs     # http://127.0.0.1:1844x/demo/index.html — loopback only
+node tools/serve-demo.mjs     # http://127.0.0.1:1844x/wallet-friends/demo/index.html — loopback only (serves packages/: the demo imports gift-rail's swap builder)
 ```
 
 `test/picker.test.mjs` — fake announcer with 0 / 1 / 5 / unknown / look-alike wallets, legacy fail-over, manifest refusal, phone links, L10 (no wallet call in the picker), and mutation twins (a picker that sorts, hides, pre-selects or drops goes red). `test/art.test.mjs` — size caps, reduced motion, compositor law, zero external requests, forbidden SVG content, the ✕, the shield text, manifest ↔ files, `src/art.mjs` in sync, lessons shape, NOTICE clauses, mutation twins. `test/browser.test.mjs` — Playwright Chromium under the container-wide lock, desktop 1280 and phone 390: the family renders, the picker lists the fake announcer's wallets in order, the ✕ closes, no request leaves the origin, no fixed element of ours covers a word; **skipped and declared** when the lock is not free within two minutes or under `--no-browser`.

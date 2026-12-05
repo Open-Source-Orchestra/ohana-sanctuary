@@ -86,7 +86,7 @@ export function giftPage(cfg) {
 <script type="module">
   import { mount } from './rail.js';
   const here = new URL('.', location.href);
-  mount({ registryUrl: new URL('chains.json', here).href, walletsUrl: new URL(${JSON.stringify(toManifest)}, here).href, anchor: '#give'${haveFriends() ? ', friends: { base: new URL(\'friends/\', here).href } /* every wallet with its friend: loaded at the first tap, from this door\'s own copy */' : ''} });
+  mount({ registryUrl: new URL('chains.json', here).href, walletsUrl: new URL(${JSON.stringify(toManifest)}, here).href, anchor: '#give'${haveFriends() ? ', friends: { base: new URL(\'friends/\', here).href } /* every wallet with its friend: loaded when the visitor taps Give, from this door\'s own copy */' : ''} });
 </script>
 </body>
 </html>
