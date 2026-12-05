@@ -42,7 +42,7 @@ test('artist add: refused without owner.ens (L21) and without a key file; with b
   assert.match(dry.out, /setSubnodeRecord\(node 0x/); assert.match(dry.out, /setAddr\(node 0x/); assert.match(dry.out, /dry run: seat aria\.example\.eth → 0x/);
   assert.doesNotMatch(dry.out, /\b(?:was|were|has been|have been) (?:sent|signed|broadcast)\b|broadcast/);
   const w = await cli(['artist', 'add', 'aria', '--addr', A('b2'), '--agents', 'a1,a2', '-C', dir], { env: ENV });
-  assert.equal(w.code, 0, w.err + w.out); assert.match(w.out, /no --resolver/); assert.match(w.out, /seat 1: aria\.example\.eth → 0x/); assert.match(w.out, /on chain: nothing yet/);
+  assert.equal(w.code, 0, w.err + w.out); assert.match(w.out, /no --resolver/); assert.match(w.out, /seat 1: aria\.example\.eth → 0x/); assert.match(w.out, /on chain: not read by this command/);
   const roster = JSON.parse(read(dir, 'orchestra/roster.json'));
   assert.equal(roster.parent, 'example.eth'); assert.equal(roster.signer, k.publicKey); assert.equal(roster.seats.length, 1);
   assert.equal(roster.seats[0].name, 'aria.example.eth'); assert.equal(roster.seats[0].addr, A('b2')); assert.deepEqual(roster.seats[0].agents, ['a1', 'a2']); assert.equal(roster.seats[0].named_at, ENV.OHANA_NOW);

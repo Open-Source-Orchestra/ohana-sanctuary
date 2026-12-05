@@ -115,7 +115,7 @@ async function add(flags, positional, ctx) {
   writeJson(root, PUBLIC_PATH, R.publicView(next, { now }));
   ctx.line('seat ' + seat.seq + ': ' + seat.name + ' → ' + seat.addr + ' (agents: ' + (agents.join(', ') || 'none') + '), named ' + now + ', receipt ' + seat.id.slice(0, 16) + '… signed by the owner key');
   ctx.line('wrote ' + ROSTER_PATH + ' (' + next.seats.length + ' seat' + (next.seats.length === 1 ? '' : 's') + ') and ' + PUBLIC_PATH + ' (slugs + count only)');
-  ctx.line('on chain: nothing yet — the owner of ' + parent + ' signs the transactions above in their wallet; `ohana artist verify --live` reads the name back, keyless.');
+  ctx.line('on chain: not read by this command — the owner of ' + parent + ' signs the transactions above in their wallet (or already has); `ohana artist verify --live` reads the name back through two public RPCs, keyless.');
   return EXIT.OK;
 }
 
