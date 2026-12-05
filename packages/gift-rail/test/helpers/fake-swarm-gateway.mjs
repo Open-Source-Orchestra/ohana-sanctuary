@@ -6,12 +6,15 @@
 // pinned USDC-on-Base domain and ecrecover (strict low-s) must give back `from` — and refuses a wrong payTo / asset / amount / network / signer, an authorization
 // that is not valid yet or expires in under 120 s or lives longer than the offer allows, and a replayed nonce. Nothing here settles anything: "settlement" is
 // a line in memory and its transaction id is a sha256 of the nonce. Synthetic keys only; no socket leaves this machine.
+// The two fake RPCs (a, b) read that in-memory "chain": eth_getTransactionReceipt (status, USDC Transfer log), eth_call authorizationState — and can be told
+// to disagree, so the tool's "settled only when Base itself proves it, twice" (PAʻA round 2, X1) is judged against lies of every shape.
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { normalizePayment } from '../../src/x402.mjs';
 import { eip3009Digest } from '../../src/eip712.mjs';
 import { recoverAddress } from '../../src/secp256k1.mjs';
 import { selector } from '../../src/evm.mjs';
+import { keccak256Hex } from '../../src/keccak.mjs';
 
 export const LIVE = Object.freeze({
   asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
@@ -33,11 +36,12 @@ const listen = (srv) => new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok(
 /**
  * makeFakeWorld({ now }) → { gateway, reader, rpc, state, close() }   (urls are origins)
  * state.mode: '' | 'evil-payto' | 'evil-asset' | 'evil-network' | 'evil-domain' | 'evil-amount' | 'evil-timeout' | 'evil-resource' | 'v2-mismatch'
- *             | 'budget429' | 'cost400' | 'unknown502' | 'noproof' | 'tamper' (reader) — set by the test
+ *             | 'budget429' | 'cost400' | 'unknown502' | 'noproof' | 'tamper' (reader) | 'redirect' (every gateway answer is a 307 to another host)
+ *             | 'made-up-tx' | 'other-payee' | 'wrong-amount' | 'status0' | 'rpc-disagree' | 'nonce-unused' (lies about the settlement) — set by the test
  * state.requests: every request seen [{ method, path, paid }]; state.settlements; state.chainUsed (nonces "used on chain"); state.noVerify (mutation twin of the fake)
  */
 export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) } = {}) {
-  const state = { mode: '', requests: [], settlements: [], chainUsed: new Set(), seen: new Set(), stamps: new Set(), store: new Map(), refusals: [], noVerify: false };
+  const state = { mode: '', requests: [], settlements: [], chainUsed: new Set(), chain: new Map(), seen: new Set(), stamps: new Set(), store: new Map(), refusals: [], noVerify: false, readerHits: 0, block: 23_000_000 };
   let gatewayOrigin = '';
 
   function offer(path, amount) {
@@ -87,10 +91,15 @@ export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) 
     return { n };
   }
   function settle(res, n, status, body) {
-    state.chainUsed.add(n.authorization.nonce);
+    const m = state.mode;
+    if (m !== 'nonce-unused') state.chainUsed.add(n.authorization.nonce);
     const tx = '0x' + sha('fake-settle:' + n.authorization.nonce);
     state.settlements.push({ from: n.authorization.from, to: n.authorization.to, value: n.authorization.value, nonce: n.authorization.nonce, tx });
-    const proof = Buffer.from(JSON.stringify({ success: true, errorReason: null, transaction: tx, network: 'base', payer: n.authorization.from })).toString('base64');
+    state.block += 1;
+    state.chain.set(tx, { from: n.authorization.from, to: m === 'other-payee' ? '0x000000000000000000000000000000000000dEaD' : n.authorization.to,
+      value: m === 'wrong-amount' ? n.authorization.value - 1n : n.authorization.value, status: m === 'status0' ? '0x0' : '0x1', block: state.block });
+    const told = m === 'made-up-tx' ? '0x' + randomBytes(32).toString('hex') : tx;
+    const proof = Buffer.from(JSON.stringify({ success: true, errorReason: null, transaction: told, network: 'base', payer: n.authorization.from })).toString('base64');
     json(res, status, body, state.mode === 'noproof' ? {} : { 'X-PAYMENT-RESPONSE': proof });
   }
   async function paid(req, res, path, amount, work) {
@@ -103,10 +112,12 @@ export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) 
     return settle(res, v.n, status, body);
   }
 
+  let readerOrigin = '';
   const gw = createServer(async (req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
     const raw = await readBody(req);
     state.requests.push({ method: req.method, path: u.pathname, paid: Boolean(req.headers['x-payment']) });
+    if (state.mode === 'redirect') { res.writeHead(307, { location: readerOrigin + u.pathname + u.search }); return res.end(); }
     if (req.method === 'GET' && u.pathname === '/api/v1/pricing') {
       return json(res, 200, { x402_enabled: true, currency: 'USDC', network: 'base', asset: LIVE.asset, pay_to: LIVE.payTo, min_price_usd: 0.01, free_tier: { enabled: true },
         quotes: { stamp_purchase: { price_usd: 0.015893, amount: '15893', description: 'Postage stamp purchase (depth 17, 25h)' }, data_upload: { price_usd: 0.01, amount: '10000', description: 'Upload bandwidth' } } });
@@ -136,6 +147,7 @@ export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) 
   });
 
   const reader = createServer((req, res) => {
+    state.readerHits += 1;
     const m = /^\/bzz\/([0-9a-f]{64})\/$/.exec(new URL(req.url, 'http://127.0.0.1').pathname);
     const b = m && state.store.get(m[1]);
     if (!b) { res.writeHead(404); return res.end('not found'); }
@@ -144,10 +156,20 @@ export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) 
   });
 
   const AUTH_STATE = selector('authorizationState(address,bytes32)');
-  const rpc = createServer(async (req, res) => {
+  const TRANSFER = keccak256Hex(new TextEncoder().encode('Transfer(address,address,uint256)'));
+  const w32 = (a) => '0x' + String(a).slice(2).toLowerCase().padStart(64, '0');
+  const makeRpc = (role) => createServer(async (req, res) => {
     let b; try { b = JSON.parse((await readBody(req)).toString('utf8')); } catch { return json(res, 400, { error: 'bad json' }); }
     const reply = (result) => json(res, 200, { jsonrpc: '2.0', id: b.id, result });
-    if (b.method === 'eth_blockNumber') return reply('0x' + (23_000_000).toString(16));
+    if (b.method === 'eth_blockNumber') return reply('0x' + state.block.toString(16));
+    if (b.method === 'eth_getTransactionReceipt') {
+      const tx = String(b.params && b.params[0]).toLowerCase();
+      const c = state.chain.get(tx);
+      if (!c) return reply(null);
+      const blockHash = '0x' + sha(`block ${c.block}` + (state.mode === 'rpc-disagree' && role === 'b' ? ' (a fork only b sees)' : ''));
+      return reply({ transactionHash: tx, status: c.status, blockNumber: '0x' + c.block.toString(16), blockHash,
+        logs: [{ address: LIVE.asset.toLowerCase(), topics: [TRANSFER, w32(c.from), w32(c.to)], data: '0x' + c.value.toString(16).padStart(64, '0') }] });
+    }
     if (b.method === 'eth_call') {
       const c = b.params && b.params[0];
       if (!c || lc(c.to) !== lc(LIVE.asset) || typeof c.data !== 'string' || !c.data.startsWith(AUTH_STATE) || c.data.length !== 2 + 8 + 128) return json(res, 200, { jsonrpc: '2.0', id: b.id, error: { code: -32000, message: 'execution reverted' } });
@@ -157,9 +179,12 @@ export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) 
     return json(res, 200, { jsonrpc: '2.0', id: b.id, error: { code: -32601, message: 'method not found' } });
   });
 
+  const rpcA = makeRpc('a');
+  const rpcB = makeRpc('b');
   gatewayOrigin = await listen(gw);
-  const readerOrigin = await listen(reader);
-  const rpcOrigin = await listen(rpc);
-  const close = () => Promise.all([gw, reader, rpc].map((s) => new Promise((ok) => { s.closeAllConnections?.(); s.close(() => ok()); })));
-  return { gateway: gatewayOrigin, reader: readerOrigin, rpc: rpcOrigin, state, close };
+  readerOrigin = await listen(reader);
+  const rpcAOrigin = await listen(rpcA);
+  const rpcBOrigin = await listen(rpcB);
+  const close = () => Promise.all([gw, reader, rpcA, rpcB].map((s) => new Promise((ok) => { s.closeAllConnections?.(); s.close(() => ok()); })));
+  return { gateway: gatewayOrigin, reader: readerOrigin, rpc: rpcAOrigin, rpc2: rpcBOrigin, rpcs: `${rpcAOrigin},${rpcBOrigin}`, state, close };
 }
