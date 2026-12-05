@@ -32,7 +32,8 @@
 // RPCs that must agree — the settlement tx receipt with status 1 AND a USDC Transfer(from = the payer, to = the pinned payTo, value = the signed amount) log, AND
 // authorizationState(payer, nonce) == true. Anything less is `unverified`: it is never printed as settled, never offered for anchoring, and stops every payment
 // until `resolve`. A redirect is refused (fetch `redirect: 'error'`), so a 402 or a payment never follows the gateway to another host. After a `refused`,
-// `unknown` or `unverified` outcome the same resource is not signed for again for 5 minutes unless `resolve` cleared it (X2; the state is the 0600 ledger).
+// `unknown` or `unverified` outcome the same resource is not signed for again until the LATER of 5 minutes and that authorization's validBefore + 60 s
+// (`cooldown_until`, written in the 0600 ledger), unless `resolve` cleared it on chain (X2, PAʻA rounds 2 + 3).
 // Exit codes: 0 ok · 1 failed · 2 usage · 3 refused by a law or a cap (nothing signed or sent) · 4 the gateway refused (it says nothing was charged) · 5 outcome UNKNOWN or UNVERIFIED (run resolve).
 import { readFileSync, lstatSync, existsSync, openSync, writeSync, fsyncSync, closeSync, unlinkSync } from 'node:fs';
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
@@ -64,7 +65,10 @@ export const MIN_REMAINING_S = 120;          // the gateway's AUTHORIZATION_MIN_
 export const MAX_TIMEOUT_S = 600;            // a 402 asking for a longer-lived authorization is refused
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // the gateway's default upload cap
 export const LEDGER_NAME = 'swarm-x402-ledger.jsonl';
-export const COOLDOWN_MS = 5 * 60 * 1000;    // X2: after refused / unknown / unverified, the same resource waits 5 minutes (or a resolve)
+export const COOLDOWN_MS = 5 * 60 * 1000;    // X2: after refused / unknown / unverified, the same resource waits at least 5 minutes (or a resolve) …
+export const COOLDOWN_GRACE_S = 60;          // … and until that authorization's validBefore + 60 s, whichever is LATER (PAʻA round 3)
+/** X2: when a refused / unknown / unverified authorization stops cooling its resource — the LATER of 5 minutes after the outcome and validBefore + 60 s */
+export const cooldownEnd = (tMs, validBefore) => Math.max(tMs + COOLDOWN_MS, (Number(validBefore) + COOLDOWN_GRACE_S) * 1000);
 export const VERIFY_TRIES = 6;               // the receipt may lag behind the gateway's answer: up to 6 reads, 5 s apart, then `unverified`
 export const VERIFY_WAIT_MS = 5000;
 export const TRANSFER_TOPIC = keccak256Hex(new TextEncoder().encode('Transfer(address,address,uint256)')); // ERC-20 Transfer event, derived (never typed)
@@ -227,6 +231,8 @@ export function readLedger(path) {
   return lines.map((l, i) => { try { return JSON.parse(l); } catch { throw refuse(`ledger line ${i + 1} is not JSON — fix it by hand before paying again`); } });
 }
 function appendLine(path, row) {
+  // an outcome that cools its resource carries the moment the cooling ends, written down (X2): a later run reads it back, it does not recompute it
+  if (COOLING(row.status) && row.valid_before !== undefined) row = { ...row, cooldown_until: new Date(cooldownEnd(Date.parse(row.t), row.valid_before)).toISOString() };
   const fd = openSync(path, 'a', 0o600);
   try { writeSync(fd, JSON.stringify(row) + '\n'); fsyncSync(fd); } finally { closeSync(fd); }
 }
@@ -239,9 +245,11 @@ export function latestByNonce(rows) {
 const COUNTED = (s) => s !== 'expired-unused';
 const OPEN = (s) => s === 'sent' || s === 'unknown' || s === 'unverified';
 const COOLING = (s) => s === 'refused' || s === 'unknown' || s === 'unverified';
-/** X2: the latest refused / unknown / unverified authorization for this resource that is younger than COOLDOWN_MS (a resolve replaces its status and clears it) */
+/** X2: the moment a cooling row stops cooling — its recorded cooldown_until, else computed; unreadable → NaN → still cooling (fail closed) */
+export const coolingUntil = (r) => (typeof r.cooldown_until === 'string' ? Date.parse(r.cooldown_until) : cooldownEnd(Date.parse(r.t), r.valid_before));
+/** X2: the latest refused / unknown / unverified authorization for this resource that is still cooling (a resolve replaces its status and clears it) */
 export function cooling(rows, endpoint, nowMs) {
-  return latestByNonce(rows).find((r) => r.endpoint === endpoint && COOLING(r.status) && nowMs - Date.parse(r.t) < COOLDOWN_MS) || null;
+  return latestByNonce(rows).find((r) => r.endpoint === endpoint && COOLING(r.status) && !(nowMs >= coolingUntil(r))) || null;
 }
 export function spentOn(rows, day) { return latestByNonce(rows).filter((r) => r.day === day && COUNTED(r.status)).reduce((a, r) => a + BigInt(r.amount_atomic || '0'), 0n); }
 export function unresolved(rows) { return latestByNonce(rows).filter((r) => OPEN(r.status)); }
@@ -421,7 +429,7 @@ async function cmdPay(cmd, o, ctx) {
     ctx.out(`${cmd} · payer ${payer.address} (public; the key stays in its 0600 file) · today ${atomicToUsd(spent)} of ${atomicToUsd(DAILY_MAX_ATOMIC)} counted`);
     const url = gw + path + query;
     const cool = cooling(rows, url, ctx.now().getTime());
-    if (cool) throw refuse(`a payment for this resource was ${cool.status} at ${cool.t}; it is not signed for again before ${new Date(Date.parse(cool.t) + COOLDOWN_MS).toISOString()} unless resolve --nonce ${cool.nonce} clears it (X2)`);
+    if (cool) throw refuse(`a payment for this resource was ${cool.status} at ${cool.t}; it is not signed for again before ${Number.isFinite(coolingUntil(cool)) ? new Date(coolingUntil(cool)).toISOString() : 'a person checks the ledger'} (the later of 5 minutes and its validBefore + 60 s) unless resolve --nonce ${cool.nonce} clears it (X2)`);
     let r1;
     try { r1 = await getJson(ctx.fetch, url, makeInit()); } catch (e) { throw refuse(`the unpaid request failed (${String(e && e.cause && e.cause.message || e && e.message || e).slice(0, 120)}) — a redirect is never followed; nothing was signed`); }
     if (r1.status !== 402) {

@@ -24,6 +24,7 @@ const tool = await import(pathToFileURL(TOOL).href);
 const { createPayer, rfc6979, signDigestWith } = await import(pathToFileURL(join(REPO, 'tools/lib/payer-signer.mjs')).href);
 
 const T0 = Date.UTC(2026, 11, 6, 3, 0, 0); // a fixed clock: 6 Dec 2026 03:00Z
+const PAST_COOL = (5 * 60 + 61) * 1000;     // past a default cooldown: the later of 5 min and validBefore (T+300 s) + 60 s = T+360 s, plus 1 s
 const keyFor = (seed) => bytesToHex(keccak256(utf8('swarm-x402 test · synthetic · nobody owns this key · ' + seed)));
 const LOOP = /^http:\/\/127\.0\.0\.1:\d+(?:\/|$)/;
 
@@ -374,7 +375,7 @@ describe('swarm-x402 · X1 "settled" only when Base itself proves it, twice · X
         assert.doesNotMatch(r.text, /^receipt: |proven on Base/m, mode);
         assert.match(r.text, /Not proven: do not pay again/, mode);
         W.w.state.mode = '';
-        W.clock.ms += tool.COOLDOWN_MS + 1000;
+        W.clock.ms += PAST_COOL;
         const before = W.w.state.requests.length;
         assert.equal((await W.run(W.stampArgs())).code, 5, mode + ': an unverified payment stops the next one');
         assert.equal(W.w.state.requests.length, before, mode + ': before the network');
@@ -395,7 +396,7 @@ describe('swarm-x402 · X1 "settled" only when Base itself proves it, twice · X
       assert.equal(W.ledger().at(-1).status, 'used-onchain');
       assert.match(r1.text, /never anchored/);
       W.w.state.mode = 'rpc-disagree';                 // b sees another block: unverified at payment time …
-      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      W.clock.ms += PAST_COOL;
       assert.equal((await W.run(W.stampArgs())).code, 5);
       const n2 = W.ledger().at(-1).nonce;
       W.w.state.mode = '';                             // … the RPCs agree later: resolve proves it
@@ -433,13 +434,16 @@ describe('swarm-x402 · X1 "settled" only when Base itself proves it, twice · X
       assert.equal(again.code, 3, again.text);
       assert.match(again.text, /not signed for again before .* unless resolve --nonce/);
       assert.equal(W.w.state.requests.length, before, 'refused before the network');
-      W.clock.ms += tool.COOLDOWN_MS - 1000;
-      assert.equal((await W.run(W.stampArgs())).code, 3, 'still inside the 5 minutes');
-      W.clock.ms += 2000;
-      assert.equal((await W.run(W.stampArgs())).code, 0, 'the 5 minutes passed');
+      assert.equal(W.ledger().at(-1).cooldown_until, new Date(T0 + 360 * 1000).toISOString(), 'recorded: the later of 5 min and validBefore (300 s) + 60 s');
+      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 3, 'past 5 minutes but the authorization was valid until T+300 s: still cooling until T+360 s');
+      W.clock.ms = T0 + 359 * 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 3, 'still cooling at T+359 s');
+      W.clock.ms = T0 + 361 * 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 0, 'the cooldown passed');
       // resolve clears it inside the 5 minutes once the chain has answered: refuse once more …
       W.w.state.mode = 'budget429';
-      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      W.clock.ms += PAST_COOL;
       assert.equal((await W.run(W.stampArgs())).code, 4);
       const n = W.ledger().at(-1).nonce;
       W.w.state.mode = '';
@@ -450,6 +454,50 @@ describe('swarm-x402 · X1 "settled" only when Base itself proves it, twice · X
       assert.equal(W.ledger().at(-1).status, 'used-onchain');
       assert.equal((await W.run(W.stampArgs())).code, 0, 'cleared by resolve, 0 s later');
     } finally { await W.done(); }
+  });
+});
+
+describe('swarm-x402 · X2 round 3: the cooldown outlives the authorization it guards', () => {
+  it('a 600-second offer: refused at T → cooling until T+660 s (validBefore + 60 s, later than 5 min), written in the ledger; resolve clears it early once the chain proves the nonce unused after validBefore', async () => {
+    const W = await world();
+    try {
+      W.w.state.maxTimeout = 600;
+      W.w.state.mode = 'budget429';
+      assert.equal((await W.run(W.stampArgs())).code, 4);
+      const row = W.ledger().at(-1);
+      assert.equal(Number(row.valid_before), T0 / 1000 + 600);
+      assert.equal(row.cooldown_until, new Date(T0 + 660 * 1000).toISOString());
+      W.w.state.mode = '';
+      const before = W.w.state.requests.length;
+      for (const s of [301, 600, 659]) {
+        W.clock.ms = T0 + s * 1000;
+        const r = await W.run(W.stampArgs());
+        assert.equal(r.code, 3, `T+${s} s: ${r.text}`);
+        assert.match(r.text, /later of 5 minutes and its validBefore \+ 60 s/);
+      }
+      assert.equal(W.w.state.requests.length, before, 'no request while cooling');
+      W.clock.ms = T0 + 661 * 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 0, 'T+661 s: cooled');
+      // early clearing by resolve: refuse again at T2; the nonce is unused and validBefore (T2+600) has passed at T2+601 → expired-unused → paying again at once
+      const T2 = W.clock.ms;
+      W.w.state.mode = 'budget429';
+      assert.equal((await W.run(W.stampArgs())).code, 4);
+      const n = W.ledger().at(-1).nonce;
+      W.w.state.mode = '';
+      W.clock.ms = T2 + 601 * 1000;
+      assert.equal((await W.run(W.stampArgs())).code, 3, 'T2+601 s: still cooling (until T2+660 s)');
+      assert.equal((await W.run(['resolve', '--nonce', n, '--rpc', W.w.rpcs])).code, 0);
+      assert.equal(W.ledger().at(-1).status, 'expired-unused');
+      assert.equal((await W.run(W.stampArgs())).code, 0, 'cleared by resolve 59 s before the cooldown would end');
+    } finally { await W.done(); }
+  });
+
+  it('a ledger line whose cooldown_until is unreadable keeps cooling (fail closed); one without it is computed the same way', () => {
+    const base = { endpoint: 'https://g.example/api/v1/stamps/', status: 'refused', nonce: '0x' + '01'.repeat(32), t: new Date(T0).toISOString(), valid_before: String(T0 / 1000 + 600) };
+    assert.ok(tool.cooling([{ ...base, cooldown_until: 'not a date' }], base.endpoint, T0 + 10 * 24 * 3600 * 1000), 'unreadable → still cooling');
+    assert.ok(tool.cooling([base], base.endpoint, T0 + 659 * 1000));
+    assert.equal(tool.cooling([base], base.endpoint, T0 + 661 * 1000), null);
+    assert.equal(tool.cooling([{ ...base, status: 'expired-unused' }], base.endpoint, T0 + 1000), null, 'a resolved line does not cool');
   });
 });
 
@@ -549,7 +597,7 @@ describe('swarm-x402 · MUTATION twins of the tool (one line broken → the same
       W.w.state.mode = 'unknown502';
       await W.run(W.stampArgs());
       W.w.state.mode = '';
-      W.clock.ms += tool.COOLDOWN_MS + 1000; // past the X2 cooldown: only the unresolved-outcome rule stands in the way now
+      W.clock.ms += PAST_COOL; // past the X2 cooldown: only the unresolved-outcome rule stands in the way now
       assert.equal((await W.run(W.stampArgs())).code, 5);
       assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0);
     } finally { await W.done(); }
@@ -561,10 +609,10 @@ describe('swarm-x402 · MUTATION twins of the tool (one line broken → the same
     try {
       W.w.state.mode = 'made-up-tx';
       assert.equal((await W.run(W.stampArgs())).code, 5, 'the real tool: unverified');
-      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      W.clock.ms += PAST_COOL;
       const n = W.ledger().at(-1).nonce;
       await W.run(['resolve', '--nonce', n, '--rpc', W.w.rpcs]);
-      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      W.clock.ms += PAST_COOL;
       assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0, 'the twin believes the gateway');
       assert.equal(W.ledger().at(-1).status, 'settled');
     } finally { await W.done(); }
@@ -579,7 +627,7 @@ describe('swarm-x402 · MUTATION twins of the tool (one line broken → the same
       W.w.state.mode = '';
       const n = W.ledger().at(-1).nonce;
       await W.run(['resolve', '--nonce', n, '--rpc', W.w.rpcs]);
-      W.clock.ms += tool.COOLDOWN_MS + 1000;
+      W.clock.ms += PAST_COOL;
       W.w.state.mode = 'rpc-disagree';
       assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0);
     } finally { await W.done(); }
@@ -607,6 +655,24 @@ describe('swarm-x402 · MUTATION twins of the tool (one line broken → the same
       assert.equal((await W.run(W.stampArgs())).code, 3);
       assert.equal((await W.run(W.stampArgs(), { mod: m })).code, 0);
     } finally { await W.done(); }
+  });
+
+  it('X2 round 3 · cooldown back to a fixed 5 minutes → a still-valid authorization\'s resource is signed for again at T+301 s', async () => {
+    const m = await T('export const cooldownEnd = (tMs, validBefore) => Math.max(tMs + COOLDOWN_MS, (Number(validBefore) + COOLDOWN_GRACE_S) * 1000);', 'export const cooldownEnd = (tMs, validBefore) => tMs + COOLDOWN_MS;');
+    // the same scenario twice, in two fresh worlds: a 600-second offer refused at T, then a new stamp at T+301 s
+    const scenario = async (mod) => {
+      const W = await world();
+      try {
+        W.w.state.maxTimeout = 600;
+        W.w.state.mode = 'budget429';
+        assert.equal((await W.run(W.stampArgs(), { mod })).code, 4);
+        W.w.state.mode = '';
+        W.clock.ms = T0 + 301 * 1000;
+        return (await W.run(W.stampArgs(), { mod })).code;
+      } finally { await W.done(); }
+    };
+    assert.equal(await scenario(tool), 3, 'the real tool: cooling until T+660 s');
+    assert.equal(await scenario(m), 0, 'the twin signs while the old authorization is still valid');
   });
 
   it('mainnet double lock weakened → a payment goes out without OHANA_MAINNET=1', async () => {

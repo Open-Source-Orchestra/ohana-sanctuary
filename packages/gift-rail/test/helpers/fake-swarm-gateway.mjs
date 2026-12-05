@@ -38,10 +38,11 @@ const listen = (srv) => new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok(
  * state.mode: '' | 'evil-payto' | 'evil-asset' | 'evil-network' | 'evil-domain' | 'evil-amount' | 'evil-timeout' | 'evil-resource' | 'v2-mismatch'
  *             | 'budget429' | 'cost400' | 'unknown502' | 'noproof' | 'tamper' (reader) | 'redirect' (every gateway answer is a 307 to another host)
  *             | 'made-up-tx' | 'other-payee' | 'wrong-amount' | 'status0' | 'rpc-disagree' | 'nonce-unused' (lies about the settlement) — set by the test
- * state.requests: every request seen [{ method, path, paid }]; state.settlements; state.chainUsed (nonces "used on chain"); state.noVerify (mutation twin of the fake)
+ * state.requests: every request seen [{ method, path, paid }]; state.settlements; state.chainUsed (nonces "used on chain"); state.noVerify (mutation twin of the fake);
+ * state.maxTimeout: the maxTimeoutSeconds the 402 offers (default 300, as live; the tool accepts up to 600)
  */
 export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) } = {}) {
-  const state = { mode: '', requests: [], settlements: [], chainUsed: new Set(), chain: new Map(), seen: new Set(), stamps: new Set(), store: new Map(), refusals: [], noVerify: false, readerHits: 0, block: 23_000_000 };
+  const state = { mode: '', requests: [], settlements: [], chainUsed: new Set(), chain: new Map(), seen: new Set(), stamps: new Set(), store: new Map(), refusals: [], noVerify: false, readerHits: 0, block: 23_000_000, maxTimeout: LIVE.maxTimeoutSeconds };
   let gatewayOrigin = '';
 
   function offer(path, amount) {
@@ -54,7 +55,7 @@ export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) 
       description: path.startsWith('/api/v1/stamps') ? 'Postage stamp purchase' : 'Upload bandwidth',
       mimeType: 'application/json',
       payTo: m === 'evil-payto' ? '0x000000000000000000000000000000000000dEaD' : LIVE.payTo,
-      maxTimeoutSeconds: m === 'evil-timeout' ? 3600 : LIVE.maxTimeoutSeconds,
+      maxTimeoutSeconds: m === 'evil-timeout' ? 3600 : state.maxTimeout, // state.maxTimeout: the offer's window (300 live on 5 Dec; a test may say 600)
       asset: m === 'evil-asset' ? '0x036CbD53842c5426634e7929541eC2318f3dCF7e' : LIVE.asset,
       extra: m === 'evil-domain' ? { name: 'USDC', version: '2' } : { ...LIVE.extra },
     };
@@ -84,7 +85,7 @@ export async function makeFakeWorld({ now = () => Math.floor(Date.now() / 1000) 
     const t = now();
     if (n.authorization.validAfter >= BigInt(t)) return [402, { code: 'PAYMENT_AUTHORIZATION_NOT_YET_VALID', message: 'Nothing was charged.' }];
     if (n.authorization.validBefore - BigInt(t) < BigInt(LIVE.minRemaining)) return [402, { code: 'PAYMENT_AUTHORIZATION_EXPIRES_TOO_SOON', message: 'Nothing was charged.' }];
-    if (n.authorization.validBefore > BigInt(t + LIVE.maxTimeoutSeconds + 5)) return [402, { code: 'PAYMENT_INVALID', error: 'authorization lives longer than maxTimeoutSeconds' }];
+    if (n.authorization.validBefore > BigInt(t + state.maxTimeout + 5)) return [402, { code: 'PAYMENT_INVALID', error: 'authorization lives longer than maxTimeoutSeconds' }];
     const key = `${lc(n.authorization.from)}:${n.authorization.nonce}`;
     if (state.seen.has(key) || state.chainUsed.has(n.authorization.nonce)) return [402, { code: 'PAYMENT_INVALID', error: 'invalid_exact_evm_nonce_already_used' }];
     state.seen.add(key);
