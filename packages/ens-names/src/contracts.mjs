@@ -19,6 +19,14 @@ export const UNIVERSAL_RESOLVER = '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe';
  */
 export const LEGACY_REGISTRY = '0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e';
 
+/**
+ * The ENSv1 Name Wrapper (an ERC-1155 over ENSv1 names) — read ONLY, as a cross-check that a name is not wrapped.
+ * Address: https://docs.ens.domains/wrapper/contracts ("Mainnet: wrapper.ens.eth") · llms-full.txt l.416 and l.19549 (`NameWrapper: 0xD4416b…6401`).
+ * Reads `ownerOf(uint256 id)` and `getData(uint256 id)` → (owner, fuses, expiry), id = uint256(namehash): https://github.com/ensdomains/ens-contracts/blob/master/contracts/wrapper/README.md
+ * ("Getting Data": getData = owner, fuses, expiry; "To check if a name is Wrapped, verify that NameWrapper.ownerOf(node) does not return address(0), Registry.owner is the NameWrapper contract").
+ */
+export const NAME_WRAPPER = '0xD4416b13d2b3a9aBae7AcD5D6C2BbDBE25686401';
+
 /** Ethereum Mainnet; the only chain this package resolves on (ENS resolution starts on L1: llms-full.txt l.1369). */
 export const CHAIN_ID = 1;
 /**
@@ -53,6 +61,19 @@ export const SIG = Object.freeze({
   // ENSv2 Permissioned Registry — subnames are created with register() on the PARENT's subregistry (l.1519, l.10606–10620, l.8206):
   // register(string label, address owner, IRegistry subregistry, address resolver, uint256 roleBitmap, uint64 expiry)
   registerV2: 'register(string,address,address,address,uint256,uint64)',
+  // ENSv2 reads (the registry walk; nothing here writes): UR `isENSv2()` l.11468 · `ROOT_REGISTRY()` l.11571 ("All hierarchy traversal starts from this address") ·
+  // registry views `getState(uint256)` l.6998 (State = status, expiry, latestOwner, tokenId, resource) · `getSubregistry(string)` l.7001 · `getResolver(string)` l.7004 ·
+  // `getOwner(uint256)` l.7008 · EAC `roles(uint256,address)` l.5755–5800. Walk rule l.9504: "The deepest resolver found along the path wins (longest-suffix match)."
+  isENSv2: 'isENSv2()',
+  rootRegistry: 'ROOT_REGISTRY()',
+  getState: 'getState(uint256)',
+  getSubregistry: 'getSubregistry(string)',
+  getResolver: 'getResolver(string)',
+  getOwner: 'getOwner(uint256)',
+  roles: 'roles(uint256,address)',
+  // Name Wrapper reads (see NAME_WRAPPER above)
+  wrapperOwnerOf: 'ownerOf(uint256)',
+  wrapperGetData: 'getData(uint256)',
 });
 
 /** Error selectors of the Universal Resolver (ENSIP-23 l.15105–15125): a revert with one of these is a fact about the name, not a network failure. */
@@ -68,6 +89,8 @@ export const urErrorName = (data) => { const s = String(data || '').slice(0, 10)
 
 /** ETH coin type (ENSIP-9 / SLIP-44), the one `addr(bytes32)` answers for; llms-full.txt l.8518. */
 export const COIN_TYPE_ETH = 60n;
+/** The DEFAULT EVM address — "fallback for EVM coin types", `setAddress(bytes name, 0x80000000, bytes)` (ENSIP-19): llms-full.txt l.8520; EVM coin types are `0x80000000 | chainId` (ENSIP-11, l.12482). */
+export const COIN_TYPE_DEFAULT_EVM = 0x80000000n;
 
 /**
  * Text-record keys for a steward (an agent) — all ENSIP-5 text records (final: https://docs.ens.domains/ensip/5 · l.16476).

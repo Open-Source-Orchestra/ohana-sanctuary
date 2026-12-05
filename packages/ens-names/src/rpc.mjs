@@ -10,6 +10,11 @@ export const REQUEST_TIMEOUT_MS = 12000;
 export const MIN_GAP_MS = 1100;
 export const FIXTURE_SPEC = 'ohana-ens-rpc-fixture/0.1';
 export const READ_ONLY_METHODS = Object.freeze(['eth_call', 'eth_blockNumber', 'eth_chainId']);
+/**
+ * The WIDEST set a caller may opt into (`liveTransport({ allow })`, used by tools/simulate-write.mjs only): still read-only and keyless — balances, fees, gas
+ * estimates and `eth_simulateV1` (a sequence run in one virtual block; nothing is committed). No method that sends, signs or touches an account is ever allowed.
+ */
+export const SIMULATION_READ_METHODS = Object.freeze([...READ_ONLY_METHODS, 'eth_getBalance', 'eth_getCode', 'eth_gasPrice', 'eth_feeHistory', 'eth_estimateGas', 'eth_simulateV1']);
 
 export class RpcError extends Error {
   constructor(message, { url, method, code, data } = {}) { super(message); this.name = 'RpcError'; this.url = url; this.method = method; this.code = code; this.data = data; }
@@ -18,10 +23,12 @@ export class RpcError extends Error {
 const key = (method, params) => method + '|' + JSON.stringify(params);
 
 /** The live transport: `(url, method, params) → result` (throws RpcError on a JSON-RPC error — `data` keeps the revert bytes — or on transport trouble). */
-export function liveTransport({ fetchImpl = globalThis.fetch, timeoutMs = REQUEST_TIMEOUT_MS, userAgent = USER_AGENT, gapMs = MIN_GAP_MS } = {}) {
+export function liveTransport({ fetchImpl = globalThis.fetch, timeoutMs = REQUEST_TIMEOUT_MS, userAgent = USER_AGENT, gapMs = MIN_GAP_MS, allow = READ_ONLY_METHODS } = {}) {
+  for (const m of allow) if (!SIMULATION_READ_METHODS.includes(m)) throw new RpcError('ens-names: refused to allow ' + String(m).slice(0, 40) + ' — only read-only methods exist here', { method: m });
+  const allowed = Object.freeze([...allow]);
   const lastAt = new Map();                                    // per-URL pacing: public endpoints rate-limit bursts (drpc answered "error 15" to four quick calls, 5 Dec 2026)
   return async function call(url, method, params) {
-    if (!READ_ONLY_METHODS.includes(method)) throw new RpcError('ens-names: method not on the read-only allowlist: ' + method, { url, method });
+    if (!allowed.includes(method)) throw new RpcError('ens-names: method not on the read-only allowlist: ' + method, { url, method });
     if (!/^https:\/\//.test(url)) throw new RpcError('ens-names: an RPC must be https://', { url, method });
     const wait = (lastAt.get(url) || 0) + gapMs - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
