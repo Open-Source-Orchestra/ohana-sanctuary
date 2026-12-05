@@ -19,6 +19,7 @@ that keeps your agents' memory alive without ever being able to read it.
 
 ```bash
 npm test               # every package, every law of docs/LAWS.md, the keystone end-to-end story, the site — one table at the end
+AXE_CORE=/path/to/axe.min.js npm test   # the browser accessibility rows (gift card, preview site) need axe-core, which is not vendored: without it they fail closed and the table shows them red
 npm run test:fast      # the same without any test file that needs a browser (OHANA_NO_BROWSER=1; the skipped files are listed, never hidden)
 npm run test:laws      # only tests/laws · npm run test:e2e: only tests/e2e (the keystone, the quickstart, the demo)
 npm run demo           # the terminal story: a synthetic agent rests, wakes for a visitor, rests again, and we break it (offline, ~10 s)
