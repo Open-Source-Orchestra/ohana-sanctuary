@@ -17,6 +17,7 @@ export const BELL_BIN = join(REPO, 'packages', 'bell', 'bin', 'bell.mjs');
 export const CAPSULE_BIN = join(REPO, 'packages', 'capsule-core', 'bin', 'capsule.mjs');
 export const OHCAP_BIN = join(REPO, 'packages', 'capsule-py', 'bin', 'ohcap');
 export const PITKIT_BIN = join(REPO, 'packages', 'pit-kit', 'bin', 'pit-kit.mjs');
+export const ENS_BIN = join(REPO, 'packages', 'ens-names', 'bin', 'ohana-ens.mjs');
 export const STARTER_PACK = join(REPO, 'templates', 'agent-pack-starter');
 export const STARTER_SITE = join(REPO, 'templates', 'site-starter');
 export const TODAY = '2026-11-28';
