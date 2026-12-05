@@ -22,35 +22,35 @@ Command and its output, pasted as printed (re-run it yourself; the "after the ta
 
 ```
 $ node tools/event-week-ranges.mjs
-tag `pre-event-baseline` = `05ca68d` (05ca68da823190eb671e4f053406ce6c347f9d0f) · HEAD = `01ce352` · computed 2026-12-05 02:15Z
+tag `pre-event-baseline` = `05ca68d` (05ca68da823190eb671e4f053406ce6c347f9d0f) · HEAD = `eba04cd` · computed 2026-12-05 02:45Z
 author dates of every commit up to the tag: 2026-11-28 · after the tag: 2026-12-05
 
 | area | before the tag (first … last) | commits | after the tag (first … last) | commits |
 |---|---|---|---|---|
-| whole repository | `cadf197` … `05ca68d` | 316 | `3bea8cc` … `01ce352` | 43 |
+| whole repository | `cadf197` … `05ca68d` | 316 | `3bea8cc` … `eba04cd` | 63 |
 | packages/bell | `de3dc6d` … `4f0b507` | 27 | — | — |
 | packages/capsule-core | `6111c86` … `4f0b507` | 17 | — | — |
 | packages/capsule-py | `88bce08` … `4f0b507` | 23 | — | — |
-| packages/door-kit | `64951c0` … `4f0b507` | 36 | `766e01d` … `32d134e` | 5 |
+| packages/door-kit | `64951c0` … `4f0b507` | 36 | `766e01d` … `3886148` | 7 |
 | packages/ens-names | — | — | `c8c72e5` … `e003613` | 5 |
 | packages/even-gift | — | — | `84db59e` … `c9bdf6b` | 6 |
-| packages/gift-rail | `4157ada` … `4f0b507` | 15 | `57e78d2` … `a3870d0` | 3 |
-| packages/hcs-anchor | — | — | `55ed872` … `01ce352` | 8 |
+| packages/gift-rail | `4157ada` … `4f0b507` | 15 | `57e78d2` … `3459a1b` | 4 |
+| packages/hcs-anchor | — | — | `55ed872` … `b28be7b` | 10 |
 | packages/pit-kit | `795b7b6` … `4f0b507` | 13 | — | — |
 | packages/reserve | `35784fd` … `4f0b507` | 34 | `55ed872` … `4d0280e` | 2 |
 | packages/steward-permissions | — | — | `84db59e` … `cf328bc` | 6 |
-| packages/wallet-friends | — | — | `5df72b3` … `5ab9326` | 7 |
-| templates | `de3dc6d` … `4f0b507` | 24 | `84db59e` … `431b523` | 3 |
+| packages/wallet-friends | — | — | `5df72b3` … `6342079` | 13 |
+| templates | `de3dc6d` … `4f0b507` | 24 | `84db59e` … `3459a1b` | 4 |
 | spec | `b7b7feb` … `4f0b507` | 56 | — | — |
-| site | `a89546b` … `6b80133` | 39 | `358ca1d` | 1 |
-| tools | `a89546b` … `6b80133` | 17 | `3bea8cc` | 1 |
-| tests | `b7b7feb` … `6b80133` | 86 | `84db59e` … `516649f` | 15 |
+| site | `a89546b` … `6b80133` | 39 | `358ca1d` … `37d47c8` | 2 |
+| tools | `a89546b` … `6b80133` | 17 | `3bea8cc` … `42e9703` | 4 |
+| tests | `b7b7feb` … `6b80133` | 86 | `84db59e` … `b28be7b` | 18 |
 | demo | `a48b972` … `4f0b507` | 8 | `b74c587` … `ced9092` | 4 |
-| docs | `b7b7feb` … `05ca68d` | 149 | `b74c587` … `ced9092` | 12 |
-| root files (CONTRIBUTING.md, LICENSE, LICENSE-CONTENT.md, NOTICE, README.md, REUSE.toml, package.json) | `cadf197` … `4f0b507` | 6 | `7a5a75c` … `c6331ce` | 2 |
+| docs | `b7b7feb` … `05ca68d` | 149 | `b74c587` … `eba04cd` | 21 |
+| root files (CONTRIBUTING.md, LICENSE, LICENSE-CONTENT.md, NOTICE, README.md, REUSE.toml, package.json) | `cadf197` … `4f0b507` | 6 | `7a5a75c` … `b28be7b` | 4 |
 ```
 
-The block above was computed on the integration branch `event-week` at `01ce352`, after the lanes' branches were merged and just before the docs-refresh commits that carry this page — so the "after the tag" columns of `docs` and the whole repository are a little larger by the time you read this; the printed HEAD says which state the numbers describe. Re-run the command for the live figures. The new packages (`packages/hcs-anchor`, `packages/ens-names`, `packages/steward-permissions`, `packages/even-gift`, `packages/wallet-friends`) appear as rows of their own because the script lists whatever `packages/` holds; they have no "before the tag" range at all.
+The block above was computed on the integration branch `event-week` at `eba04cd` (5 Dec 2026, 02:44Z), after every lane was merged and the review's round-2 findings were worked through; the one commit that pastes it here is the only one it does not count, and the printed HEAD says which state the numbers describe. Re-run the command for the live figures. The new packages (`packages/hcs-anchor`, `packages/ens-names`, `packages/steward-permissions`, `packages/even-gift`, `packages/wallet-friends`) appear as rows of their own because the script lists whatever `packages/` holds; they have no "before the tag" range at all.
 
 **The one thing that is live:** on 5 Dec 2026 at 02:06Z the ʻohana created a Hedera Consensus Service topic on **testnet** — `0.0.11738114`, https://hashscan.io/testnet/topic/0.0.11738114 — anchored two **synthetic** Reserve receipts in it by the CLI (consensus `1796436342.897315572` and `1796436396.777005289`) and read them back keyless → `ANCHORED`. The record is `packages/hcs-anchor/verify/receipts/live-anchor-2026-12-05.json`; the operator's key never left its vault; mainnet has never been written. Everything else that touched a network this week was a keyless read (one Uniswap quote at Base block 66215507, one ENS resolution at block 26560733).
 
