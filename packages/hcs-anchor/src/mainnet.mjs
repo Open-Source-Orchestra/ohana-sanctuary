@@ -16,10 +16,14 @@
 //     both measured on mainnet 5 Dec 2026) https://docs.hedera.com/api-reference/accounts/get-account-by-alias-id-or-evm-address
 //   · exchange rate — GET /api/v1/network/exchangerate → { current_rate: { cent_equivalent, hbar_equivalent, expiration_time }, next_rate, timestamp }
 //       https://docs.hedera.com/api-reference/network/get-the-network-exchange-rate-to-estimate-costs
-//   · fees — HIP-1261 "simple fees": base fee + extras, defined in USD (tinycents: 1 USD = 10^10) and charged in HBAR at the live exchange rate.
-//     ConsensusCreateTopic $0.01 · ConsensusSubmitMessage $0.0008 · CryptoTransfer $0.0001 · CryptoCreate $0.05 · extras: Signatures $0.00001 (1 included),
-//     Keys $0.01 (1 included), ConsensusSubmitMessageWithoutCustomFeeBytes $0.00000068 per byte ("First 100 bytes included in base fee").
-//       https://docs.hedera.com/networks/fees  ·  https://docs.hedera.com/learn/core-concepts/fee-model  (read 5 Dec 2026; "All fees are subject to change")
+//   · fees — HIP-1261 "simple fees": node + network (9 × node) + service, each a base plus extras, defined in USD (tinycents: 1 USD = 10^10) and charged in HBAR at
+//     the live exchange rate. https://docs.hedera.com/networks/fees · https://docs.hedera.com/learn/core-concepts/fee-model (read 5 Dec 2026; "All fees are subject to change")
+//     The docs' table says ConsensusCreateTopic $0.01 and ConsensusSubmitMessage $0.0008; the LIVE schedule, asked through the mirror's own estimator
+//     (POST /api/v1/network/fees?mode=intrinsic with OUR unsigned transactions, 5 Dec 2026 18:39:18Z, recorded in test/fixtures/live/mainnet-fee-estimate.json), prices:
+//       TopicCreate with one submit key = node 100000 + network 900000 + service 99000000 + KEYS 1 × 100000000 (included 0) = 200000000 tinycents = $0.02
+//       TopicMessageSubmit (≤ 100 bytes) = node 100000 + network 900000 + service 700000 = 1700000 tinycents = $0.00017, + $0.00000068 per byte above 100
+//     and the fees CHARGED to the last 25 successful mainnet submits (mirror /api/v1/transactions, same evening) run $0.00017 … $0.0008 by size. We plan with the
+//     live components below and cap every write at three times them; the docs' figures stay the published reference.
 //   · HashScan — https://hashscan.io/mainnet/account/<id> · https://hashscan.io/mainnet/transaction/<consensus timestamp> · https://hashscan.io/mainnet/topic/<id>
 //       https://docs.hedera.com/learn/core-concepts/mirror-nodes · https://docs.hedera.com/learn/core-concepts/transactions/index
 import { AnchorError, MAX_ANCHOR_BYTES } from './envelope.mjs';
@@ -34,13 +38,16 @@ export const TINYBARS_PER_HBAR = 100_000_000n;
 
 /** USD fees of the live schedule, in tinycents (integers: no floating point anywhere near money). Source: https://docs.hedera.com/networks/fees (5 Dec 2026). */
 export const FEES_TINYCENTS = Object.freeze({
-  ConsensusCreateTopic: 100_000_000n, // $0.01
-  ConsensusSubmitMessage: 8_000_000n, // $0.0008
-  CryptoTransfer: 1_000_000n, // $0.0001
-  CryptoCreate: 500_000_000n, // $0.05 — the auto-created account's fee, charged to whoever SENDS the opening HBAR (not to us)
-  SubmitMessageBytesExtra: 6_800n, // $0.00000068 per byte above the 100 included
-  SignatureExtra: 100_000n, // $0.00001 per signature above the 1 included
+  ConsensusCreateTopic: 100_000_000n, // $0.01 — node + network + service base, no key (docs table; live estimator: 100000 + 900000 + 99000000)
+  TopicKeyExtra: 100_000_000n, // $0.01 per key on a topic create, 0 included (live estimator, 5 Dec 2026) — our topic has ONE: the submit key
+  ConsensusSubmitMessage: 1_700_000n, // $0.00017 — node + network + service base of a message of ≤ 100 bytes (live estimator; the docs table lists $0.0008)
+  CryptoTransfer: 1_000_000n, // $0.0001 (docs table)
+  CryptoCreate: 500_000_000n, // $0.05 (docs table) — the auto-created account's fee, charged to whoever SENDS the opening HBAR (not to us)
+  SubmitMessageBytesExtra: 6_800n, // $0.00000068 per byte above the 100 included (docs extras table)
+  SignatureExtra: 100_000n, // $0.00001 per signature above the 1 included (docs extras table)
 });
+/** One TopicCreate with `keys` keys (submit and/or admin). Ours has the submit key only. */
+export const topicCreateTinycents = (keys = 1) => FEES_TINYCENTS.ConsensusCreateTopic + BigInt(keys) * FEES_TINYCENTS.TopicKeyExtra;
 export const SUBMIT_BYTES_INCLUDED = 100;
 /** The recommended `--max-fee` is this many times the computed fee (the exchange rate moves every hour; the cap is a ceiling, the network charges the real fee). */
 export const MAX_FEE_MARGIN = 3n;
@@ -178,7 +185,7 @@ export async function preflight({ network = 'mainnet', evmAddress = null, accoun
   }
   let total = 0n;
   if (topic === null) {
-    const t = FEES_TINYCENTS.ConsensusCreateTopic;
+    const t = topicCreateTinycents(1);
     total += tinybarsWorst(t, rates);
     steps.push({ step: 'topic-create', paid_by: acct.account ?? `the account ${acct.evm_address} will get`, fee: fee(t), max_fee_hbar: cap(t), completes_hollow_account: acct.state !== 'ECDSA', note: 'submit key = the operator key · no admin key · a hollow account is completed by the transaction it pays and its ECDSA key signs — this one' });
   }
@@ -204,6 +211,6 @@ export async function preflight({ network = 'mainnet', evmAddress = null, accoun
     account: { state: acct.state, id: acct.account, evm_address: acct.evm_address, key_type: acct.key_type, public_key: acct.public_key, balance_hbar: balance === null ? null : hbarOf(balance), balance_timestamp: acct.balance_timestamp, memo: acct.memo, created_timestamp: acct.created_timestamp, hashscan: acct.account ? hashscanAccountUrl(network, acct.account) : null },
     steps,
     total: { tinybars: total.toString(), hbar: hbarOf(total), note: 'what OUR account pays (topic-create + anchors) at the worse of the two published rates; the funding transfer is paid by the sender' },
-    fee_source: 'https://docs.hedera.com/networks/fees (HIP-1261 base fees, read 5 Dec 2026) · rate: the mirror /api/v1/network/exchangerate',
+    fee_source: 'the live HIP-1261 schedule as priced by the mirror estimator on 5 Dec 2026 (topic create with a submit key $0.02 · message $0.00017 + $0.00000068/byte above 100) · https://docs.hedera.com/networks/fees · rate: the mirror /api/v1/network/exchangerate',
   };
 }

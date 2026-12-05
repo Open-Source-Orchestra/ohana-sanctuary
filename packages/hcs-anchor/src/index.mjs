@@ -6,4 +6,4 @@ export { MIRRORS, NETWORKS, DEFAULT_MAX_PAGES, USER_AGENT, EXIT, hashscanTopicUr
 export { readOperator, makeScrubber, assertArgvHygiene, FORBIDDEN_ARGV, ACCOUNT_RE, KEY_TYPES } from './operator.mjs';
 export { DEFAULT_NETWORK, DEFAULT_MEMO, MAX_MEMO_BYTES, MAINNET_REFUSED, assertWriteAllowed, loadSdk, makeClient, createTopic, submitAnchor, resolveMaxFee, resolvePayer } from './anchor.mjs';
 export { createHcsAnchors } from './adapter.mjs';
-export { EVM_RE, FEES_TINYCENTS, MAX_FEE_MARGIN, MAX_FEE_CEILING_TINYBARS, PREFLIGHT_EXIT, ACCOUNT_STATES, hbarOf, usdOf, parseMaxFee, readExchangeRate, tinybarsAt, tinybarsWorst, submitTinycents, lookupAccount, hashscanAccountUrl, preflight } from './mainnet.mjs';
+export { EVM_RE, FEES_TINYCENTS, topicCreateTinycents, MAX_FEE_MARGIN, MAX_FEE_CEILING_TINYBARS, PREFLIGHT_EXIT, ACCOUNT_STATES, hbarOf, usdOf, parseMaxFee, readExchangeRate, tinybarsAt, tinybarsWorst, submitTinycents, lookupAccount, hashscanAccountUrl, preflight } from './mainnet.mjs';

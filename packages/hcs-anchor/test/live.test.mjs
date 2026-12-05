@@ -17,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 import { parseAnchor } from '../src/envelope.mjs';
 import { mirrorGet, topicMessages, verifyAnchor } from '../src/readback.mjs';
 import { lookupAccount, preflight, readExchangeRate } from '../src/mainnet.mjs';
+import { USER_AGENT } from '../src/readback.mjs';
+let SDK = null;
+try { SDK = await import('@hashgraph/sdk'); } catch { /* not installed: declared */ }
 
 const LIVE = process.env.OHANA_LIVE === '1';
 const skip = LIVE ? false : 'set OHANA_LIVE=1 for the live keyless reads';
@@ -65,6 +68,32 @@ describe('live keyless reads (OHANA_LIVE=1)', () => {
     const r = await preflight({ network: 'mainnet', evmAddress: process.env.OHANA_PREFLIGHT_EVM, anchors: 4 });
     assert.ok(['NOT_CREATED', 'READY', 'UNDERFUNDED'].includes(r.verdict), r.why);
     record('mainnet-preflight.json', r);
+  });
+  test('mainnet: the mirror\'s fee estimator prices OUR unsigned TopicCreate (submit key) and a 128-byte ohatag submit; recent charged fees agree', { skip: skip || (SDK ? false : '@hashgraph/sdk not installed') }, async () => {
+    // POST /api/v1/network/fees?mode=intrinsic with a single Transaction protobuf — https://docs.hedera.com/learn/core-concepts/fee-model ("Fee Estimation"); UNSIGNED, no key
+    // exists here, nothing reaches the ledger. The payer id and the public key are any (the estimate counts keys and bytes, it does not execute).
+    const P = (await import('@hiero-ledger/proto')).proto;
+    const S = SDK;
+    const priced = {};
+    const pub = S.PrivateKey.generateECDSA().publicKey; // a throwaway key made in memory for the SHAPE of the submit key: it never signs anything and is dropped
+    const txs = {
+      topic_create_with_submit_key: new S.TopicCreateTransaction().setTopicMemo('ohatag/0.1 receipt anchors - Ohana Sanctuary (Open Source Orchestra)').setSubmitKey(pub),
+      submit_128_bytes: new S.TopicMessageSubmitTransaction().setTopicId(S.TopicId.fromString('0.0.4242')).setMessage(Buffer.alloc(128, 0x61)),
+    };
+    for (const [name, tx] of Object.entries(txs)) {
+      tx.setTransactionId(S.TransactionId.generate(S.AccountId.fromString('0.0.2'))).setNodeAccountIds([S.AccountId.fromString('0.0.3')]).freeze();
+      const one = P.Transaction.encode(P.TransactionList.decode(tx.toBytes()).transactionList[0]).finish();
+      const res = await fetch('https://mainnet.mirrornode.hedera.com/api/v1/network/fees?mode=intrinsic', { method: 'POST', headers: { 'Content-Type': 'application/protobuf', 'User-Agent': USER_AGENT, Accept: 'application/json' }, body: one, signal: AbortSignal.timeout(20_000) });
+      assert.equal(res.status, 200);
+      priced[name] = { http_date: res.headers.get('date'), estimate: await res.json() };
+      assert.ok(Number.isSafeInteger(priced[name].estimate.total) && priced[name].estimate.total > 0);
+    }
+    const charged = {};
+    for (const t of ['CONSENSUSCREATETOPIC', 'CONSENSUSSUBMITMESSAGE']) {
+      const r = await mirrorGet(`/api/v1/transactions?transactiontype=${t}&result=success&limit=25&order=desc`, { network: 'mainnet' });
+      charged[t] = { newest_consensus_timestamp: r.transactions[0]?.consensus_timestamp ?? null, charged_tinybars: r.transactions.map((x) => x.charged_tx_fee) };
+    }
+    record('mainnet-fee-estimate.json', { network: 'mainnet', priced, charged_last_25: charged });
   });
   test('testnet: the ʻohana anchor topic (OHANA_ANCHOR_TOPIC) carries only ohatag lines', { skip: skip || (process.env.OHANA_ANCHOR_TOPIC ? false : 'OHANA_ANCHOR_TOPIC not set (no topic of ours exists until sysadmin runs topic-create)') }, async () => {
     const topic = process.env.OHANA_ANCHOR_TOPIC;

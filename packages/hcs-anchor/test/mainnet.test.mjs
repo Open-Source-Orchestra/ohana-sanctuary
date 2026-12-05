@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { createECDH, randomBytes } from 'node:crypto';
 import { AnchorError, buildAnchor, sha256Hex } from '../src/envelope.mjs';
 import { DEFAULT_MEMO, createTopic, submitAnchor, resolveMaxFee } from '../src/anchor.mjs';
-import { FEES_TINYCENTS, PREFLIGHT_EXIT, hbarOf, lookupAccount, parseMaxFee, preflight, readExchangeRate, submitTinycents, tinybarsAt, usdOf } from '../src/mainnet.mjs';
+import { FEES_TINYCENTS, topicCreateTinycents, PREFLIGHT_EXIT, hbarOf, lookupAccount, parseMaxFee, preflight, readExchangeRate, submitTinycents, tinybarsAt, usdOf } from '../src/mainnet.mjs';
 import { keccak256Hex } from '../../gift-rail/src/keccak.mjs';
 import { RATE, accountBody, startAccountsMirror } from './helpers/mirror-accounts.mjs';
 
@@ -59,10 +59,11 @@ const NO_SDK = new Proxy({}, { get(_, p) { throw new Error(`the SDK must not be 
 const opOf = (k, extra = {}) => ({ accountId: null, privateKey: k.hex, keyType: 'ecdsa', evmAddress: null, ...extra });
 
 describe('fee math — integers only, rounded UP, at the worse of the two published rates', () => {
-  test('$0.01 TopicCreate at 135832 cents / 30000 HBAR = 22086107 tinybars (22086106.4 rounded up); a 128-byte message = $0.00081904', () => {
+  test('$0.01 at 135832 cents / 30000 HBAR = 22086107 tinybars (22086106.4 rounded up); a topic with its submit key = $0.02; a 128-byte message = $0.00018904', () => {
     assert.equal(tinybarsAt(FEES_TINYCENTS.ConsensusCreateTopic, RATE.current_rate), 22086107n);
-    assert.equal(usdOf(submitTinycents(128)), '$0.00081904');
-    assert.equal(usdOf(submitTinycents(89)), '$0.0008', 'an envelope of up to 100 bytes pays the base fee only');
+    assert.equal(usdOf(topicCreateTinycents(1)), '$0.02', 'the live estimator charges the submit key (KEYS, 0 included)');
+    assert.equal(usdOf(submitTinycents(128)), '$0.00018904');
+    assert.equal(usdOf(submitTinycents(89)), '$0.00017', 'an envelope of up to 100 bytes pays the base fee only');
     assert.equal(hbarOf(22086107n), '0.22086107');
     assert.equal(hbarOf(100000000n), '1');
   });
@@ -86,8 +87,9 @@ describe('keyless preflight against a fail-closed loopback mirror', () => {
     assert.equal(r.verdict, 'NOT_CREATED'); assert.equal(PREFLIGHT_EXIT[r.verdict], 11);
     assert.deepEqual(r.steps.map((s) => s.step), ['fund', 'topic-create', 'anchor']);
     assert.equal(r.steps[0].sender_fee.usd, '$0.0501');
-    assert.equal(r.steps[1].fee.tinybars, '22086107'); assert.equal(r.steps[1].completes_hollow_account, true); assert.equal(r.steps[1].max_fee_hbar, '0.67');
-    assert.equal(r.total.tinybars, String(22086107n + 2n * tinybarsAt(submitTinycents(128), RATE.current_rate)));
+    assert.equal(r.steps[1].fee.tinybars, '44172213'); assert.equal(r.steps[1].completes_hollow_account, true); assert.equal(r.steps[1].max_fee_hbar, '1.33');
+    assert.equal(r.steps[2].fee_each.tinybars, '417516'); assert.equal(r.steps[2].max_fee_hbar, '0.02');
+    assert.equal(r.total.tinybars, String(44172213n + 2n * 417516n));
     assert.equal(r.exchange_rate.mirror_timestamp, RATE.timestamp);
     assert.ok(m.requests.every((q) => q.startsWith('GET ')), 'only GETs: nothing is ever written');
   });

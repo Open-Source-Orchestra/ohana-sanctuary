@@ -1,0 +1,124 @@
+{
+ "recorded_at": "2026-12-05T18:40:50.973Z",
+ "network": "mainnet",
+ "priced": {
+  "topic_create_with_submit_key": {
+   "http_date": "Sat, 05 Dec 2026 18:40:50 GMT",
+   "estimate": {
+    "high_volume_multiplier": 1,
+    "network": {
+     "multiplier": 9,
+     "subtotal": 900000
+    },
+    "node": {
+     "base": 100000,
+     "extras": []
+    },
+    "service": {
+     "base": 99000000,
+     "extras": [
+      {
+       "charged": 1,
+       "count": 1,
+       "fee_per_unit": 100000000,
+       "included": 0,
+       "name": "KEYS",
+       "subtotal": 100000000
+      }
+     ]
+    },
+    "total": 200000000
+   }
+  },
+  "submit_128_bytes": {
+   "http_date": "Sat, 05 Dec 2026 18:40:50 GMT",
+   "estimate": {
+    "high_volume_multiplier": 1,
+    "network": {
+     "multiplier": 9,
+     "subtotal": 900000
+    },
+    "node": {
+     "base": 100000,
+     "extras": []
+    },
+    "service": {
+     "base": 700000,
+     "extras": [
+      {
+       "charged": 28,
+       "count": 128,
+       "fee_per_unit": 6800,
+       "included": 100,
+       "name": "CONSENSUS_SUBMIT_MESSAGE_WITHOUT_CUSTOM_FEE_BYTES",
+       "subtotal": 190400
+      }
+     ]
+    },
+    "total": 1890400
+   }
+  }
+ },
+ "charged_last_25": {
+  "CONSENSUSCREATETOPIC": {
+   "newest_consensus_timestamp": "1796495179.643467104",
+   "charged_tinybars": [
+    22086105,
+    22524889,
+    45049779,
+    67480429,
+    45177319,
+    45177319,
+    47097977,
+    68467097,
+    68467097,
+    68467097,
+    68467097,
+    22593762,
+    22593762,
+    22593762,
+    44826297,
+    44826297,
+    44173187,
+    44173187,
+    66259781,
+    44173187,
+    44173187,
+    44173187,
+    44805877,
+    45502804,
+    22890627
+   ]
+  },
+  "CONSENSUSSUBMITMESSAGE": {
+   "newest_consensus_timestamp": "1796496047.787570596",
+   "charged_tinybars": [
+    609752,
+    375462,
+    1622002,
+    1183460,
+    609752,
+    1763176,
+    609752,
+    747922,
+    375462,
+    375462,
+    375462,
+    609752,
+    609752,
+    824517,
+    375462,
+    375462,
+    814004,
+    609752,
+    375462,
+    609752,
+    850137,
+    375462,
+    609752,
+    609752,
+    375462
+   ]
+  }
+ }
+}

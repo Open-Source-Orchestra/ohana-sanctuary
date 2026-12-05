@@ -28,8 +28,8 @@ describe('ohana-anchor preflight (keyless)', () => {
     assert.equal(r.code, 11, r.err);
     assert.match(r.out, /^NOT_CREATED · mainnet ·/);
     assert.match(r.out, /1\. fund \(HIS HANDS\): send HBAR to 0xabab/);
-    assert.match(r.out, /2\. topic-create: 0\.22086107 HBAR \(\$0\.01\) · --max-fee 0\.67 · this transaction completes the hollow account/);
-    assert.match(r.out, /3\. anchor × 2: 0\.01808941 HBAR/);
+    assert.match(r.out, /2\. topic-create: 0\.44172213 HBAR \(\$0\.02\) · --max-fee 1\.33 · this transaction completes the hollow account/);
+    assert.match(r.out, /3\. anchor × 2: 0\.00417516 HBAR \(\$0\.00018904\) each · --max-fee 0\.02/);
     assert.match(r.out, /mirror 1796493659\.198129104/);
   });
   test('--json: READY for a funded hollow account (exit 0); both selectors at once is refused', async () => {
