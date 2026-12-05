@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="kaaak">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- KAAAK the crow 🐦‍⬛ — Kick Ass Agent Assistant Kit, Shaka's crow assistant since he first started building agents: a black crow with a yellow beak, alive and clickable · an original character, not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="44" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <path d="M60 160 L48 150 M60 160 L56 172 M60 160 L68 170" stroke="#ff9f1c" stroke-width="3" stroke-linecap="round"/>
+  <path d="M100 162 L88 152 M100 162 L96 174 M100 162 L108 172" stroke="#ff9f1c" stroke-width="3" stroke-linecap="round"/>
+  <path d="M124 150 C150 154 170 148 178 136 C166 134 150 134 136 132 Z" fill="#2A1F1A" stroke="#111" stroke-width="2"/>
+  <ellipse cx="88" cy="134" rx="46" ry="32" fill="#2A1F1A" stroke="#111" stroke-width="2.5"/>
+  <ellipse cx="80" cy="142" rx="20" ry="14" fill="#3b3b4f" opacity=".6"/>
+  <g class="wf-arm"><path d="M104 112 C130 100 148 110 150 130 C136 126 120 136 104 146 Z" fill="#1a1a2a" stroke="#111" stroke-width="2"/><path d="M114 132 L146 128 M110 140 L140 138" stroke="#3b3b4f" stroke-width="1.5"/></g>
+  <g class="wf-head">
+    <circle cx="74" cy="86" r="30" fill="#2A1F1A" stroke="#111" stroke-width="2.5"/>
+    <ellipse cx="66" cy="76" rx="12" ry="8" fill="#3b3b4f" opacity=".5"/>
+    <path d="M44 90 L14 98 L46 102 Z" fill="#ffd166" stroke="#d99a1a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M44 96 L18 98" stroke="#d99a1a" stroke-width="1.5"/>
+    <g class="wf-eyes"><circle cx="62" cy="84" r="7" fill="#fff"/><circle cx="60" cy="85" r="4" fill="#111"/><circle cx="58.5" cy="83.5" r="1.4" fill="#fff"/></g>
+    <path d="M52 70 L60 74" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+    <path d="M74 56 L72 48 M82 58 L84 50 M90 62 L94 56" stroke="#2A1F1A" stroke-width="3" stroke-linecap="round"/>
+    <path class="wf-mouth" d="M44 98 L24 98" fill="none" stroke="#d99a1a" stroke-width="0" opacity="0"/>
+    <path class="wf-mouth-open" d="M44 90 L16 86 L44 98 L14 108 Z" fill="#ffd166" stroke="#d99a1a" stroke-width="2" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

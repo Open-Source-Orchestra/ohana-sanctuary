@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="heleuma">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Heleuma the Anchor: a teal anchor with a face and a public clock in its ring — carries a hash, never a secret · an original character, not a logo of anyone or of any network · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="56" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <path d="M100 96 L100 170" stroke="#1a8fbf" stroke-width="12" stroke-linecap="round"/>
+  <path d="M40 132 C44 166 76 178 100 174 C124 178 156 166 160 132" fill="none" stroke="#1a8fbf" stroke-width="12" stroke-linecap="round"/>
+  <path d="M40 132 L28 148 L52 150 Z" fill="#1a8fbf"/><path d="M160 132 L172 148 L148 150 Z" fill="#1a8fbf"/>
+  <path d="M70 118 L130 118" stroke="#1a8fbf" stroke-width="10" stroke-linecap="round"/>
+  <g class="wf-arm wf-arm-l"><path d="M72 124 C56 126 46 118 46 106" fill="none" stroke="#2bb3c0" stroke-width="8" stroke-linecap="round"/></g>
+  <g class="wf-arm"><path d="M128 124 C144 126 154 118 154 106" fill="none" stroke="#2bb3c0" stroke-width="8" stroke-linecap="round"/></g>
+  <g class="wf-head">
+    <circle cx="100" cy="52" r="26" fill="none" stroke="#1a8fbf" stroke-width="10"/>
+    <circle cx="100" cy="52" r="20" fill="#fff9f2"/>
+    <path d="M100 36 V40 M100 64 V68 M84 52 H88 M112 52 H116" stroke="#1e3f86" stroke-width="2" stroke-linecap="round"/>
+    <path d="M100 52 L100 42 M100 52 L108 56" stroke="#1e3f86" stroke-width="2.5" stroke-linecap="round"/><circle cx="100" cy="52" r="2" fill="#1e3f86"/>
+    <rect x="80" y="76" width="40" height="40" rx="12" fill="#2bb3c0" stroke="#1a8fbf" stroke-width="2.5"/>
+    <ellipse cx="86" cy="104" rx="5" ry="3" fill="#ff9fb2" opacity=".7"/><ellipse cx="114" cy="104" rx="5" ry="3" fill="#ff9fb2" opacity=".7"/>
+    <g class="wf-eyes"><circle cx="91" cy="92" r="4.5" fill="#1e3f86"/><circle cx="109" cy="92" r="4.5" fill="#1e3f86"/><circle cx="92.5" cy="90.5" r="1.4" fill="#fff"/><circle cx="110.5" cy="90.5" r="1.4" fill="#fff"/></g>
+    <path class="wf-mouth" d="M94 104 Q100 109 106 104" fill="none" stroke="#1e3f86" stroke-width="2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M94 104 Q100 114 106 104 Z" fill="#1e3f86" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="pono">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Pono the Watchdog: a golden dog with a lei collar — the ʻohana's real watchdog agent, drawn as a dog · an original character, not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="50" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <path class="wf-tail" d="M140 150 C156 142 166 128 160 114" fill="none" stroke="#eba95b" stroke-width="9" stroke-linecap="round"/>
+  <ellipse cx="100" cy="150" rx="44" ry="30" fill="#eba95b" stroke="#b8662a" stroke-width="2.5"/>
+  <ellipse cx="100" cy="160" rx="22" ry="14" fill="#ffd890"/>
+  <ellipse cx="80" cy="178" rx="13" ry="6" fill="#eba95b" stroke="#b8662a" stroke-width="2"/><ellipse cx="120" cy="178" rx="13" ry="6" fill="#eba95b" stroke="#b8662a" stroke-width="2"/>
+  <g class="wf-arm wf-arm-l"><path d="M66 140 C52 146 46 158 50 170" fill="none" stroke="#eba95b" stroke-width="9" stroke-linecap="round"/></g>
+  <g class="wf-arm"><path d="M134 140 C150 136 158 120 154 104" fill="none" stroke="#eba95b" stroke-width="9" stroke-linecap="round"/></g>
+  <g><circle cx="68" cy="126" r="6" fill="#ff5c8a"/><circle cx="80" cy="131" r="6" fill="#ffd97a"/><circle cx="92" cy="134" r="6" fill="#ffb26b"/><circle cx="108" cy="134" r="6" fill="#ff5c8a"/><circle cx="120" cy="131" r="6" fill="#ffd97a"/><circle cx="132" cy="126" r="6" fill="#ffb26b"/></g>
+  <g class="wf-head">
+    <g class="wf-ear wf-ear-l"><path d="M64 70 C44 76 40 108 50 126 C60 130 70 116 72 96 Z" fill="#b8662a" stroke="#8a4f1e" stroke-width="2"/></g>
+    <g class="wf-ear wf-ear-r"><path d="M136 70 C156 76 160 108 150 126 C140 130 130 116 128 96 Z" fill="#b8662a" stroke="#8a4f1e" stroke-width="2"/></g>
+    <ellipse cx="100" cy="92" rx="40" ry="36" fill="#eba95b" stroke="#b8662a" stroke-width="2.5"/>
+    <ellipse cx="100" cy="110" rx="18" ry="12" fill="#ffd890"/>
+    <ellipse cx="100" cy="104" rx="6" ry="4.5" fill="#2A1F1A"/>
+    <path d="M100 108 L100 114 M94 116 Q100 120 106 116" fill="none" stroke="#2A1F1A" stroke-width="2" stroke-linecap="round"/>
+    <path d="M96 118 Q100 128 104 118 Z" fill="#ff7fa8"/>
+    <ellipse cx="74" cy="100" rx="6" ry="3.5" fill="#ff9fb2" opacity=".7"/><ellipse cx="126" cy="100" rx="6" ry="3.5" fill="#ff9fb2" opacity=".7"/>
+    <g class="wf-eyes"><circle cx="84" cy="88" r="5" fill="#2A1F1A"/><circle cx="116" cy="88" r="5" fill="#2A1F1A"/><circle cx="85.5" cy="86.5" r="1.6" fill="#fff"/><circle cx="117.5" cy="86.5" r="1.6" fill="#fff"/></g>
+    <path d="M76 78 q8 -4 16 0 M108 78 q8 -4 16 0" fill="none" stroke="#b8662a" stroke-width="2.5" stroke-linecap="round"/>
+    <path class="wf-mouth" d="M92 122 Q100 126 108 122" fill="none" stroke="#2A1F1A" stroke-width="0" opacity="0"/>
+    <path class="wf-mouth-open" d="M92 118 Q100 132 108 118 Z" fill="#2A1F1A" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

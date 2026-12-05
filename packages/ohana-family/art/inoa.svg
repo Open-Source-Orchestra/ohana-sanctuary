@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="inoa">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Inoa the Name-giver: a hibiscus flower holding a name tag — calls everyone by name, never by a raw address · an original character, not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="40" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <path d="M100 120 C100 140 100 160 100 176" stroke="#2e9e6a" stroke-width="6" stroke-linecap="round"/>
+  <path class="wf-plant" d="M100 150 C84 140 70 142 62 154 C76 160 92 158 100 150 Z" fill="#2e9e6a"/>
+  <g class="wf-arm wf-arm-l"><path d="M82 118 C66 124 56 138 58 150" fill="none" stroke="#2e9e6a" stroke-width="6" stroke-linecap="round"/><g transform="translate(40 146)"><rect x="0" y="0" width="40" height="22" rx="4" fill="#fff9f2" stroke="#1e3f86" stroke-width="2"/><rect x="6" y="6" width="28" height="4" rx="2" fill="#ffd97a"/><rect x="6" y="13" width="18" height="4" rx="2" fill="#1e3f86" opacity=".7"/></g></g>
+  <g class="wf-arm"><path d="M118 118 C134 122 146 110 142 94" fill="none" stroke="#2e9e6a" stroke-width="6" stroke-linecap="round"/></g>
+  <g class="wf-head">
+    <circle cx="100" cy="58" r="22" fill="#ff5c8a" stroke="#c3507f" stroke-width="2"/>
+    <circle cx="62" cy="86" r="22" fill="#ff7fa8" stroke="#c3507f" stroke-width="2"/>
+    <circle cx="138" cy="86" r="22" fill="#ff7fa8" stroke="#c3507f" stroke-width="2"/>
+    <circle cx="76" cy="124" r="22" fill="#ff5c8a" stroke="#c3507f" stroke-width="2"/>
+    <circle cx="124" cy="124" r="22" fill="#ff5c8a" stroke="#c3507f" stroke-width="2"/>
+    <circle cx="100" cy="96" r="30" fill="#ffd97a" stroke="#c3507f" stroke-width="2"/>
+    <path d="M100 62 L112 44" stroke="#c3507f" stroke-width="3" stroke-linecap="round"/><circle cx="113" cy="42" r="4" fill="#ffb26b"/>
+    <ellipse cx="84" cy="106" rx="6" ry="3.5" fill="#ff9fb2" opacity=".8"/><ellipse cx="116" cy="106" rx="6" ry="3.5" fill="#ff9fb2" opacity=".8"/>
+    <g class="wf-eyes"><circle cx="89" cy="92" r="4.5" fill="#2A1F1A"/><circle cx="111" cy="92" r="4.5" fill="#2A1F1A"/><circle cx="90.5" cy="90.5" r="1.4" fill="#fff"/><circle cx="112.5" cy="90.5" r="1.4" fill="#fff"/></g>
+    <path class="wf-mouth" d="M93 106 Q100 112 107 106" fill="none" stroke="#2A1F1A" stroke-width="2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M93 106 Q100 118 107 106 Z" fill="#2A1F1A" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

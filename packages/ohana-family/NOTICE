@@ -1,0 +1,25 @@
+NOTICE — packages/ohana-family (effective 2026-12-05)
+
+Copyright (c) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
+
+CODE (src/*.js, tools/, test/, demo/, family.js, family.css, src/family.css):
+  GNU General Public License v3.0 or later — SPDX: GPL-3.0-or-later. See ../../LICENSE.
+CHARACTERS AND WORDS (art/*.svg, family.json, docs, README, this file):
+  Creative Commons Attribution-ShareAlike 4.0 International — SPDX: CC-BY-SA-4.0. See ../../LICENSE-CONTENT.md.
+
+EVERY CHARACTER IS AN ORIGINAL DRAWING, MADE BY MACHINES OF THE ʻOHANA, and not affiliated with any company, network or project it is drawn next to.
+  - The wallet friends (KuJo, Lāpaki, Ānuenue, Kai, Pō, Honu, ʻIole, Puka, Lehua, Kaha, Kī, Hoa, Kumu) are REUSED AS DRAWN from packages/wallet-friends
+    (their art.mjs, friends.css and art/kujo/fox.js are folded verbatim into family.js by tools/build.mjs; nothing is redrawn). Each of them carries the
+    not-affiliated clause of packages/wallet-friends/NOTICE ("not affiliated with or endorsed by <company>; renamed or removed the same day if asked"), which applies here unchanged.
+  - Nalu (the surf agent) is the ʻohana's own surfer from the surf agent scene (shaka-photos inbox, 5 Dec 2026), reused as drawn: the only edits are the family's
+    class names beside the scene's own. His file is larger than the 8 KB cap of a new drawing; family.json declares his own cap (reused.cap) and says so.
+  - Mele · BuskerBot (the stage steward) is drawn after MuShaKa's visual plan for the event (a teal robot with a hibiscus lei and an ukulele) — our own drawing, not an image from the plan.
+  - Waihona (the Librarian), Kani (the Bell-ringer), Heleuma (the Anchor), Inoa (the Name-giver), ʻAnoʻano (the Seed), Mahiʻai (the Gardener), Pono (the Watchdog)
+    and KAAAK (the crow) are new original characters of the ʻohana (5 Dec 2026). Heleuma stands beside the Hedera Consensus Service and Inoa beside ENS as
+    characters of OUR kit's parts — they are not logos or mascots of Hedera, of ENS Labs, of Swarm, or of anyone; not affiliated with or endorsed by them.
+    KAAAK follows the ʻohana's KAAAK canon (19 Nov 2026): the acronym, the call and the lore line are Shaka's own words, CC BY-SA 4.0.
+  - Pono is drawn as a dog for the ʻohana's real watchdog agent of that name; a drawing, not a person.
+Any character is renamed or removed the same day if the party it stands beside asks.
+
+THIRD-PARTY AND REUSED WORK: none beyond the ʻohana's own packages named above. No wallet SDK, no font, no image file, no request at runtime.
+Credit line: Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)

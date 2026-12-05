@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later AND CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'">
+<title>The ʻohana family — demo</title>
+<link rel="stylesheet" href="../family.css">
+<style>body{margin:0;padding:16px;background:#F4EFE7;color:#2A1F1A;font:15px/1.5 system-ui,sans-serif}main{max-width:1200px;margin:0 auto;display:grid;gap:16px}h1{margin:0;font-size:22px}p{margin:0}</style>
+</head>
+<body>
+<main>
+  <h1>The ʻohana family — a demo page with words of its own</h1>
+  <p>This paragraph is the page's own text. The family below is in flow: it never sits on these words, on a phone or on a desktop. Machines of the ʻohana built this page and say so.</p>
+  <div data-ohana-family data-title="Everyone, on the Sanctuary page" data-pages="sanctuary"></div>
+  <p>Below: the same component for the Bard's stage.</p>
+  <div data-ohana-family data-title="On the Bard's stage" data-pages="buskerbot"></div>
+  <p>The page's last line, so the audit has text under the grid too.</p>
+</main>
+<script src="../family.js" defer></script>
+</body>
+</html>
