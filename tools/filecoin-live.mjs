@@ -102,6 +102,13 @@ export async function loadSdk(env) {
 }
 
 const units = (v, d = 18) => { if (typeof v !== 'bigint') return String(v); const neg = v < 0n; const a = neg ? -v : v; const s = a.toString().padStart(d + 1, '0'); const frac = s.slice(-d).replace(/0+$/, ''); return `${neg ? '-' : ''}${s.slice(0, -d)}${frac ? '.' + frac : ''}`; };
+/** The account's runway in days (2880 epochs a day). An account that pays for nothing yet reports a sentinel near 2^256 epochs: say so in words, never print the sentinel as days. */
+export function runwayText(acct) {
+  const r = acct?.runwayInEpochs;
+  if (typeof r !== 'bigint') return 'n/a';
+  if (r > 10n ** 12n) return 'unbounded (nothing is being paid for yet)';
+  return (r / 2880n).toString() + ' days';
+}
 const json = (v) => JSON.stringify(v, (k, x) => (typeof x === 'bigint' ? x.toString() : x));
 
 /**
@@ -126,7 +133,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env, lo
     const usdfc = await synapse.payments.walletBalance({ token: sdk.TOKENS?.USDFC });
     out(`FIL for gas: ${units(gas)} · USDFC in the wallet: ${units(usdfc)}`);
     const acct = await synapse.payments.accountSummary();
-    const runway = typeof acct?.runwayInEpochs === 'bigint' ? (acct.runwayInEpochs / 2880n).toString() + ' days' : 'n/a';
+    const runway = runwayText(acct);
     out(`Filecoin Pay account: funds ${units(acct?.funds)} · available ${units(acct?.availableFunds)} · debt ${units(acct?.debt)} · runway ${runway}`);
     const appr = await synapse.payments.serviceApproval();
     out(`storage service approved as operator: ${appr?.isApproved === true ? 'yes' : 'no'}`);

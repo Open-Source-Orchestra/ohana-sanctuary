@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { main, parseArgs, readKeyFile, liveGates, loadSdk, LiveError } from '../../../tools/filecoin-live.mjs';
+import { main, parseArgs, readKeyFile, liveGates, loadSdk, LiveError, runwayText } from '../../../tools/filecoin-live.mjs';
 import { startFakeSynapse } from './helpers/fake-synapse.mjs';
 import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
 
@@ -178,4 +178,11 @@ describe('loadSdk: the owner\'s install, found through each package\'s own "expo
     const s = await loadSdk({ OHANA_SYNAPSE_DIR: dir });
     assert.equal(s.version, '3.2.0'); assert.equal(s.chains.calibration.id, 314159); assert.equal(s.chains.mainnet.id, 314); assert.equal(s.toAccount('0x12').address, 'fake:4');
   });
+});
+
+test('runway words: days for a funded rate; an account paying for nothing (the SDK sentinel near 2^256 epochs, seen live on mainnet 5 Dec 2026) says so in words, never as days', () => {
+  assert.equal(runwayText({ runwayInEpochs: 2880n * 5n }), '5 days');
+  assert.match(runwayText({ runwayInEpochs: 2n ** 255n }), /^unbounded \(nothing is being paid for yet\)$/);
+  assert.equal(runwayText({}), 'n/a');
+  assert.equal(runwayText(null), 'n/a');
 });
