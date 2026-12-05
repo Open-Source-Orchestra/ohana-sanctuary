@@ -54,10 +54,25 @@ test('wallet-friends · browser: family, picker order, ✕, zero foreign request
   const ids = Object.keys(JSON.parse((await import('node:fs')).readFileSync(join(PKG, 'friends.json'), 'utf8')).friends);
   try {
     for (const [label, viewport, reduced] of [['desktop', { width: 1280, height: 900 }, false], ['phone', { width: 390, height: 844 }, false], ['phone-reduced', { width: 390, height: 844 }, true]]) {
-      const ctx = await browser.newContext({ viewport, reducedMotion: reduced ? 'reduce' : 'no-preference', isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
+      const phone = viewport.width < 500;
+      const ctx = await browser.newContext({ viewport, reducedMotion: reduced ? 'reduce' : 'no-preference', isMobile: phone, hasTouch: phone,
+        ...(phone ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' } : {}) });
       const page = await ctx.newPage();
       page.on('request', (r) => { if (!r.url().startsWith(origin)) foreign.push(label + ' ' + r.url()); });
       await page.goto(url, { waitUntil: 'networkidle' });
+      // a phone with no wallet: real links that open THIS page inside the wallet app (no Trust on iOS), the copy row, and the teacher — something to TAP, never only a status line
+      if (phone) {
+        await page.click('[data-announce="0"]');
+        await page.waitForFunction(() => document.querySelectorAll('#picker .wf-row--link a').length >= 3);
+        const links = await page.$$eval('#picker .wf-row--link a', (as) => as.map((a) => a.getAttribute('href')));
+        assert.ok(links[0].startsWith('https://link.metamask.io/dapp/127.0.0.1:') && links[0].includes('/demo/index.html'), 'MetaMask link carries this page: ' + links[0]);
+        assert.ok(links[1].startsWith('https://go.cb-w.com/dapp?cb_url=http%3A%2F%2F127.0.0.1'), 'Coinbase link: ' + links[1]);
+        assert.ok(links[2].startsWith('https://phantom.com/ul/browse/http%3A%2F%2F127.0.0.1'), 'Phantom link: ' + links[2]);
+        assert.equal(links.length, 3, 'iOS: no Trust row (no dapp browser there)');
+        assert.ok(await page.$('#picker .wf-row--copy .wf-copy'), 'copy the link');
+        assert.ok(await page.$('#picker .wf-row--teach'), 'the teacher');
+        for (const l of links) assert.ok(!(await page.$$eval('#picker .wf-row--link a', (as) => as.some((a) => !a.getAttribute('href').startsWith('https://')))), 'real https links');
+      }
       // the family
       const family = await page.$$eval('#family .wf-wrap, #family .jf-wrap', (els) => els.map((e) => ({ friend: e.dataset.friend || 'jokufr', label: e.getAttribute('aria-label') || (e.querySelector('svg') && e.querySelector('svg').getAttribute('aria-label')) || '' })));
       assert.equal(family.length, ids.length, label + ': every friend is on the page');
