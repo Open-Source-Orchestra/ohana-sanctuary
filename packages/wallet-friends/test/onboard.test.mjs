@@ -218,9 +218,12 @@ describe('onboard · the page and its files', () => {
   });
 
   it('SPDX: every onboard file and the build tool carry the GPL tag and the copyright, each alone on its line', () => {
+    // REUSE-IgnoreStart — the regex below quotes a tag; REUSE must not read it as this file's licence
+    const TAG = /^(?:\/\/|\/\*|<!--)\s*SPDX-License-Identifier: GPL-3\.0-or-later(?: AND CC-BY-SA-4\.0)?\s*(?:\*\/|-->)?$/;
+    // REUSE-IgnoreEnd
     for (const f of ONBOARD_FILES) {
       const lines = read(f).split('\n').slice(0, 3);
-      assert.ok(lines.some((l) => /^(?:\/\/|\/\*|<!--)\s*SPDX-License-Identifier: GPL-3\.0-or-later(?: AND CC-BY-SA-4\.0)?\s*(?:\*\/|-->)?$/.test(l)), f + ': SPDX tag alone on a line: ' + lines[1]);
+      assert.ok(lines.some((l) => TAG.test(l)), f + ': SPDX tag alone on a line: ' + lines[1]);
       assert.ok(lines.some((l) => /(?:Copyright \(C\)|SPDX-FileCopyrightText:) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana/.test(l)), f + ': copyright');
     }
   });
