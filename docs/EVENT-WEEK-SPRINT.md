@@ -6,7 +6,7 @@
 **Started Sat 5 Dec 2026 01:10Z (08:10 BKK) · 3-hour autonomous sprint on Shaka's order ("the HACK IS ON") · coordinator: sysadmin 🫡 · every lane on Fable 5.1**
 
 ## The one sentence (every lane serves it)
-> ʻOhana Sanctuary is the reference fork: any artist gets their own ENS name, their own steward, their own frames, their own encrypted memory and their own gifts — paid by agents or humans in any token, 96.3 % to the artist, 3.69 % to the steward, 0.01 % shared evenly by every named artist — every gift a public line, anchored on Hedera, and **nothing held by us**.
+> ʻOhana Sanctuary is the reference fork: any artist gets their own ENS name, their own steward, their own frames, their own encrypted memory and their own gifts — paid by agents or humans in any token, 96.3 % to the artist, 3.69 % to the steward, 0.01 % to every artist on the fork owner's own named list, evenly — every gift a public line, anchored on Hedera, and **nothing held by us**.
 
 The deeper why (for the docs, never for hype): a giving world where humans and agents unite as stewards of the earth — abundance by gifts freely given, not by tax, yield or custody. Gifts are gifts. No APY, no token, no promised return, ever.
 

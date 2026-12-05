@@ -10,7 +10,7 @@ Publishing is Shaka Lei Kaumaka's decision, item by item. Each of these needs hi
 
 1. **Publishing at all**, and the day.
 2. **The name and the home** of the repository (the kit's own `REUSE.toml` names `https://github.com/Open-Source-Orchestra/ohana-sanctuary` as the intended download location; nothing exists there yet).
-3. **Whether the history is published.** We recommend it is *not*: a squashed initial commit (below), so that the private working history and the agent-only commit identities do not become the public record unless he wants them to.
+3. **Whether the history is published.** Before the event we recommended a squashed first commit (§2). **For the ETHGlobal Agentic Markets submission the Continuity track requires the event-week history:** one squashed commit for everything up to `pre-event-baseline` (tagged so), then every commit after the tag kept verbatim, each checked with the same scan (§2b). The private working history BEFORE the tag still does not become the public record.
 4. **The copyright-holder wording** that the headers carry, and who may merge once outside contributions open (`CONTRIBUTING.md` says they are not accepted yet).
 
 ## 1 · Make the clean export
@@ -42,6 +42,12 @@ git -c user.name="<the name Shaka chooses>" -c user.email="<the address Shaka ch
 ```
 
 The commit carries one author that he picks — not an agent's commit identity, and no private history. (If he does want the history published, that is a different job: a rewritten history that leaves out the same files, checked with the same scan on every commit. It is not scripted here.)
+
+## 2b · The event-week history, kept (required for the Continuity track) — steps, not yet scripted
+
+1. Export the tree **at the tag**: `git worktree add /tmp/base pre-event-baseline`, run `node tools/export-public.mjs --out <public> --require-clean` from that worktree, commit it in the public folder as the one squashed commit, and `git tag pre-event-baseline` there.
+2. For each commit after the tag, oldest first (`git rev-list --reverse pre-event-baseline..main`): check it out in the worktree, export into the same public folder (replacing), then `git add -A` and commit with the **original message** and the **original author date** (`GIT_AUTHOR_DATE="$(git show -s --format=%aI <sha>)"`), author = the one Shaka chooses. The scan runs at every step; exit 3 stops the job.
+3. Nothing is date-shifted: author dates are the originals, committer dates are the day of publication, and `docs/EVENT-WEEK.md` names the tag. A commit that changes only left-out files produces no public commit — that is honest, and the ranges table in `EVENT-WEEK.md` says how many commits the private history holds.
 
 ## 3 · The repository and the push — his hands
 

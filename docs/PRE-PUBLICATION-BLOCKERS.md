@@ -20,7 +20,7 @@ Everything else (the other ~80 medium/low/info of round 2) is in the private rep
 ## B · Licences, names, history (MASTER LEFTY: 20 PASS · 18 findings; lane L applied F-1…F-19 except those below)
 
 * `reuse lint` (official REUSE 6.3.0) is **compliant** (815/815) and the export gate is clean (830 files, 0 findings).
-* **History is not publishable as it stands:** it carries agent-only commit identities, the private builder briefs, and (found by the export gate) a dashboard route key that an early script had as a default. **Publish a squashed first commit from `tools/export-public.mjs`, never the history** (see `PUBLISHING.md`).
+* **History is not publishable as it stands:** it carries agent-only commit identities, the private builder briefs, and (found by the export gate) a dashboard route key that an early script had as a default. ~~Publish a squashed first commit, never the history~~ → **event-week amendment (5 Dec 2026): the ETHGlobal Continuity track requires the event-week history.** Publish in two parts — everything up to `pre-event-baseline` as ONE squashed commit carrying that tag, then every commit after the tag kept verbatim (original messages and author dates; a judge must see what was built 3–10 Dec) — the same export scan on every kept commit (see `PUBLISHING.md` §2b).
 * **Name clearance** for "ʻOhana Sanctuary" before any launch copy ("Sanctuary" is crowded in AI) — a lawyer/search, not a feeling.
 * **Copyright-holder wording and the AI-authorship caveat** (LEFTY F-17): Shaka decides the line.
 * **No dual-licensing, no CLA, no outside contributions yet** (`CONTRIBUTING.md`): DCO-style sign-off when contributions open.
