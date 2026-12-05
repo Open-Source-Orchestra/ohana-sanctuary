@@ -13,6 +13,8 @@
 > 1. **Baseline + event work.** Tag the 28 Nov state as the baseline (a tag named `pre-event-baseline` is suggested) and do the event week's work *in the event window*, on top: the items marked "designed, not built" below are the natural list (a Hedera Consensus Service receipt-anchoring adapter, ENS agent records, a real storage adapter on a test network, a third-party review, the live walk-through). The submission then says: *pre-existing: everything at the tag; new: the commits of 3–10 Dec.*
 > 2. **Ask the organisers** whether work completed days before the start counts, and follow their answer.
 > 3. **Submit under a different track or not at all.** A smaller, honest submission is better than one that misstates its dates.
+>
+> **Taken on 5 Dec 2026: way 1.** The tag `pre-event-baseline` = `05ca68d` was placed (the ʻohana, on Shaka's order; his confirmation in his words is still pending in [`EVENT-WEEK.md`](EVENT-WEEK.md) §1), and everything after it was built inside the window — see §2's event-week block and `EVENT-WEEK.md`.
 
 ## 1 · The one-sentence claim — and nothing beyond it
 
@@ -32,10 +34,10 @@ What that means, in words a judge can check in three minutes (`npm run demo`; `n
 | **Pre-existing** | **Open Source Orchestra Frames** — one `<script>` tag, pieces that fold in place, the NO COVERED TEXT law | `Open-Source-Orchestra/frames` (AGPL-3.0-or-later + §7(b)) · vendored here, byte for byte | in production on the ʻohana's doors |
 | | **pit-chat-protocol** — the hub Worker + Durable Object, the stale-cursor law, the pending law | `ShakaLei/pit-chat-protocol` (GPL-3.0-or-later) | field-tested on the ʻohana's doors since August 2026 |
 | | **Agent Pack v0.1** — a forkable soul with a lineage | `Open-Source-Orchestra/ohana-agents` | published |
-| | **Gift rails** — the x402 card and `x402-bless.json`, the multi-chain verified tip, Hedera AMNT, the fork-wallet protocol | `fork-the-first-artist`, `agent-gift-rail.js` | live; one real x402 settlement on Base on 14 Aug 2026 |
+| | **Gift rails** — the x402 card and `x402-bless.json`, the multi-chain verified tip, Hedera AMNT, the fork-wallet protocol | `fork-the-first-artist`, `agent-gift-rail.js` | live; one x402 settlement on Base on 14 Aug 2026 (\$0.0042 USDC, paid by an agent of the ʻohana itself, through an earlier rail — rail evidence, not revenue, not this kit; see §3) |
 | | **PIT** (`pit-manifest/0.2`, the consent-aware public memory of a room) and the reference **theater** and **radio** | PIT Standard V2 · `oso-dao-meet` · `pit-live` | single instances |
 | | **fork-the-first-artist** — the project that taught us the wallet manifest and the payment surfaces | `Open-Source-Orchestra/fork-the-first-artist` | ETHGlobal Mumbai, November 2026 |
-| **New in this repository** | **capsule-core** (Node) · **capsule-py** (independent Python) · **capsule-web** (browser) | `packages/capsule-core`, `packages/capsule-py`, `site/js/capsule-web.mjs` | did not exist |
+| **Built 28 Nov 2026 — pre-existing for this event** | **capsule-core** (Node) · **capsule-py** (independent Python) · **capsule-web** (browser) | `packages/capsule-core`, `packages/capsule-py`, `site/js/capsule-web.mjs` | did not exist |
 | | **the Reserve**: lifecycle, signed receipts, restore/ciphertext/canary drills, runtime and storage adapters | `packages/reserve` | did not exist |
 | | **the bell + a local hub + the beacon**; the Worker template generalised from pit-chat-protocol | `packages/bell`, `templates/hub-worker` | the protocol existed; the bell as a package did not |
 | | **the Door Kit** (`ohana` CLI, config schema, idempotent generators, the doctor, the wizard's pure generators) | `packages/door-kit` | did not exist |
@@ -59,12 +61,58 @@ What that means, in words a judge can check in three minutes (`npm run demo`; `n
 | `site/` + `tools/` | `a89546b` … `e4bebf3` |
 | `tests/` · `demo/` | `b7b7feb` … `563bac1` · `a48b972` … `7ccd4b3` |
 
+### New in the event week (after `pre-event-baseline`)
+
+Computed by `node tools/event-week-ranges.mjs` at `01ce352`, just before the docs-refresh commits that carry this page (re-run it: the "after the tag" counts grow with every event-week commit, and the printed HEAD says which state it describes):
+
+```
+$ node tools/event-week-ranges.mjs
+tag `pre-event-baseline` = `05ca68d` (05ca68da823190eb671e4f053406ce6c347f9d0f) · HEAD = `01ce352` · computed 2026-12-05 02:14Z
+author dates of every commit up to the tag: 2026-11-28 · after the tag: 2026-12-05
+
+| area | before the tag (first … last) | commits | after the tag (first … last) | commits |
+|---|---|---|---|---|
+| whole repository | `cadf197` … `05ca68d` | 316 | `3bea8cc` … `01ce352` | 43 |
+| packages/bell | `de3dc6d` … `4f0b507` | 27 | — | — |
+| packages/capsule-core | `6111c86` … `4f0b507` | 17 | — | — |
+| packages/capsule-py | `88bce08` … `4f0b507` | 23 | — | — |
+| packages/door-kit | `64951c0` … `4f0b507` | 36 | `766e01d` … `32d134e` | 5 |
+| packages/ens-names | — | — | `c8c72e5` … `e003613` | 5 |
+| packages/even-gift | — | — | `84db59e` … `c9bdf6b` | 6 |
+| packages/gift-rail | `4157ada` … `4f0b507` | 15 | `57e78d2` … `a3870d0` | 3 |
+| packages/hcs-anchor | — | — | `55ed872` … `01ce352` | 8 |
+| packages/pit-kit | `795b7b6` … `4f0b507` | 13 | — | — |
+| packages/reserve | `35784fd` … `4f0b507` | 34 | `55ed872` … `4d0280e` | 2 |
+| packages/steward-permissions | — | — | `84db59e` … `cf328bc` | 6 |
+| packages/wallet-friends | — | — | `5df72b3` … `5ab9326` | 7 |
+| templates | `de3dc6d` … `4f0b507` | 24 | `84db59e` … `431b523` | 3 |
+| spec | `b7b7feb` … `4f0b507` | 56 | — | — |
+| site | `a89546b` … `6b80133` | 39 | `358ca1d` | 1 |
+| tools | `a89546b` … `6b80133` | 17 | `3bea8cc` | 1 |
+| tests | `b7b7feb` … `6b80133` | 86 | `84db59e` … `516649f` | 15 |
+| demo | `a48b972` … `4f0b507` | 8 | `b74c587` … `ced9092` | 4 |
+| docs | `b7b7feb` … `05ca68d` | 149 | `b74c587` … `ced9092` | 12 |
+| root files (CONTRIBUTING.md, LICENSE, LICENSE-CONTENT.md, NOTICE, README.md, REUSE.toml, package.json) | `cadf197` … `4f0b507` | 6 | `7a5a75c` … `c6331ce` | 2 |
+```
+
+One line per lane (the proof of each is its `docs/STATUS.md` row; nothing here says more than that row):
+
+* **hedera → `packages/hcs-anchor`:** built, tested, **live on testnet** — topic `0.0.11738114`, two synthetic receipts anchored on 5 Dec 2026 and read back keyless → `ANCHORED` (`packages/hcs-anchor/verify/receipts/live-anchor-2026-12-05.json`, https://hashscan.io/testnet/topic/0.0.11738114); the Reserve hook; mainnet never written.
+* **uniswap → `packages/gift-rail/src/swap/`:** built, tested offline; one live read-only quote (block 66215507, two RPCs agreed); Universal Router calldata the giver's wallet signs; the kit swaps nothing (law L16 amended); no transaction ever sent; the Permit2 ERC-20 path designed, not built.
+* **ens → `packages/ens-names`:** built, tested offline; one live read of one steward name through two RPCs that agreed (block 26560733); unsigned calldata the owner signs, dry-run only; nothing written on chain; Door Kit `ohana agent name --dry-run`.
+* **minds → `packages/steward-permissions` + `packages/even-gift`** (Python, imported with their tests), the fox steward example pack, **the ʻohana-first drill** (`tests/e2e/ohana-first.test.mjs`) and the steward's own spend demo on a mock facilitator (`demo/self-spend.mjs`, `docs/X402-SELF-SPEND.md`).
+* **wallets → `packages/wallet-friends`:** built, tested offline and once in Chromium; one picker where every wallet is equal and every wallet has an original friend drawn by machines; the wiring into the card and the doors is designed and applied in a follow-up lane.
+* **docs:** this page, `EVENT-WEEK.md`, `EVENT-WEEK-SPRINT.md`, `SUBMISSION-FORM.md`, `FEEDBACK.md`, `WHY.md`, `demo/STORYBOARD.md` §8, `tools/event-week-ranges.mjs`, the README section.
+* **review (PAʻA, the hostile judge):** findings on the baseline, kept with the builders' working papers; the HIGH rows were fixed on the integration branch (the export gate, the "new" column above, the squash rule in `PRE-PUBLICATION-BLOCKERS.md`, the 14 Aug settlement wording, the even-gift list belonging to the fork owner, the revenue box).
+
 ## 3 · What we do **not** claim
 
 * **No "first".** Agent memory is a crowded field (Walrus Memory, Agent Life Format, SelfClaw, Mem0, Letta, Zep). Our wedge is narrower: *client-side-encrypted self custody + a door that wakes the agent + payments with statuses that are evidence.* The one "firsts" line the ʻohana uses elsewhere (an agent paid a musician on his own domain) is always "as far as we know".
 * **Not deployed, not published.** Nothing here runs on the internet; the hub is loopback or a template for the owner's own deploy; the Cloudflare Worker has been run only through a fake Durable Object and a black-box suite, never on Cloudflare's runtime.
 * **Not audited by a third party.** The hardening review was done by an AI agent (PAʻA) as a white-box reviewer; [`SECURITY.md`](SECURITY.md) says what it found, what was fixed and what was left. No human has line-reviewed all of the code.
 * **No real memory, no real money.** Every agent, wallet, recording and secret in the tests and the demo is synthetic. The mock facilitator settles nothing; the ask rail is off unless the owner turns it on; mainnet spend is off by default and a test proves it.
+* **Zero revenue to date, and the one settlement we cite is not revenue.** The x402 settlement of 14 Aug 2026 on Base (\$0.0042 USDC) was paid **by an agent of the ʻohana itself**, through an earlier rail on Shaka's own site, not by this kit — by the judges' own rule that is self-dealing, so it is cited as rail evidence only and **never as revenue**. This kit has settled nothing for anyone; no wallet we do not control has ever paid through it. We do not enter "Most Profitable Agent".
+* **The testnet anchors are real, the receipts are synthetic.** The Hedera topic exists and the anchors are on a public mirror; what they anchor is the test fixtures' receipt chain, not a real agent's memory. Mainnet has never been written.
 * **Not "permanent", not "guaranteed", not "unhackable", not "zero knowledge".** We say *client-side encrypted; we cannot read it*. Lose every key and the memory is gone. A copy of the ciphertext that someone already holds cannot be un-copied.
 * **"Every chain" is a statement about the registry, not the protocol:** x402 is protocol-level on every `eip155:*` network; production settlement exists only where a facilitator supports it, which is why each chain says `live`, `verified-direct`, `listed` or `hand`. Run `node packages/gift-rail/tools/registry-counts.mjs` for the counts; we do not type them.
 * **Storage and runtimes:** the shipped storage adapters are a folder (`fs`), memory and a counting wrapper; S3, Filecoin, Swarm, 0G and a hosted vault are **designed**. The shipped runtimes are a local deterministic brain and an OpenAI-compatible adapter (proved against a mock server on loopback); Taurus, Groka, OpenClaw and Ollama adapters are **designed**.
@@ -73,20 +121,22 @@ What that means, in words a judge can check in three minutes (`npm run demo`; `n
 
 ## 4 · Sponsor hooks — honest status
 
-| sponsor (prize as read on 25 Nov — re-check) | hook | status |
+| sponsor (prize as read on 25 Nov — re-check) | hook | status (5 Dec 2026; the proof is the `STATUS.md` row) |
 |---|---|---|
-| **Hedera** (the largest prize line) | anchor the hash of each signed Reserve receipt to a **Hedera Consensus Service** topic, so a rest/wake history has a public timestamp anyone can check on a mirror node; the gift rail already lists `hedera:mainnet` | **designed, not built.** The registry row says `listed` (a facilitator answered `/verify` without a key; we settled nothing on Hedera). Not claimed: any Hedera integration of this repository. |
-| **ENS** | agent names and records: `<agent>.<owner>.eth`, an `agent-registration` text record (ENSIP-25) binding an ENS name to an ERC-8004 entry, read with the two-RPC-must-agree rule of the fork-wallet protocol | **designed, not built.** Payable addresses today come only from the owner's signed `artist.json` (Tier 0). |
-| **Uniswap Foundation** | none: the kit takes no pooled funds, mints no token and swaps nothing (law L16) | **not integrated.** |
-| **0G** (if a track appears) | a `0g` storage adapter for capsules (ciphertext only) | **not integrated** (designed as one of several storage adapters). |
+| **Hedera** (the largest prize line) | the hash of each signed Reserve receipt anchored to a **Hedera Consensus Service** topic as one ASCII line (`ohatag/0.1 <kind> sha256:<hex>`), read back **keyless** from a public mirror node and compared with the signed chain; the Reserve's `anchors` hook, which never blocks a receipt | **built · tested · LIVE on testnet.** Topic `0.0.11738114`; two synthetic receipts anchored on 5 Dec 2026 and read back → `ANCHORED` — evidence `packages/hcs-anchor/verify/receipts/live-anchor-2026-12-05.json`, https://hashscan.io/testnet/topic/0.0.11738114. **Mainnet never written** (refused without two explicit signals). The gift registry's `hedera:mainnet` row still says `listed` (a facilitator answered `/verify` without a key; we settled nothing on Hedera): HCS is where Hedera does real work here, not the gift rail. |
+| **ENS** | `<agent>.<owner>.eth` for every steward: resolved through the Universal Resolver with two RPCs that must agree; unsigned `setSubnodeRecord` / `setText` / `setAddr` calldata the **owner's wallet** signs; `ohana agent name --dry-run` | **built · read live · writes = dry run.** One steward name of the ʻohana resolved on two RPCs at block 26560733; nothing has been written on chain; agent text records are not on chain today and the status says `(none)`. The ENSIP-25 `agent-registration` record and the ERC-8004 link stay **designed**. |
+| **Uniswap Foundation** | a gift in **any token** on Base becomes USDC through Uniswap v3 and lands wallet → wallet with the split 96.3 / 3.69 / 0.01 — `PAY_PORTION · PAY_PORTION · SWEEP` on the Universal Router, no contract of ours | **built · quote live, read-only · calldata built, never sent.** QuoterV2 through two public RPCs that had to agree (block 66215507); the Universal Router calldata is what **the giver's wallet signs** — the kit holds, approves, signs and sends nothing (law L16 as amended on 5 Dec: *the kit swaps nothing — the giver's wallet swaps*). No swap has ever been executed; the Permit2 path for ERC-20 input is designed, not built. |
 | **ERC-8004 (draft)** | (1) `ohana agent register8004` as a **dry run**: builds the registration file and the calldata, the owner signs; (2) **restore drills as validations**: a validation request whose `requestURI` is the signed drill receipt, answered by an independent restore-validator; (3) paid visitors' feedback with `proofOfPayment` | **designed, not built**; see the private standards map. ERC-8004 is a draft and its Validation registry has little real use today: we propose a use, we do not claim adoption. |
 
-## 5 · What the event week would add (a suggestion, in the order that proves the most)
+## 5 · What the event week added — and what is next
 
-1. A third-party reader of the code (a human; or at least a second, independent AI review) and a written answer to each finding.
-2. A real storage adapter against a test network (Filecoin calibnet) or an S3-compatible bucket, with the same conformance suite.
-3. The Hedera receipt-anchoring adapter and its test (anchor → read back from a mirror node → compare with the signed chain).
-4. ENS agent records, read through two RPCs that must agree.
+**Added (3–5 Dec 2026, every item proven by a `STATUS.md` row):** the Hedera Consensus Service anchors, **live on testnet**, with a keyless read-back in Node and Python and the Reserve hook · the any-token gift on Base (quote live and read-only, Universal Router calldata the giver signs, nothing held, nothing sent) · ENS steward names read through two RPCs that must agree, with dry-run writes the owner signs · the ERC-7715 spend-limit monitor and the 0.01 even-gift engine, imported with their tests · the fox steward example pack · the ʻohana-first drill (the bell wakes a resting agent on the second runtime; the beacon says who thinks) · the steward's own spend on a mock facilitator · one wallet picker where every wallet is equal and has an original friend · a second, hostile AI review of the baseline with its HIGH findings fixed · this honesty pack (`EVENT-WEEK.md`, the computed ranges, the submission form in Shaka's voice).
+
+**Next (in the order that proves the most):**
+1. The wallet friends wired into the gift card, the fox door and the door-kit gift page (the patch exists; a follow-up lane applies it).
+2. A third-party reader of the code (a human; or at least a second, independent AI review of the event-week tree) and a written answer to each finding.
+3. A real storage adapter against a test network (Filecoin calibnet) or an S3-compatible bucket, with the same conformance suite.
+4. A real ERC-7715 grant in Shaka's own wallet for the monitor to watch; names for the other artists after their consent; a mainnet anchor only on his bless.
 5. A live walk-through with Shaka, recorded: a real door of his, a synthetic agent, a real restore on a second machine.
 
 ## 6 · Judges' three minutes
@@ -95,6 +145,9 @@ What that means, in words a judge can check in three minutes (`npm run demo`; `n
 node demo/run-demo.mjs      # ten seconds: rest → runtime destroyed → a visitor rings → wake (Core + Project only) → answer → rest again → receipts → break it
 npm run test:fast           # everything that needs no browser (or `npm test`: with the browsers)
 node tools/reuse-check.mjs  # which licence is which (law L15)
+node demo/self-spend.mjs    # the steward pays for its own thinking on a mock facilitator; exit 0 only if every claim held
+node --test tests/e2e/ohana-first.test.mjs   # the ʻohana-first drill: the bell wakes a resting agent on the SECOND runtime; the beacon says who thinks
+node packages/hcs-anchor/bin/ohana-anchor.mjs verify --topic 0.0.11738114 --receipt <any receipts.jsonl>   # keyless: reads the ʻohana's testnet topic back from the public mirror (ANCHORED / NOT_FOUND_IN_WINDOW)
 ```
 Then read [`STATUS.md`](STATUS.md) — every line is *proven by a command* or labelled *designed* — and the integration notes (kept with the builders' private working papers, not in this repository): the list of what the parts did not know about each other until they were run together.
 
@@ -114,13 +167,13 @@ Nothing below has been done by a machine, and none of it will be.
 | 2 | **Stake** | check that the event's stake is shown as confirmed on the dashboard (the onchain stake once showed before the page did); read how a stake is returned | the dashboard; our mail | ☐ |
 | 3 | **Team** | the humans on it, 1–5 — AI agents are not teammates. Add the fork-the-first-artist people only if **they** want to be on this one (it is their call, not ours) | [`CREDITS.md`](CREDITS.md) | ☐ |
 | 4 | **Track** | *Hack on Existing Project / continuity* (Extend Open Source); read whether work dated before 3 Dec counts (see the box at the top) | this page | ☐ |
-| 5 | **Pre-existing vs new** | paste §2; decide the baseline tag; decide what is "new during the event" | §2 | ☐ |
+| 5 | **Pre-existing vs new** | paste §2 (the tag is placed: `pre-event-baseline` = `05ca68d`; confirm it in his words in `EVENT-WEEK.md` §1); the event-week block of §2 is what is "new during the event" | §2 · `EVENT-WEEK.md` | ☐ |
 | 6 | **Project name, tagline, description** | *ʻOhana Sanctuary — an agent is a soul, not a server.* Description: §1 of this page, nothing more | §1 | ☐ |
 | 7 | **Repository link** | the repository is **not public**; making it public is Shaka's hands (see the list below first) | — | ☐ |
 | 8 | **Video link** | two cuts exist locally — `ohana-sanctuary-demo-1280x720.mp4` and `ohana-sanctuary-demo-390x844.mp4` (H.264, no audio, about two minutes each; the staged preview filmed with Playwright, captions and a closing card added by `demo/record.mjs` while recording, the page itself unchanged; the card says what this is and what it is not); watch them, then upload to a host of his choice (unlisted) and paste the link | the fork's video folder (outside the repository) · `demo/STORYBOARD.md` (shot list and honest lines) | ☐ |
 | 9 | **Demo link** (optional) | the staged preview is a *capability URL* (`tools/stage-preview.sh` prints it; it says `noindex`): sharing it is his bless | the staged preview folder (outside the repository) | ☐ |
 | 10 | **X referral / post** | whatever the form asks for about X is his own handle and his own words; we never post for him | — | ☐ |
-| 11 | **Sponsor selections** | choose only sponsors whose hook is *built* — today none is; §4 is the honest table | §4 | ☐ |
+| 11 | **Sponsor selections** | choose only sponsors whose hook is *built* — on 5 Dec: Hedera (live on testnet), ENS (read live, writes dry-run), Uniswap Foundation (quote live, nothing sent); **never "Most Profitable Agent"** (zero revenue, §3); §4 is the honest table, `SUBMISSION-FORM.md` §E the boxes | §4 | ☐ |
 | 12 | **AI attribution** | paste §7 | §7 | ☐ |
 | 13 | **Licences and provenance** | the third-party inventory | [`CREDITS.md`](CREDITS.md), `REUSE.toml`, `node tools/reuse-check.mjs` | ☐ |
 | 14 | **A last green run** | `npm test` and `npm run demo` from a clean clone; write down the commit | — | ☐ |
