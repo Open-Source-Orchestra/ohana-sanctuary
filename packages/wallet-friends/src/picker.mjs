@@ -11,11 +11,7 @@
 //   · rdns → friend through friends.json. Unknown rdns → the generic friend ("a new friend"). rdns is self-attested (EIP-6963 §RDNS):
 //     it chooses a DRAWING, never a permission, never a feature.
 //   · Phones: a phone browser has no injected wallet. The picker hands the visitor to the wallet APP with a real <a href> universal link
-<<<<<<< HEAD
-//     that COMES BACK to this page, plus copy-the-link. Links as verified 28 Nov 2026 in the frames repository's lib/owh.js (Open Source
-=======
 //     that COMES BACK to this page, plus copy-the-link. Links as verified 28 Nov 2026 in the Open Source Orchestra Frames library `src/lib/owh.js` (served at frames.opensourceorchestra.org/lib/owh.js; Open Source
->>>>>>> lane/wallets-wiring
 //     Orchestra Frames, GPL-3.0-or-later) against each wallet's own docs and app-site-association files:
 //       MetaMask        https://link.metamask.io/dapp/<host/path?query>        docs.metamask.io → use-deeplinks
 //       Coinbase Wallet https://go.cb-w.com/dapp?cb_url=<encoded url>          Coinbase Wallet SDK → deep-link doc

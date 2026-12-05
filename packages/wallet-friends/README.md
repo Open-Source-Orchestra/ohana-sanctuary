@@ -49,11 +49,7 @@ if (picked) {
 }
 ```
 
-<<<<<<< HEAD
-Wiring into `gift-rail`'s `rail.js` and the fox door is **designed, not built** this week: `rail.js` already takes `o.provider`; the plan is `provider: (await pickWallet({…})).provider` at its first tap. The exact patch is [`docs/WIRING.md`](docs/WIRING.md); the lane report is kept with the builders' working papers, outside this repository.
-=======
 **Wired (5 Dec 2026, round 2):** `gift-rail`'s card takes `mount({ …, friends: { base } })` — at the tap on Give it imports `src/picker.mjs`, `src/friends.mjs`, `src/teach.mjs` from the door's own same-origin copy of this package, fetches `friends.json`, and wraps its `pickWallet()` hook with this picker (`order: 'announced'`, every wallet with its friend, the phone path when nothing announced, the ✕ → "Closed. Nothing was asked of any wallet."). The chosen friend stays on the card, cheers on connect and on `gift:sent`, and shields when a seed-phrase ask appears on the page or in the card. The door-kit `ohana gift config` copies the files beside the card (`gift/friends/`) and `ohana gift verify` refuses a modified copy. The fox pack names the family. Proof: `packages/gift-rail/test/friends-wiring.test.mjs`, `packages/door-kit/test/lanes.test.mjs`; the demo's "gift path" section shows quote → preview lines → the picker. Not proven: a real wallet extension, a real phone hand-off, a real send.
->>>>>>> lane/wallets-wiring
 
 ## Art law
 
