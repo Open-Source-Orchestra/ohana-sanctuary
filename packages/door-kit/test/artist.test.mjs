@@ -70,7 +70,7 @@ test('artist add refuses: a bad slug, a duplicate seat (slug and wallet), a non-
     [['artist', 'add', 'kai', '--addr', A('c3').toUpperCase()], 2, /EIP-55|40 hex/],
     [['artist', 'add', 'kai', '--addr', '0x1234'], 2, /40 hex/],
     [['artist', 'add', 'kai'], 2, /--addr/],
-    [['artist', 'add', 'kai', '--addr', A('c3'), '--agents', 'a,b,c'], 2, /first 2 agents/],
+    [['artist', 'add', 'kai', '--addr', A('c3'), '--agents', 'a,b,c'], 2, /at most 2 agents/],
     [['artist', 'add', 'kai', '--addr', A('c3'), '--resolver', A('d4').toLowerCase()], 2, /EIP-55/],
     [['artist', 'add', 'kai', '--addr', A('c3'), '--private-key', 'abc'], 3, /law L2/],
     [['artist', 'add'], 2, /exactly one argument/],

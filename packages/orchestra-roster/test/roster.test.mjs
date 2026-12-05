@@ -49,7 +49,7 @@ test('fail closed: duplicate slug, duplicate address, bad slug, unchecksummed ad
   assert.throws(() => seat(r1, 'kai', 'b2'), /already holds a seat as "aria"/);
   assert.throws(() => seat(r1, 'Kai', 'c3'), /lower-case/);
   assert.throws(() => R.addSeat(r1, { slug: 'kai', addr: A('c3').toLowerCase(), now: NOW }, K.secretKey), /EIP-55/);
-  assert.throws(() => seat(r1, 'kai', 'c3', ['a', 'b', 'c']), /first 2 agents/);
+  assert.throws(() => seat(r1, 'kai', 'c3', ['a', 'b', 'c']), /at most 2 agents/);
   assert.throws(() => seat(r1, 'kai', 'c3', ['a', 'a']), /twice/);
   assert.throws(() => R.addSeat(r1, { slug: 'kai', addr: A('c3'), now: NOW }, generateOwnerKeys().secretKey), /not the roster's signer/);
   assert.throws(() => R.addSeat(r1, { slug: 'kai', addr: A('c3'), now: '2026-12-05' }, K.secretKey), /RFC 3339/);

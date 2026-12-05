@@ -51,7 +51,7 @@ function checkAgents(agents) {
   if (!Array.isArray(agents)) throw refuse('agents is a list of slugs');
   const out = [];
   for (const a of agents) { const c = checkSlug(a); if (!c.ok) throw refuse('agent "' + String(a).slice(0, 40) + '": ' + c.reason); if (out.includes(a)) throw refuse('agent "' + a + '" is listed twice'); out.push(a); }
-  if (out.length > MAX_AGENTS) throw refuse('the even gift funds the first ' + MAX_AGENTS + ' agents\' compute (GIFT-0.01-SPEC §1); list at most ' + MAX_AGENTS);
+  if (out.length > MAX_AGENTS) throw refuse('the even gift funds the compute of at most ' + MAX_AGENTS + ' agents per seat (GIFT-0.01-SPEC §1); list at most ' + MAX_AGENTS);
   return out;
 }
 

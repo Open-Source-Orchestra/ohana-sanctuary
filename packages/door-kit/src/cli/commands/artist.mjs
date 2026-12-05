@@ -191,4 +191,4 @@ ohana artist list [--json]  ·  ohana artist verify [--live [--rpc URL,URL]] [--
           a duplicate seat, an address without its EIP-55 checksum, more agents than the even gift funds (at most 2 agents).
   verify  checks every receipt against the owner PUBLIC key you hold (law L22) and the public view against the roster; --live reads each name through two public RPCs
           that must agree (keyless, read-only). exit 0 ok · 1 a problem.
-  shares  the even gift of one round: 0.01 % of --amount split evenly over the seats, 70 % wallet / 30 % the compute of the first agent slots (at most 2 agents), in integers (GIFT-0.01-SPEC §3).`;
+  shares  the even gift of one round: 0.01 % of --amount split evenly over the seats, 70 % wallet / 30 % the compute of the agent slots (at most 2 agents), in integers (GIFT-0.01-SPEC §3).`;
