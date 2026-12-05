@@ -63,7 +63,7 @@ export async function standardProbes(packDir) {
  * Build a world. Options: copies (default 2), counting (wrap copy #0 in a counting adapter), capsule (engine override),
  * policy (agent policy), register (default true), packOptions, runtimeOptions, hooks.
  */
-export async function makeWorld({ copies = 2, counting = false, capsule, policy, register = true, packOptions, runtimeOptions = {}, hooks, agent = {}, keyOpts, probes, plainKeys = false, openai = false, mockOptions, storageOverride, wrapKeys, openaiOptions = {}, realClock = false } = {}) {
+export async function makeWorld({ copies = 2, counting = false, capsule, policy, register = true, packOptions, runtimeOptions = {}, hooks, agent = {}, keyOpts, probes, plainKeys = false, openai = false, mockOptions, storageOverride, wrapKeys, openaiOptions = {}, realClock = false, anchors } = {}) {
   const dir = await makeTmp('reserve-world-');
   const clock = realClock ? Object.assign(() => Date.now(), { now: () => Date.now(), advance: () => {}, set: () => {} }) : testClock();
   let ownerKeys; let refKey; let bundle = null;
@@ -94,7 +94,7 @@ export async function makeWorld({ copies = 2, counting = false, capsule, policy,
   }
   const tmpDir = join(dir, 'tmp');
   await mkdir(tmpDir, { recursive: true });
-  const reserve = createReserve({ dir, ownerKeys, refKey, runtimes, storage, clock, tmpDir, capsule, hooks });
+  const reserve = createReserve({ dir, ownerKeys, refKey, runtimes, storage, clock, tmpDir, capsule, hooks, anchors });
   const packDir = join(dir, 'pack-aria');
   await writePack(packDir, packOptions);
   const world = { dir, clock, ownerKeys, refKey, bundle, storage, storageRoots, sandboxRoot, local, runtimes, mock, reserve, packDir, tmpDir, ref: refKeyFor('aria', refKey) };

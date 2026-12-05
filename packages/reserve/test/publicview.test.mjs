@@ -16,8 +16,8 @@ import { cleanupAfterAll, makeTmp } from './helpers/tmp.mjs';
 cleanupAfterAll();
 const worlds = [];
 after(async () => { for (const w of worlds) await closeWorld(w); });
-const PUBLIC_KEYS = ['emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state'];
-const PUBLIC_FIELDS_OF_ENTRY = new Set(['name', 'emoji', 'role', 'faces', 'lineage', 'state', 'last_restore_verified_at', 'slug']);
+const PUBLIC_KEYS = ['anchor', 'anchor_ref', 'emoji', 'faces', 'last_restore_verified_at', 'lineage_root', 'name', 'role', 'state']; // anchor + anchor_ref: the hcs-anchor hook (public facts of a public topic)
+const PUBLIC_FIELDS_OF_ENTRY = new Set(['name', 'emoji', 'role', 'faces', 'lineage', 'state', 'last_restore_verified_at', 'slug', 'anchor']);
 
 /** Every string/number leaf of a value, with its path. */
 function leaves(v, path = '', out = []) {
@@ -110,7 +110,7 @@ function randomEntry(i, privateTokens) {
 }
 
 describe('fuzz: 150 random registries, every private field carries a unique token', () => {
-  test('no token ever reaches the public view; the public fields are exactly the allowed seven', async () => {
+  test('no token ever reaches the public view; the public fields are exactly the allowed keys', async () => {
     const dir = await makeTmp('pv-fuzz-');
     const { ownerKeys, refKey } = await initKeys(dir);
     const reserve = createReserve({ dir, ownerKeys, refKey, storage: [createMemStorage()], runtimes: { local: createLocalRuntime({ sandboxRoot: join(dir, 'sanctuary', 'sandboxes'), scan: scanForSecrets }) } });

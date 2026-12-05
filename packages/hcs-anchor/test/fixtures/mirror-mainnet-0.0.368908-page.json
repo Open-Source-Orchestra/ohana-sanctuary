@@ -1,0 +1,43 @@
+{
+ "recorded_at": "2026-12-05T01:5xZ (see consensus timestamps inside: the network's clock)",
+ "how": "GET https://mainnet.mirrornode.hedera.com/api/v1/topics/0.0.368908/messages?limit=3&order=desc with User-Agent ohana-hcs-anchor/0.1 \u2014 a keyless public read of a busy public topic (not ours); the response body is verbatim",
+ "network": "mainnet",
+ "topic": "0.0.368908",
+ "response": {
+  "messages": [
+   {
+    "chunk_info": null,
+    "consensus_timestamp": "1796433718.330575237",
+    "message": "MTc5NjQzMzcxNzk5MCBmaHVjbWVtcWVRQVBPd1dMTHh3cGNYYXNTZVd1Wk15U3ZuY1FsaldEaUhRQVBOTHhMeUZ3TFJqeExWZWJVeXZBT1JIVXFRd2V6TkFBR3pEdEdpcHVISXpmUHdGRFRCQVJNYlVOS2JSUmlWYVZ1dXVOQXRHQllrQ25LTUVWRXpkWVhlY0dQTnd4T1dVT0RzYWFWbE5CSnF3TFBsdFZ1a29TbWVRcXJsd3FJTGRScFVUQkVCVkVRd3VsSmtFVnJJTEtFY0l5bFhZcVlrWXV1S295TWZRZ3lQSWZPa0lSdHhSSnJOUWhJS2t6cE16S3JRdFZwVQ==",
+    "payer_account_id": "0.0.256009",
+    "running_hash": "IBXG/2yB+kSakO5ww4xOeE5GtbK9NJraMeyI8jHPPDWqm9q4d4ZSOLiXggUA6+Jy",
+    "running_hash_version": 3,
+    "sequence_number": 25401303,
+    "topic_id": "0.0.368908"
+   },
+   {
+    "chunk_info": null,
+    "consensus_timestamp": "1796433717.623150104",
+    "message": "MTc5NjQzMzcxNzAzNiBTRE96TkN0aEJjVEFKZUVWend1UFdxbFNLcXlrR0t0cXR3dUVHQ1Zpd0pvYnZFRm56TlR0aU9pTFNOTEtCUWVmcmRJWEdDcVNhZ09EaU5IUlJ3R1JyZE1HV1J0R05CVEhqTFlPam5RdUF4QU1MTVlKU3JVYXRaaHVTWFRVVmNaVG9yUnVWcGZzQ2RBcG9meUxrTXNwbUtwRmdOeFFkZ05hS3BnT2NJTXljTFVCQldqdmF2RE5BcmVCVGV6d1huZXFORlp2YUtrS0d1ckxRa0VkWGJ3TmRFemVoZmdWRnJuSk1hU2V5dmpUU2JCV3Fjak9aZQ==",
+    "payer_account_id": "0.0.256009",
+    "running_hash": "F+O2fWRHqOm2m6Q1z+pjDM+ZKX1dyNHGdn4MyJBn/C37GVK/4/Jt8k0KLPtW/MA2",
+    "running_hash_version": 3,
+    "sequence_number": 25401302,
+    "topic_id": "0.0.368908"
+   },
+   {
+    "chunk_info": null,
+    "consensus_timestamp": "1796433708.205010104",
+    "message": "MTc5NjQzMzcwNzk5MCB2TGtxdWNuZWNBSHBjQ2lxbURDTnNqSFhHRlZjVWFzUk5qeGtyTGxlUG9tQ2pKVWNSUm1CcGJZT2FYb3ZZZGNiVGlwRXdKQmFUa1hJbVprbGJ0TlNIbmJlTk5XQmxhcnZKb0ZwRnpDSlh2clpQVGtqeW9FaklCemN4TlpYYnhyWkRucWNYU2ZtY2NqY3VMS3hodWpIZGh1dUZPcE9rRFNxWU9iYVNQSHJGR3ZtdE1kYklKbVh3ekp2bElHanRtc0dhYWllZVJjZGlXS0lVYmp6UGZJb0VES0hFbXBJVFpla3R2cHlkblBXaFNidkFLbmtMVw==",
+    "payer_account_id": "0.0.256009",
+    "running_hash": "VnZWCZtXs+T3U0SDWOoSJPpLlHUvWOl98hjMI3NygKd0RmuLcaY5kCPBd9u36Rgx",
+    "running_hash_version": 3,
+    "sequence_number": 25401301,
+    "topic_id": "0.0.368908"
+   }
+  ],
+  "links": {
+   "next": "/api/v1/topics/0.0.368908/messages?limit=3&order=desc&timestamp=lt:1796433708.205010104"
+  }
+ }
+}

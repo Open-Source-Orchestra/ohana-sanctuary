@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// Root test runner — `npm test`. One row per package (packages/*/test/*.test.mjs, plus pytest for packages/capsule-py) and one row per cross-package group:
+// Root test runner — `npm test`. One row per package (packages/*/test/*.test.mjs, plus pytest for packages/capsule-py and packages/hcs-anchor/verify) and one row per cross-package group:
 //   laws    tests/laws/*.test.mjs      the laws of docs/LAWS.md (the hardening contracts included), one file each
 //   e2e     tests/e2e/*.test.mjs       the keystone story with the real bins, the quickstart, the demo, the unseeded door
 //   site    tests/site/*.test.mjs      the preview site, the wizard, the simulator, capsule-web
@@ -79,6 +79,7 @@ if (existsSync(pkgDir)) {
     // Node 24: a directory argument is treated as a module path — pass explicit files
     if (files.length) runSync(name, process.execPath, ['--test', '--test-reporter=tap', ...files], p);
     if (name === 'capsule-py' && existsSync(join(p, 'tests'))) runSync('capsule-py (pytest)', 'python3', ['-I', '-m', 'pytest', '-q', 'tests'], p);
+    if (name === 'hcs-anchor' && existsSync(join(p, 'verify', 'tests'))) runSync('hcs-anchor (pytest)', 'python3', ['-I', '-m', 'pytest', '-q', 'verify/tests'], p);
   }
 }
 await Promise.all(groups);
