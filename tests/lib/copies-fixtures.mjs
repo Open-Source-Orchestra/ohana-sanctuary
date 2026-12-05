@@ -46,7 +46,7 @@ export function filecoinCapsuleIndex(extra = {}) {
 }
 
 /** `ohana-anchor anchor --json` (a live submit) for one sha-256 */
-export function anchorResult({ network, topic, sequence, digest, kind = 'copy', consensus = '1765000000.123456789' }) {
+export function anchorResult({ network, topic, sequence, digest, kind = 'copy', consensus = '1796526072.123456789' }) {
   const ascii = `ohatag/0.1 ${kind} sha256:${digest}`;
   return { dry_run: false, action: 'anchor', network, topic, bytes_ascii: ascii, bytes_base64: Buffer.from(ascii).toString('base64'), bytes_length: ascii.length, operator_account: '0.0.9999999',
     hashscan: `https://hashscan.io/${network}/topic/${topic}`, fee: 'the network fee of one TopicMessageSubmitTransaction, paid by the operator account in HBAR',
@@ -54,7 +54,7 @@ export function anchorResult({ network, topic, sequence, digest, kind = 'copy', 
 }
 
 /** `ohana-anchor verify --json` with verdict ANCHORED */
-export function verifyResult({ network, topic, sequence, digest, kind = 'copy', consensus = '1765000100.000000001' }) {
+export function verifyResult({ network, topic, sequence, digest, kind = 'copy', consensus = '1796525045.000000001' }) {
   return { verdict: 'ANCHORED', topic_id: topic, network, sha256: digest, kind, scanned_messages: 3, window_truncated: false, scan_window: { truncated: false, newest_seq: sequence, oldest_seq: 1 },
     anchors: [{ sequence_number: sequence, consensus_timestamp: consensus, payer_account_id: '0.0.9999999', running_hash: sha('rh') }] };
 }

@@ -62,7 +62,7 @@ test('the family is vendored byte for byte and listed in the manifest; the page 
     assert.equal(readFileSync(join(SITE, rel), 'utf8'), readFileSync(join(REPO, src), 'utf8'), `${rel} = ${src}`);
   }
   assert.ok(Object.keys(manifest.friends).length > 1);
-  assert.deepEqual([...lib.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ['REGISTRY', "'data/lessons.json'"], 'the only fetches are this site\'s own data');
+  assert.deepEqual([...lib.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ['COPIES', 'REGISTRY', "'data/lessons.json'"], 'the only fetches are this site\'s own data (COPIES = data/copies.json, the 🌊 network copies — library-copies lane, 6 Dec 2026)');
   assert.match(lib, /export const REGISTRY = 'data\/family\.json';/, 'the shelves read the ʻohana family registry');
   assert.doesNotMatch(lib, /requestAnimationFrame|Math\.random/, 'no frame loop, no randomness');
   assert.match(lib, /addEventListener\('scroll', onScroll, \{ passive: true \}\)/, 'the parallax is a passive scroll listener, transform only');
