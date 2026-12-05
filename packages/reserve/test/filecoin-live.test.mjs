@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+// tools/filecoin-live.mjs — the owner's live check — driven OFFLINE: its arguments and environment (OHANA_LIVE=1, the mainnet double lock, the 0600 key FILE, no key in argv,
+// law L2 and L19), its read-only checks, the --prepare step and the one synthetic upload, all against the fake Synapse client (helpers/fake-synapse.mjs) handed in as the
+// "SDK"; and its loader against a fake install folder. Nothing here reaches calibration or mainnet: the real SDK is never installed or imported by a test.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync, chmodSync } from 'node:fs';
+import { join } from 'node:path';
+import { main, parseArgs, readKeyFile, liveGates, loadSdk, LiveError } from '../../../tools/filecoin-live.mjs';
+import { startFakeSynapse } from './helpers/fake-synapse.mjs';
+import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
+
+cleanupAfterAll();
+const KEY = '0x' + 'a1'.repeat(32); // obviously synthetic, generated here
+const ADDRESS = '0x' + 'ab'.repeat(20);
+
+async function keyFile(mode = 0o600, content = KEY + '\n') { const d = await makeTmp('fc-live-key-'); const p = join(d, 'wallet.key'); writeFileSync(p, content, { mode }); chmodSync(p, mode); return p; }
+function fakeSdk(f, { chains = { calibration: { id: 314159 }, mainnet: { id: 314 } } } = {}) {
+  const created = [];
+  let loads = 0;
+  const load = async () => {
+    loads += 1;
+    return {
+      Synapse: { create: (opts) => { created.push(opts); f.client.client = { getBlockNumber: async () => 4242n }; return f.client; } },
+      chains, TOKENS: { USDFC: 'USDFC' }, toAccount: (k) => { assert.equal(k, KEY, 'the key from the file reaches the account constructor'); return { address: ADDRESS }; }, version: 'fake-3.2.0',
+    };
+  };
+  return { load, created, loads: () => loads };
+}
+async function run(argv, env, sdk) { const lines = []; const code = await main({ argv, env, load: sdk.load, out: (s) => lines.push(s), now: () => new Date('2026-12-05T16:30:00Z') }); return { code, text: lines.join('\n') }; }
+
+describe('arguments and gates (laws L2, L16, L19) — refused before anything is read or loaded', () => {
+  test('parseArgs: defaults, the flags, and what it refuses (a secret flag or a key-shaped argument is never echoed)', () => {
+    assert.deepEqual(parseArgs([]), { network: 'calibration', checkOnly: false, prepare: false, iMeanMainnet: false, fixtures: null, help: false });
+    assert.equal(parseArgs(['--network', 'mainnet', '--i-mean-mainnet', '--prepare', '--check-only']).network, 'mainnet');
+    const cases = [[['--key', KEY], 3], [[`--private-key=${KEY}`], 3], [['--mnemonic'], 3], [[KEY], 3], [['--network', KEY], 3], [['--fixtures', KEY.slice(2)], 3], [['--network', 'devnet'], 2], [['--bogus'], 2], [['--network'], 2], [['--fixtures', 'relative/dir'], 2]];
+    for (const [argv, exit] of cases) {
+      let e = null; try { parseArgs(argv); } catch (x) { e = x; }
+      assert.ok(e instanceof LiveError, argv.join(' ')); assert.equal(e.exit, exit, argv.join(' '));
+      assert.ok(!e.message.includes(KEY.slice(2)), 'the value is never echoed');
+    }
+  });
+  test('main: no OHANA_LIVE → exit 3 and the SDK is never loaded; mainnet without BOTH locks → exit 3; --help → 0', async () => {
+    const f = startFakeSynapse(); const sdk = fakeSdk(f); const kf = await keyFile();
+    assert.equal((await run([], { OHANA_FILECOIN_KEY_FILE: kf }, sdk)).code, 3);
+    assert.equal((await run([], { OHANA_LIVE: 'yes', OHANA_FILECOIN_KEY_FILE: kf }, sdk)).code, 3);
+    assert.equal((await run(['--network', 'mainnet'], { OHANA_LIVE: '1', OHANA_MAINNET: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk)).code, 3, 'no --i-mean-mainnet');
+    assert.equal((await run(['--network', 'mainnet', '--i-mean-mainnet'], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk)).code, 3, 'no OHANA_MAINNET=1');
+    assert.equal(sdk.loads(), 0); assert.equal(f.calls.length, 0);
+    const h = await run(['--help'], {}, sdk); assert.equal(h.code, 0); assert.match(h.text, /^usage:/);
+    assert.throws(() => liveGates({ network: 'mainnet', iMeanMainnet: true }, { OHANA_LIVE: '1', OHANA_MAINNET: 'true' }), (e) => e.exit === 3);
+  });
+  test('the key FILE: named in the environment, absolute, a regular file, 0600, one 0x + 64-hex key — every other case is exit 3 and the content is never shown', async () => {
+    const f = startFakeSynapse(); const sdk = fakeSdk(f);
+    const env = (p) => ({ OHANA_LIVE: '1', ...(p === undefined ? {} : { OHANA_FILECOIN_KEY_FILE: p }) });
+    const loose = await keyFile(0o644);
+    const bad = await keyFile(0o600, 'not-a-key-but-a-secret-looking-text\n');
+    const d = await makeTmp('fc-live-link-'); const link = join(d, 'link.key'); symlinkSync(await keyFile(), link);
+    for (const [why, e] of [['unset', env(undefined)], ['relative', env('wallet.key')], ['missing', env('/nonexistent/wallet.key')], ['mode 644', env(loose)], ['a link', env(link)], ['not a key', env(bad)], ['a folder', env(d)]]) {
+      const r = await run([], e, sdk);
+      assert.equal(r.code, 3, why);
+      assert.ok(!r.text.includes('secret-looking') && !r.text.includes(KEY.slice(2)), `${why}: the content is never printed`);
+    }
+    assert.match((await run([], env(loose), sdk)).text, /mode 644/);
+    assert.equal(sdk.loads(), 0, 'no case loaded the SDK');
+    assert.equal(readKeyFile({ OHANA_FILECOIN_KEY_FILE: await keyFile(0o400) }), KEY, 'a read-only 0400 file is stricter than 0600 and is fine');
+  });
+});
+
+describe('the run against the fake: checks first, then --prepare, then ONE synthetic object up and back', () => {
+  test('--check-only on a ready account: prints the checks (FIL, USDFC, account, approval, costs), signs nothing, uploads nothing, never prints the key', async () => {
+    const f = startFakeSynapse(); const sdk = fakeSdk(f);
+    const r = await run(['--check-only'], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, sdk);
+    assert.equal(r.code, 0, r.text);
+    for (const re of [/calibration \(chain 314159\)/, /wallet 0x(ab){20} \(public/, /FIL for gas: /, /USDFC in the wallet: /, /Filecoin Pay account: funds .* runway \d+ days/, /approved as operator: yes/, /one 1024-byte upload: \{"ready":true/, /check only: nothing was signed or sent/]) assert.match(r.text, re);
+    assert.ok(!r.text.includes(KEY.slice(2)), 'the key is never printed');
+    assert.deepEqual(f.calls.map((c) => c.op), ['walletBalance', 'walletBalance', 'accountSummary', 'serviceApproval', 'getUploadCosts']);
+    assert.equal(sdk.created[0].source, 'ohana-sanctuary'); assert.equal(sdk.created[0].chain.id, 314159); assert.equal(sdk.created[0].account.address, ADDRESS);
+  });
+  test('not ready: exit 4 without --prepare (nothing signed); with --prepare the one prepared transaction is signed, then one synthetic object goes up and comes back, and a fixture is written without the wallet address', async () => {
+    const f = startFakeSynapse({ approved: false }); const sdk = fakeSdk(f); const kf = await keyFile();
+    const r1 = await run([], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk);
+    assert.equal(r1.code, 4, r1.text); assert.match(r1.text, /not ready/);
+    assert.equal(f.calls.filter((c) => ['execute', 'upload'].includes(c.op)).length, 0);
+    const fixtures = await makeTmp('fc-live-fixtures-');
+    const r2 = await run(['--prepare', '--fixtures', fixtures], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: kf }, sdk);
+    assert.equal(r2.code, 0, r2.text);
+    assert.match(r2.text, /signing the prepared transaction: \{"depositAmount":"\d+","includesApproval":true\}/);
+    assert.match(r2.text, /stored: bafkzcib[a-z2-7]+ · cid bafkrei[a-z2-7]+ · 1024 B · provider copies 2/); assert.match(r2.text, /read back: identical/);
+    const ops = f.calls.map((c) => c.op);
+    assert.ok(ops.indexOf('execute') < ops.indexOf('upload') && ops.indexOf('upload') < ops.indexOf('download'), ops.join());
+    const [name] = readdirSync(fixtures);
+    assert.equal(name, 'filecoin-live-calibration-2026-12-05.json');
+    const fx = JSON.parse(readFileSync(join(fixtures, name), 'utf8'));
+    assert.equal(fx.network, 'calibration'); assert.equal(fx.chain_id, 314159); assert.equal(fx.block_after_commit, '4242'); assert.equal(fx.bytes, 1024); assert.match(fx.pieceCid, /^bafkzcib/);
+    assert.equal(fx.copies.length, 2); assert.equal(typeof fx.copies[0].dataSetId, 'string');
+    const raw = readFileSync(join(fixtures, name), 'utf8');
+    assert.ok(!raw.includes(ADDRESS.slice(2)) && !raw.includes(KEY.slice(2)), 'no wallet address, no key in the fixture');
+  });
+  test('mainnet with BOTH locks runs on the mainnet chain (the adapter gets the same double lock); a wrong chain from the SDK is refused', async () => {
+    const f = startFakeSynapse({ chainId: 314 }); const sdk = fakeSdk(f);
+    const fixtures = await makeTmp('fc-live-main-');
+    const r = await run(['--network', 'mainnet', '--i-mean-mainnet', '--fixtures', fixtures], { OHANA_LIVE: '1', OHANA_MAINNET: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, sdk);
+    assert.equal(r.code, 0, r.text); assert.match(r.text, /mainnet \(chain 314\)/);
+    const g = startFakeSynapse(); const wrong = fakeSdk(g, { chains: { calibration: { id: 1 }, mainnet: { id: 314 } } });
+    const r2 = await run([], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, wrong);
+    assert.equal(r2.code, 1); assert.equal(g.calls.length, 0);
+  });
+  test('a provider that hands back other bytes → exit 1, the adapter\'s own refusal named, never the SDK\'s message', async () => {
+    const f = startFakeSynapse(); const sdk = fakeSdk(f);
+    const real = f.client.storage.download;
+    f.client.storage.download = async (a) => { const b = Buffer.from(await real(a)); b[7] ^= 1; return new Uint8Array(b); };
+    const r = await run(['--fixtures', await makeTmp('fc-live-x-')], { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: await keyFile() }, sdk);
+    assert.equal(r.code, 1); assert.match(r.text, /failed: integrity/);
+  });
+});
+
+describe('loadSdk: the owner\'s install, found through each package\'s own "exports" (both are ESM-only)', () => {
+  test('a relative or empty folder is a usage error; a folder without the packages says which one is missing; a fake install is loaded', async () => {
+    await assert.rejects(() => loadSdk({}), (e) => e.exit === 2);
+    await assert.rejects(() => loadSdk({ OHANA_SYNAPSE_DIR: 'rel/dir' }), (e) => e.exit === 2);
+    const dir = await makeTmp('fc-live-install-');
+    await assert.rejects(() => loadSdk({ OHANA_SYNAPSE_DIR: dir }), (e) => e.exit === 2 && /@filoz\/synapse-sdk is not installed/.test(e.message));
+    const sdkRoot = join(dir, 'node_modules', '@filoz', 'synapse-sdk'); mkdirSync(join(sdkRoot, 'dist'), { recursive: true });
+    writeFileSync(join(sdkRoot, 'package.json'), JSON.stringify({ name: '@filoz/synapse-sdk', version: '3.2.0', type: 'module', exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } } }));
+    writeFileSync(join(sdkRoot, 'dist', 'index.js'), "export const Synapse = { create: () => 'fake' }; export const calibration = { id: 314159 }; export const mainnet = { id: 314 }; export const TOKENS = { USDFC: 'USDFC' };\n");
+    await assert.rejects(() => loadSdk({ OHANA_SYNAPSE_DIR: dir }), (e) => e.exit === 2 && /viem is not installed/.test(e.message));
+    const viemRoot = join(dir, 'node_modules', 'viem'); mkdirSync(join(viemRoot, '_esm', 'accounts'), { recursive: true });
+    writeFileSync(join(viemRoot, 'package.json'), JSON.stringify({ name: 'viem', version: '2.58.10', type: 'module', exports: { './accounts': { types: './x.d.ts', import: './_esm/accounts/index.js', default: './_cjs/accounts/index.js' } } }));
+    writeFileSync(join(viemRoot, '_esm', 'accounts', 'index.js'), "export const privateKeyToAccount = (k) => ({ address: 'fake:' + k.length });\n");
+    const s = await loadSdk({ OHANA_SYNAPSE_DIR: dir });
+    assert.equal(s.version, '3.2.0'); assert.equal(s.chains.calibration.id, 314159); assert.equal(s.chains.mainnet.id, 314); assert.equal(s.toAccount('0x12').address, 'fake:4');
+  });
+});

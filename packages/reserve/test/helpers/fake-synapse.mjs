@@ -84,7 +84,8 @@ export function startFakeSynapse({ chainId = 314159, approved = true, funds = 10
       async prepare({ pieceSizes } = {}) {
         calls.push({ op: 'prepare' });
         const costs = await client.storage.getUploadCosts({ pieceSizes });
-        return { costs, transaction: costs.ready ? null : { depositAmount: costs.depositNeeded, includesApproval: costs.needsFwssMaxApproval, execute: async () => { calls.push({ op: 'execute' }); throw new NamedError('FakeRefusal', 'the fake never executes a transaction'); } } };
+        // execute() is FAKE: it flips the fake's own approval and funds as the real transaction would (deposit + operator approval); no transaction exists anywhere
+        return { costs, transaction: costs.ready ? null : { depositAmount: costs.depositNeeded + FAKE_PER_UPLOAD, includesApproval: costs.needsFwssMaxApproval, execute: async () => { calls.push({ op: 'execute' }); state.approved = true; state.funds += costs.depositNeeded + FAKE_PER_UPLOAD; return { hash: '0x' + 'fa4e'.repeat(16), receipt: null }; } } };
       },
     },
     payments: {
