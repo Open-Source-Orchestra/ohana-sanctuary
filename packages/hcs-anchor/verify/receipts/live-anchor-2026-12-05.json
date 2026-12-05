@@ -1,0 +1,84 @@
+{
+ "what": "live anchors of synthetic Reserve receipts on Hedera testnet (event week, 5 Dec 2026); keys never left the operator's vault; nothing here is secret",
+ "network": "testnet",
+ "topic": "0.0.11738114",
+ "hashscan": "https://hashscan.io/testnet/topic/0.0.11738114",
+ "operator_account": "0.0.11345896",
+ "recorded_at": "2026-12-05T02:06:55+00:00",
+ "topic_create": {
+  "dry_run": false,
+  "action": "topic-create",
+  "network": "testnet",
+  "memo": "ohatag/0.1 receipt anchors - Ohana Sanctuary (Open Source Orchestra)",
+  "submit_key": "the operator key (only the operator may write)",
+  "admin_key": null,
+  "operator_account": "0.0.11345896",
+  "fee": "the network fee of one TopicCreateTransaction, paid by the operator account in HBAR",
+  "topic": "0.0.11738114",
+  "status": "SUCCESS",
+  "transaction_id": "0.0.11345896@1796436326.794341235",
+  "hashscan": "https://hashscan.io/testnet/topic/0.0.11738114"
+ },
+ "anchors": [
+  {
+   "dry_run": false,
+   "action": "anchor",
+   "network": "testnet",
+   "topic": "0.0.11738114",
+   "bytes_ascii": "ohatag/0.1 rested sha256:0ca9ec77778f40c235242a5ca1c23d8ffdae1450d9839a41fd9d91e24f816fd7",
+   "bytes_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OjBjYTllYzc3Nzc4ZjQwYzIzNTI0MmE1Y2ExYzIzZDhmZmRhZTE0NTBkOTgzOWE0MWZkOWQ5MWUyNGY4MTZmZDc=",
+   "bytes_length": 89,
+   "operator_account": "0.0.11345896",
+   "hashscan": "https://hashscan.io/testnet/topic/0.0.11738114",
+   "fee": "the network fee of one TopicMessageSubmitTransaction, paid by the operator account in HBAR",
+   "sequence": 1,
+   "status": "SUCCESS",
+   "transaction_id": "0.0.11345896@1796436336.676303421",
+   "running_hash": "446065cff71987a72d61643a023d15894701a6f9f908f8e23c1c79c24d94a56ac29e4f73b5cd1aeda3990fbc56f945dd",
+   "consensus_timestamp": "1796436342.897315572",
+   "mirror_url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11738114/messages/1"
+  },
+  {
+   "dry_run": false,
+   "action": "anchor",
+   "network": "testnet",
+   "topic": "0.0.11738114",
+   "bytes_ascii": "ohatag/0.1 drill sha256:e43dc2069c21c1b6f0aa3c2d37e417911c0c7cf31ba8bd5d84a37f05c5b0f88b",
+   "bytes_base64": "b2hhdGFnLzAuMSBkcmlsbCBzaGEyNTY6ZTQzZGMyMDY5YzIxYzFiNmYwYWEzYzJkMzdlNDE3OTExYzBjN2NmMzFiYThiZDVkODRhMzdmMDVjNWIwZjg4Yg==",
+   "bytes_length": 88,
+   "operator_account": "0.0.11345896",
+   "hashscan": "https://hashscan.io/testnet/topic/0.0.11738114",
+   "fee": "the network fee of one TopicMessageSubmitTransaction, paid by the operator account in HBAR",
+   "sequence": 2,
+   "status": "SUCCESS",
+   "transaction_id": "0.0.11345896@1796436392.025443641",
+   "running_hash": "eaed79f93ea57fa9914e23c5b2ac95f73fca9b333d43e1982254e797f9baad06dc708497fbd539e81efb20ec3e90a31e",
+   "consensus_timestamp": "1796436396.777005289",
+   "mirror_url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11738114/messages/2"
+  }
+ ],
+ "verify": {
+  "verdict": "ANCHORED",
+  "topic_id": "0.0.11738114",
+  "network": "testnet",
+  "sha256": "e43dc2069c21c1b6f0aa3c2d37e417911c0c7cf31ba8bd5d84a37f05c5b0f88b",
+  "kind": "drill",
+  "scanned_messages": 2,
+  "scan_window": {
+   "truncated": false,
+   "newest_seq": 2,
+   "oldest_seq": 1
+  },
+  "anchors": [
+   {
+    "sequence_number": 2,
+    "consensus_timestamp": "1796436396.777005289",
+    "payer_account_id": "0.0.11345896",
+    "running_hash": "6u15+T6lf6mRTiPFsqyV9z/KmzM9Q+GYIlTnl/m6rQbccISX+9U56B77IOw+kKMe",
+    "kind": "drill"
+   }
+  ],
+  "expected_bytes_ascii": "ohatag/0.1 drill sha256:e43dc2069c21c1b6f0aa3c2d37e417911c0c7cf31ba8bd5d84a37f05c5b0f88b",
+  "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+ }
+}
