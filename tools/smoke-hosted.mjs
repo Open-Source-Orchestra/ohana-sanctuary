@@ -75,6 +75,29 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
     await page.evaluate(async () => { await Promise.all(window.__osk.sections.map((n) => window.__osk.load(n))); });
     await page.waitForFunction(() => document.querySelector('#wiz-form') && document.querySelectorAll('#sim-root .steps li').length === 8 && document.querySelector('#rail-table table') && document.querySelectorAll('#kit-diagram .part').length > 4, null, { timeout: 30000 });
     rec(`${vp}: every demo module loaded (wizard, simulator, rail, kit, previews)`, true, '');
+    // the library (lane library, 5 Dec 2026): the family is on the shelves, nothing is chosen or sealed before a tap (L10); a tap hands THAT character to the simulator, which stays at step 1 (a human seals)
+    await page.waitForFunction(() => document.querySelectorAll('#library .cap').length > 0 && window.__osk.library, null, { timeout: 15000 });
+    const lib = await page.evaluate(async () => {
+      const m = await (await fetch('data/friends.json')).json();
+      const caps = [...document.querySelectorAll('#library .cap')].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.friend, shelf: b.dataset.shelf, h: Math.round(r.height), w: Math.round(r.width), chosen: b.classList.contains('chosen') }; });
+      const before = { step: window.__sim ? window.__sim.step : null, agent: window.__osk.simulator ? window.__osk.simulator.agent().name : null, hook: document.querySelector('[data-ohana-family]') && document.querySelector('[data-ohana-family]').getAttribute('data-ohana-family') };
+      return { friends: Object.keys(m.friends).length, caps, before, shelves: [...new Set(caps.map((c) => c.shelf))].sort(), text: document.getElementById('library').textContent, stage: document.documentElement.hasAttribute('data-stage') };
+    });
+    const libOk = lib.caps.length === lib.friends && lib.caps.every((c) => c.h >= 44 && c.w >= 44 && !c.chosen) && lib.shelves.join() === 'private,public' && lib.before.step === 1 && lib.before.agent === 'Aria'
+      && lib.before.hook === 'wallet-friends' && /Public shelf → Swarm/.test(lib.text) && /Private shelf → encrypted/.test(lib.text) && /machines of the ʻohana/.test(lib.text) && /Nothing leaves this page/.test(lib.text) && !lib.stage;
+    rec(`${vp}: the library — every friend of the manifest on a shelf (public + private), each capsule ≥ 44 px, none chosen, the simulator at step 1 with Aria (nothing before a tap), the honest lines`, libOk, JSON.stringify(lib).slice(0, 400));
+    const picked = await page.evaluate(async () => {
+      const b = document.querySelectorAll('#library .cap')[2]; b.click();
+      await new Promise((r) => setTimeout(r, 1500));
+      const info = window.__osk.simulator.agent();
+      const quote = (document.querySelector('#sim-stage .soul-quote') || {}).textContent || '';
+      const name = (document.querySelector('#sim-stage .who .nm') || {}).textContent || '';
+      return { id: b.dataset.friend, label: b.querySelector('.cap-name').textContent, info, step: window.__sim.step, chosen: b.classList.contains('chosen'), quote, name, aria: /\bAria\b/.test(document.getElementById('sim-stage').textContent) };
+    });
+    const pickOk = picked.info.name === picked.label && picked.step === 1 && picked.chosen && picked.quote.includes(picked.label) && picked.name.startsWith(picked.label) && !picked.aria;
+    rec(`${vp}: a tap on a capsule puts THAT character into the simulator (its SOUL line, its name, no Aria left in the copy) and nothing is sealed — step 1, a human seals`, pickOk, JSON.stringify(picked).slice(0, 400));
+    await page.evaluate(() => window.__osk.simulator.pick(null)); // back to Aria for the steps below
+    await page.waitForFunction(() => window.__osk.simulator.agent().name === 'Aria', null, { timeout: 5000 });
     await page.waitForFunction(() => window.__wizard && window.__wizard.tag, null, { timeout: 15000 });
     rec(`${vp}: the wizard produced the tag and files`, await page.evaluate(() => /<script src=.*data-frame=/.test(window.__wizard.tag) && Object.keys(window.__wizard.files).length >= 3), 'wizard');
     // capsule-web: the vectors run in this browser
@@ -137,7 +160,7 @@ if (flag('--audit')) {
       await page.evaluate(async () => { await Promise.all(window.__osk.sections.map((n) => window.__osk.load(n))); });
       await page.waitForTimeout(800);
       const per = [];
-      for (const id of ['landing', 'kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
+      for (const id of ['landing', 'library', 'kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
         if (!(await page.evaluate((i) => !!document.getElementById(i), id))) continue;
         await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'start' }), id);
         await page.waitForTimeout(1100);
