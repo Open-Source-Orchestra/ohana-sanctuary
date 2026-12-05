@@ -54,7 +54,7 @@ node bin/ohana-anchor.mjs compare --topic 0.0.x --receipts <receipts.jsonl> --ow
 python3 -I verify/hcs_anchor.py verify --topic 0.0.x --file receipt.json --kind rested --network testnet   # the same read, in Python, no SDK
 ```
 
-Writes (`topic-create`, `anchor`) need the operator. Exit codes: `0` ok · `1` failed · `2` usage · `3` refused by a law (a key in argv, a loose key file, mainnet without the flags). Default network everywhere: **testnet**.
+Writes (`topic-create`, `anchor`) need the operator. Exit codes: `0` ok · `1` failed · `2` usage · `3` refused by a law (a key in argv, a loose key file, mainnet without the flags or without `--max-fee`, an operator file written for another network). Default network everywhere: **testnet** (except `preflight`, which reads mainnet unless told otherwise).
 
 ### Run it with the operator file (sysadmin's hands; the key never enters this repository)
 
@@ -83,7 +83,25 @@ node bin/ohana-anchor.mjs verify --topic 0.0.<topic> --receipt /path/to/receipts
 
 The topic is created with a **submit key** (only the operator may write into it) and **no admin key** (nobody — the ʻohana included — can alter or delete it afterwards). The operator pays the network's fee for its own messages in HBAR; nothing of anyone else's passes through anything of ours (law L1). Use `--operator-fd 3` with `3</path/to/operator.env` if you prefer not to name a path.
 
-**Mainnet** is refused unless **both** `--network mainnet --i-mean-mainnet` and `OHANA_MAINNET=1` are present (laws L16/L19). No mainnet write has been made and none is planned without a specific bless.
+**Mainnet** is refused unless **both** `--network mainnet --i-mean-mainnet` and `OHANA_MAINNET=1` are present (laws L16/L19), and every mainnet write also needs `--max-fee <HBAR>`. No mainnet write has been made and none is made without the owner's specific bless.
+
+### Mainnet: an account born from an ECDSA key (preflight, the operator file, the fee cap)
+
+A Hedera mainnet account can be **auto-created** by sending HBAR to the EVM address of an ECDSA secp256k1 key: the network creates a **hollow** account (a number and the address as alias, no key yet), and **the sender pays the transfer and the account creation** ([auto account creation](https://docs.hedera.com/learn/core-concepts/accounts/auto-account-creation)). HashPack sends to EVM addresses ([HashPack](https://www.hashpack.app/post/using-evm-addresses-with-hashpack)); an exchange withdrawal to a `0x…` address was not verified — withdraw to a Hedera wallet first. The hollow account is **completed** by a transaction it pays and its ECDSA key signs ("Build any transaction, set the hollow account as the fee payer, and sign with the ECDSA key", [Account Model for EVM Developers](https://docs.hedera.com/evm/development/accounts)) — here that is the `topic-create`. The alternative, when someone with a funded account prefers it: an `AccountCreateTransaction` for the public key (\$0.05, paid by that account; [Create an account](https://docs.hedera.com/native/accounts/create)).
+
+```bash
+# keyless, any time — what the account is, what each write costs at the network's own exchange rate, in order, with the --max-fee to use:
+node bin/ohana-anchor.mjs preflight --network mainnet --evm-address 0x<40 hex> [--anchors 4] [--json]   # or --account 0.0.<n>
+#   exit 0 READY · 11 NOT_CREATED (nothing sent to the address yet) · 12 UNDERFUNDED · 13 REFUSED (deleted, or not an ECDSA account) · 30 mirror failure
+OHANA_MAINNET=1 node bin/ohana-anchor.mjs topic-create --network mainnet --i-mean-mainnet --max-fee <HBAR> --operator-file /path/to/mainnet-operator.env --json
+OHANA_MAINNET=1 node bin/ohana-anchor.mjs anchor --network mainnet --i-mean-mainnet --max-fee <HBAR> --topic 0.0.<topic> --receipt <receipts.jsonl> --operator-file /path/to/mainnet-operator.env --json
+```
+
+The mainnet operator file (0600) may leave `ACCOUNT_ID=` **empty** for an ECDSA key: `PRIVATE_KEY=0x<64 hex>` · `KEY_TYPE=ecdsa` · optional `EVM_ALIAS=0x…` (or `EVM_ADDRESS=`) · optional `NETWORK=mainnet`. Before anything is signed, the write half asks the public mirror (`GET /api/v1/accounts/<0x address>`) for the account and **refuses** when: no account exists yet · the key does not derive to `EVM_ALIAS` · a hollow account's address is not the key's · a complete account carries another key · the balance is below the fee cap · `NETWORK=` names another network. The payer is the account **number** from the mirror (the `0.0.<evm>` alias form is valid only in transfers and account queries). The fee cap (`--max-fee`, at most 10 HBAR) replaces the SDK's defaults (25 HBAR for a topic create, 2 HBAR otherwise).
+
+Fees (HIP-1261, [network fees](https://docs.hedera.com/networks/fees), read 5 Dec 2026; "All fees are subject to change"): ConsensusCreateTopic \$0.01 · ConsensusSubmitMessage \$0.0008 (+ \$0.00000068 per byte above 100; an ohatag line is at most 128 bytes) · charged in HBAR at the rate of `GET /api/v1/network/exchangerate`. `preflight` uses the worse of the current and next published rate and recommends a cap of three times the fee.
+
+HashScan, mainnet: `https://hashscan.io/mainnet/topic/<topicId>` · `https://hashscan.io/mainnet/account/<accountId>` · `https://hashscan.io/mainnet/transaction/<consensus timestamp>` ([mirror nodes](https://docs.hedera.com/learn/core-concepts/mirror-nodes), [transactions](https://docs.hedera.com/learn/core-concepts/transactions/index)).
 
 ## The Reserve hook
 
@@ -104,17 +122,21 @@ After every receipt commit the Reserve calls `anchor(receipt)` → `{ network, t
 ```bash
 node tests/run-all.mjs hcs-anchor                 # from the repository root: the Node files + the pytest row (verify/tests)
 cd packages/hcs-anchor && npm test                # the same
-OHANA_LIVE=1 node --test test/live.test.mjs       # keyless live reads: a public mainnet topic, the ʻohana's testnet account; OHANA_ANCHOR_TOPIC=0.0.x once a topic exists
+OHANA_LIVE=1 node --test test/live.test.mjs       # keyless live reads: a public mainnet topic, the ʻohana's testnet account, the mainnet exchange rate, a hollow account's shape;
+                                                  # OHANA_ANCHOR_TOPIC=0.0.x once a topic exists; OHANA_PREFLIGHT_EVM=0x… for the steward's public operator address
 ```
 
-Offline by default: the mirror is a loopback HTTP server that speaks the real REST shape and **fails closed** (403, non-JSON, a wrong shape, an unknown topic are all errors, as on the real mirror); the SDK is a fake that records exactly what would be sent; the Reserve hook runs against the real Reserve with a fake adapter. `test/mutation.test.mjs` breaks one enforcing line at a time in a throwaway copy (the kind grammar, the bounded-window verdict, fail-closed on non-200, the mainnet gate, the 0600 rule, "only an ohatag line is submitted", the Reserve's "a failing adapter never blocks a receipt") and proves the matching test then fails. `test/fixtures/` holds a recorded page of a busy public mainnet topic (not ours) with the response's own consensus timestamps.
+Offline by default: the mirror is a loopback HTTP server that speaks the real REST shape and **fails closed** (403, non-JSON, a wrong shape, an unknown topic are all errors, as on the real mirror); the SDK is a fake that records exactly what would be sent; the Reserve hook runs against the real Reserve with a fake adapter. `test/mutation.test.mjs` breaks one enforcing line at a time in a throwaway copy (the kind grammar, the bounded-window verdict, fail-closed on non-200, the mainnet gate, the 0600 rule, "only an ohatag line is submitted", the Reserve's "a failing adapter never blocks a receipt") and proves the matching test then fails; `test/mutation-mainnet.test.mjs` does the same for the mainnet rules (the required `--max-fee`, a hollow account accepts only its own key, fees round up, a portal 404 is not "not created", the balance covers the cap, the 10 HBAR ceiling). `test/mainnet.test.mjs` also lets the **real** `@hashgraph/sdk` build and sign — never send — the TopicCreate a hollow account pays, and decodes the bytes: the payer is the resolved account number, the signature map carries the full 33-byte compressed key, the fee field is the cap, the submit key is the operator's, there is no admin key (skipped, declared, when the SDK is not installed). `test/fixtures/` holds a recorded page of a busy public mainnet topic (not ours) with the response's own consensus timestamps.
 
 ## Honest status
 
 * **Proven offline:** the envelope (both languages, shared vectors — which caught a real divergence: Python's `$` matched before a trailing newline, so `"rested\n"` was a valid kind there; fixed with `\Z`), the read-back and its verdicts, the mainnet gate, the operator rules, the Reserve hook, the CLI, the SDK call shape against a fake.
 * **Proven live, keyless:** mainnet mirror reads of a public topic (4 Dec and 5 Dec 2026); the 4 Dec evidence is in `verify/receipts/live-read-2026-12-04.json`.
 * **Proven live, with the operator key (5 Dec 2026, 02:06Z; the key read from a 0600 file in the operator's vault and never printed):** `topic-create` and two `anchor` runs on **testnet**, then a keyless `verify` that read them back → `ANCHORED`. The record is `verify/receipts/live-anchor-2026-12-05.json`; the facts are under "Evidence" below. The receipts anchored are **synthetic** (the fixtures' chain), not a real agent's.
-* **Never:** a mainnet write (refused by default, two signals needed, none given).
+* **Proven offline (mainnet day, 5 Dec 2026 evening):** `preflight`, the payer resolution and its refusals, `--max-fee`, the vault's operator-file schema — against a fail-closed loopback mirror; the real SDK's signed TopicCreate bytes (built, never sent).
+* **Proven live, keyless (5 Dec 2026, 18:3xZ):** the mainnet exchange rate, a hollow account's shape (`key: null`), an unknown address = 404 "Not found" → `NOT_CREATED`; recorded in `test/fixtures/live/` with the mirror's own timestamps.
+* **Not executed:** completing a hollow account with our TopicCreate on a real network (documented by Hedera, bytes checked offline; it happens at the owner's go on mainnet day).
+* **Never:** a mainnet write (refused by default, two signals + a fee cap needed, none given).
 
 ## Evidence
 
