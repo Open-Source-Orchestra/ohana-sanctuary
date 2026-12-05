@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later AND CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Wallet friends — every wallet has a friend</title>
+<link rel="stylesheet" href="../art/friends.css">
+<link rel="stylesheet" href="../art/picker.css">
+<link rel="stylesheet" href="../art/jokufr/fox.css" id="jokufr-fox-style">
+<style>
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px;background:#F7F3EC;color:#2A1F1A;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:960px;margin:0 auto;display:grid;gap:22px}
+  h1{margin:0;font-size:26px}
+  h2{margin:0 0 8px;font-size:20px}
+  .lede{margin:4px 0 0;color:#5B4F47}
+  .machine{font-size:13px;color:#7A6E66}
+  .family{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+  .card{display:grid;gap:6px;justify-items:center;padding:10px;border:1px solid #E6DFD3;border-radius:14px;background:#fff;text-align:center}
+  .card .name{font-weight:650}
+  .card .kind,.card .who{font-size:13px;color:#5B4F47}
+  .card .badge{font-size:12px;color:#2E7D32}
+  .poses{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+  .poses button,.row button{min-height:44px;padding:0 10px;border:1px solid #DCD6CC;border-radius:10px;background:#fff;font:inherit;cursor:pointer;touch-action:manipulation}
+  .poses button:hover,.row button:hover,.poses button:focus-visible,.row button:focus-visible{border-color:#3B5BDB;outline:2px solid #3B5BDB;outline-offset:1px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .status{min-height:1.5em;margin:6px 0 0;color:#5B4F47}
+  .two{display:grid;grid-template-columns:1fr;gap:16px}
+  @media (min-width:760px){.two{grid-template-columns:200px 1fr;align-items:start}}
+  footer{font-size:13px;color:#7A6E66}
+  code{background:#F0EAE0;padding:0 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Every wallet has a friend</h1>
+    <p class="lede"><strong>Ethereum is positive-sum — built by and for everyone.</strong> One picker where every wallet is equal, and every wallet has an original character that sparkles, waves, cheers when you connect, and shields when a page asks for your words.</p>
+    <p class="machine">Every friend on this page is a drawing made by machines of the ʻohana — the Open Source Orchestra. These are independent characters inspired by each wallet, not the wallets' logos or mascots; not affiliated with or endorsed by any of them.</p>
+  </header>
+
+  <section aria-labelledby="fam">
+    <h2 id="fam">The family</h2>
+    <p class="lede">Hover or focus a friend to get a wave. Nothing on this page makes a network request; nothing moves if your system asks for reduced motion.</p>
+    <div class="family" id="family"></div>
+  </section>
+
+  <section aria-labelledby="pick">
+    <h2 id="pick">The picker</h2>
+    <p class="lede">This demo has no real wallet. The buttons below play a <em>fake announcer</em> — pages speaking EIP-6963 the way a browser extension would. Wallets appear in the order they announce; none is hidden, none is pre-selected.</p>
+    <div class="row" id="announcers">
+      <button type="button" data-announce="0">Reset (no wallet)</button>
+      <button type="button" data-announce="1">Announce one wallet</button>
+      <button type="button" data-announce="5">Announce five wallets</button>
+      <button type="button" data-announce="unknown">Announce an unknown wallet</button>
+      <button type="button" data-announce="twin">Announce a look-alike (same rdns)</button>
+    </div>
+    <p class="status" id="before" aria-live="polite"></p>
+    <div id="picker"></div>
+    <p class="status" id="after" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="learn" class="two">
+    <div>
+      <h2 id="learn">Kumu teaches</h2>
+      <div id="kumu"></div>
+      <p class="machine">Kumu is for people without a wallet yet. Asks nothing, teaches everything, never wants your words.</p>
+    </div>
+    <div id="lessons"></div>
+  </section>
+
+  <footer>
+    <p>Characters CC BY-SA 4.0 · code GPL-3.0-or-later · Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka &amp; the AI ʻohana (https://opensourceorchestra.org). The rdns strings each friend answers to are listed with their sources in <code>friends.json</code>.</p>
+  </footer>
+</main>
+<script type="module" src="./demo.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+NOTICE — packages/wallet-friends (effective 2026-12-05)
+
+Copyright (c) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana.
+
+CODE (src/, tools/, test/, demo/*.mjs, art/*.css):
+  GNU General Public License v3.0 or later — SPDX: GPL-3.0-or-later. See ../../LICENSE.
+CHARACTERS AND WORDS (art/*.svg, the fox in art/jokufr/, friends.json, src/lessons.json, README, this file):
+  Creative Commons Attribution-ShareAlike 4.0 International — SPDX: CC-BY-SA-4.0. See ../../LICENSE-CONTENT.md.
+
+THE FRIENDS ARE INDEPENDENT CHARACTERS. Each one is an original drawing inspired by a wallet — never that wallet's logo, mascot or
+artwork, and never a copy of any part of it. The OKX friend's eyes are our own letterforms (plain strokes). Trademarks belong to their owners.
+Not-affiliated clause, carried by every friend (the same clause JoKuFr carries in lanes/inbox/jokufr-door/fox-pack.json):
+  - JoKuFr (the fox with an ukulele) — inspired by MetaMask. Not made, sponsored, reviewed, affiliated with or endorsed by MetaMask or
+    Consensys Software Inc. Renamed or removed the same day if asked.
+  - Lāpaki (the rabbit) — inspired by Rabby Wallet. Not affiliated with or endorsed by DeBank / Rabby. Renamed or removed the same day if asked.
+    (Rabby's code is MIT; its LICENSE reserves the brand name and logo — which is why Lāpaki is our own rabbit.)
+  - Ānuenue (the rainbow) — inspired by Rainbow. Not affiliated with or endorsed by Rainbow Studio, Inc. Renamed or removed the same day if asked.
+  - Kai (the blue circle with a smile) — inspired by Coinbase Wallet (Base). Not affiliated with or endorsed by Coinbase, Inc. Renamed or removed the same day if asked.
+  - Pō (the black circle face whose white eyes spell O K X) — inspired by OKX Wallet. Not affiliated with or endorsed by OKX. Renamed or removed the same day if asked.
+  - Honu (the sea turtle) — inspired by Trust Wallet. Not affiliated with or endorsed by DApps Platform, Inc. / Trust Wallet. Renamed or removed the same day if asked.
+  - ʻIole (the small brave mouse) — inspired by Brave Wallet. Not affiliated with or endorsed by Brave Software, Inc. Renamed or removed the same day if asked.
+  - Puka (the window with a face) — inspired by Frame. Not affiliated with or endorsed by Frame Labs. Renamed or removed the same day if asked.
+  - Hoa (the new friend) and Kumu (the teaching owl) — the ʻohana's own; inspired by no company.
+The "open source" line a friend may carry states the licence of that wallet's published source as read on 2026-12-05 (the URL is in
+friends.json); it is a fact about their code, not a relationship with them.
+
+THIRD-PARTY AND REUSED WORK:
+  - art/jokufr/fox.js and fox.css — JoKuFr as drawn on 3 Dec 2026 for the fox door (lanes/inbox/jokufr-door), by the ʻohana. Reused as drawn,
+    not redrawn; the only change is the three SPDX/notice header lines at the top of each file. Code GPL-3.0-or-later, character CC BY-SA 4.0.
+  - src/lessons.json — the five lessons and the scam test are JoKuFr's words (3 Dec 2026), shared now by every friend; two lessons (gas,
+    positive-sum) are new this week. One word was changed in the reused text: "forever" became "with no undo" / "always" (law L6: honest strings).
+  - src/picker.mjs cites, and does not copy, the EIP-6963 reference implementation (CC0, https://eips.ethereum.org/EIPS/eip-6963) and the
+    universal-link formats verified on 28 Nov 2026 in Open Source Orchestra Frames' owh.js (GPL-3.0-or-later, the ʻohana's own work).
+  - The rdns strings in friends.json are public facts read from each wallet's documentation or from RainbowKit's connector sources
+    (rainbow-me/rainbowkit, MIT); no code of theirs is included.
+  - No wallet SDK is vendored or loaded: no @metamask/sdk, no @walletconnect/*, no @reown/*, no wagmi connectors (WALLET SDK LAW).
+
+Machines say they are machines: AI agents wrote this package and drew the friends, and every commit was made by an agent. The human who
+stewards it, Shaka Lei Kaumaka, is named in docs/CREDITS.md. Agents are not legal persons and hold no copyright.
+
+Credit line (ʻohana copyleft standard v2 — keep it visible in every copy and fork; add your own name next to it, never remove it):
+  Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)
