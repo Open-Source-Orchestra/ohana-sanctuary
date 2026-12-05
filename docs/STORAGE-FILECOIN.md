@@ -88,7 +88,13 @@ OHANA_LIVE=1 node tools/filecoin-live.mjs                    # once ready: one s
 
 # mainnet — only after calibration passed AND his bless
 OHANA_LIVE=1 OHANA_MAINNET=1 node tools/filecoin-live.mjs --network mainnet --i-mean-mainnet --check-only
+
+# sized for the REAL upload (added the night of 5 Dec 2026): the pieces' byte sizes, the copies, the runway; then the owner's explicit deposit
+OHANA_LIVE=1 OHANA_MAINNET=1 node tools/filecoin-live.mjs --network mainnet --i-mean-mainnet --check-only --pieces <bytes,bytes,…> --copies 2 --runway-days 365
+OHANA_LIVE=1 OHANA_MAINNET=1 node tools/filecoin-live.mjs --network mainnet --i-mean-mainnet --prepare --deposit 5 --pieces <bytes,bytes,…> --copies 2
 ```
+
+**Why the sizing flags** (read in the `@filoz/synapse-sdk` 3.2.0 source on 5 Dec 2026, `storage/manager.js` `prepare` and synapse-core `utils/calculate-upload-costs.js`, `pay/fund.js`): `prepare()` without a context takes the SDK's default contexts (2 copies) and adds NO runway (`DEFAULT_RUNWAY_EPOCHS = 0`), so the plain `--prepare` deposits what ONE 1 KiB piece needs on 2 copies for the 30-day lockup and the reserves — not tomorrow's real pieces, not a year. `--pieces` / `--copies` (→ `storage.createContexts({ copies })`, `prepare({ context })`) / `--runway-days` (→ `extraRunwayEpochs`) make the check and the prepared transaction match the real upload. `--deposit USDFC` signs the owner's explicit amount through the SDK's own `payments.fundSync({ amount, needsFwssMaxApproval })` — the very call prepare's transaction makes (deposit + operator approval in one transaction) — printed first, refused above 10 USDFC, refused below what the SDK says the pieces need, refused (exit 4) when the wallet holds less. **Built and tested against the fake only.**
 
 Exit codes: 0 ok · 1 failed · 2 usage · 3 refused by a law · 4 the account is not ready. The fixture records the PieceCID, our CID, the provider / data-set / piece ids and the chain's block number after the commit — never the wallet address.
 
@@ -105,7 +111,7 @@ The driver that already copies to Swarm with an independent proof now does Filec
 * **Anything less → exit 1, NO index**, and `<index-out>.partial.json` marked `UNPROVEN` keeps every piece the service accepted (PieceCID, provider / data-set / piece ids, retrieval URLs) — those pieces are paid for while their data sets live, so a provider refusing mid-way loses nothing silently.
 * `--check-only` prints what these exact pieces need (the SDK's `getUploadCosts`, for ONE copy: each copy is its own data set) and stops; nothing is signed or sent. The partial index is written after every accepted piece (an interrupted run still lists what is being paid for) and an existing `--index-out` is never overwritten (it may already be anchored).
 * `fetch --index F --out DIR --owner-pub-file F` — **keyless, no SDK**: reads a proven capsule copy back from the providers the index names (a plain https GET per piece), checks each piece's sha-256 against the index, cuts the zero padding (a 86-byte `capsule.sig` is stored as 127 bytes), and verifies the capsule against the owner key you name. What a judge can run with `node` alone.
-* `tools/synthetic-agent.mjs --out DIR --owner-key-out F --owner-pub-out F [--recipient-key-out F]` seals ONE synthetic library agent (made-up books, no person; throwaway keys, 0600, never printed; 6 objects, 42,525 B every run) for a demo that must not carry anyone's memory.
+* `tools/synthetic-agent.mjs --out DIR --owner-key-out F --owner-pub-out F [--recipient-key-out F]` seals ONE synthetic library agent (made-up books, no person; throwaway keys, 0600, never printed; 6 objects, 42,531 B every run) for a demo that must not carry anyone's memory.
 
 ```bash
 node tools/synthetic-agent.mjs --out <dir>/agent --owner-key-out <dir>/owner.key --owner-pub-out <dir>/owner.pub --recipient-key-out <dir>/recipient.key

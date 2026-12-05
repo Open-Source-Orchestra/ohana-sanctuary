@@ -243,6 +243,7 @@ describe('tools/synthetic-agent.mjs — one synthetic library agent for the main
     const a = await makeSyntheticAgent({ out: join(d, 'a') }); const b = await makeSyntheticAgent({ out: join(d, 'b') });
     assert.equal(a.objects, b.objects); assert.equal(a.bytes, b.bytes); assert.notEqual(a.capsule_id, b.capsule_id);
     assert.ok(a.bytes >= 20_000 && a.bytes <= 60_000, `${a.bytes} B`); assert.equal(AGENT.slug, 'synthetic-librarian');
+    assert.equal(a.objects, 6); assert.equal(a.bytes, 42_531, 'the size docs/STORAGE-FILECOIN.md §7b and the mainnet-day commands state');
     assert.equal((await verifyCapsule({ dir: a.dir, expectedOwnerPub: a.ownerPub })).ok, true);
     assert.equal((await verifyCapsule({ dir: a.dir, expectedOwnerPub: b.ownerPub })).ok, false, 'another owner key is refused (L22)');
     const dest = join(d, 'restored');
