@@ -488,6 +488,9 @@ html[data-stage] .cap-name{font-size:1.25rem}
 html[data-stage] .cap-kind{font-size:.95rem}
 html[data-stage] .lib-caption{font-size:1.35rem;line-height:1.45}
 html[data-stage] .cap.tour{transform:translateY(-6px) scale(1.04)}
+.sec.family .of-family{border-color:#f2c49b;background:#fffdf8}
+.of-card.tour{border-color:#ffa94d;box-shadow:0 0 0 4px #ffa94d,0 0 28px 10px rgba(255,169,77,.65)}
+html[data-stage] .of-card.tour{transform:scale(1.03)}
 html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
 @keyframes lib-day{0%,100%{opacity:0}40%{opacity:0}60%{opacity:.55}80%{opacity:.55}}
 
@@ -495,5 +498,5 @@ html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
   .lib-bulb,.lib-mote,.lib-page,.lib-plant,.lib-crow,.lib-surf,html[data-stage] .lib-night{animation:none!important}
   .lib-crow,.lib-surf{opacity:0}
   .cap,.caps,.shelf,.cap::after{transition:none!important}
-  .cap:hover,.cap:focus-visible,html[data-stage] .cap.tour{transform:none}
+  .cap:hover,.cap:focus-visible,html[data-stage] .cap.tour,html[data-stage] .of-card.tour{transform:none}
 }

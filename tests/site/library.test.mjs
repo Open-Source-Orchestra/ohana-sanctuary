@@ -26,7 +26,21 @@ test('the library is the first section of the page, holds the two shelves and th
   const first = /<section[^>]*id="([a-z-]+)"/.exec(main);
   assert.equal(first && first[1], 'library', 'the library comes first in <main>');
   assert.match(html, /<h2 id="library-h">The library — where memory lives on<\/h2>/);
-  assert.match(html, /<div class="lib-shelves" data-ohana-family>/, 'the hook for the family component');
+  assert.match(html, /<div class="lib-shelves" data-ohana-shelves>/, 'the shelves have their own hook (library-family lane, 5 Dec 2026)');
+  assert.doesNotMatch(main.slice(0, main.indexOf('</section>')), /data-ohana-family[\s>]/, 'the grid script mounts into every [data-ohana-family] — the shelves must not carry that attribute (the two would collide)');
+  // the family grid lives in its own section right below the library, mounted by family.js (a deferred classic script placed before the page module)
+  const fam = /<section class="sec family" id="family"[\s\S]*?<\/section>/.exec(main);
+  assert.ok(fam, 'the family section exists');
+  assert.match(fam[0], /<div data-ohana-family data-pages="sanctuary"[^>]*>/, 'the grid snippet, for the sanctuary door');
+  assert.match(fam[0], /The family — who lives here/);
+  assert.match(fam[0], /machines of the ʻohana/, 'L7 in the static words');
+  assert.ok(main.indexOf('id="library"') < main.indexOf('id="family"') && /id="family"/.test(main.slice(main.indexOf('</section>'), main.indexOf('</section>') + 2000)), 'the family section is the one right after the library');
+  const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"[^>]*>/g)].map((m) => m[1]);
+  assert.ok(scripts.indexOf('vendor/ohana-family/family.js') > -1 && scripts.indexOf('vendor/ohana-family/family.js') < scripts.indexOf('js/app.js'), 'family.js (defer) before the page module, in the deferred order');
+  assert.match(html, /<link rel="stylesheet" href="vendor\/ohana-family\/family.css">/);
+  assert.match(lib, /\$\('\[data-ohana-shelves\]'\)/, 'library.js hooks the shelves');
+  assert.ok(/REGISTRY = 'data\/family.json'/.test(lib) && /mountMember\(/.test(lib) && /F\.speak\(caption, id, \{ inline: true, owner: e\.btn \}\)/.test(lib), 'reads the family registry, draws each member by the family\'s own per-member mount, and the crow speaks through the family\'s one voice');
+  assert.doesNotMatch(lib, /KICK ASS/, 'no second copy of the crow\'s words in the page');
   assert.match(html, /<ul class="caps" id="shelf-public" aria-label="Public shelf → Swarm">/);
   assert.match(html, /<ul class="caps" id="shelf-private" aria-label="Private shelf → encrypted">/);
   assert.match(html, /drawings made by machines of the ʻohana/);
@@ -42,13 +56,14 @@ test('the library is the first section of the page, holds the two shelves and th
 });
 
 test('the family is vendored byte for byte and listed in the manifest; the page fetches only its own data files', () => {
-  for (const [rel, src] of [['vendor/wallet-friends/src/friends.mjs', 'packages/wallet-friends/src/friends.mjs'], ['vendor/wallet-friends/src/art.mjs', 'packages/wallet-friends/src/art.mjs'], ['vendor/wallet-friends/art/kujo/fox.js', 'packages/wallet-friends/art/kujo/fox.js'], ['data/friends.json', 'packages/wallet-friends/friends.json'], ['data/lessons.json', 'packages/wallet-friends/src/lessons.json']]) {
+  for (const [rel, src] of [['vendor/wallet-friends/src/friends.mjs', 'packages/wallet-friends/src/friends.mjs'], ['vendor/wallet-friends/src/art.mjs', 'packages/wallet-friends/src/art.mjs'], ['vendor/wallet-friends/art/kujo/fox.js', 'packages/wallet-friends/art/kujo/fox.js'], ['data/friends.json', 'packages/wallet-friends/friends.json'], ['data/lessons.json', 'packages/wallet-friends/src/lessons.json'],
+    ['vendor/ohana-family/family.js', 'packages/ohana-family/family.js'], ['vendor/ohana-family/family.css', 'packages/ohana-family/family.css'], ['data/family.json', 'packages/ohana-family/family.json']]) {
     assert.ok(existsSync(join(SITE, rel)), rel);
     assert.equal(readFileSync(join(SITE, rel), 'utf8'), readFileSync(join(REPO, src), 'utf8'), `${rel} = ${src}`);
   }
   assert.ok(Object.keys(manifest.friends).length > 1);
   assert.deepEqual([...lib.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ['REGISTRY', "'data/lessons.json'"], 'the only fetches are this site\'s own data');
-  assert.match(lib, /const REGISTRY = 'data\/friends\.json';/);
+  assert.match(lib, /export const REGISTRY = 'data\/family\.json';/, 'the shelves read the ʻohana family registry');
   assert.doesNotMatch(lib, /requestAnimationFrame|Math\.random/, 'no frame loop, no randomness');
   assert.match(lib, /addEventListener\('scroll', onScroll, \{ passive: true \}\)/, 'the parallax is a passive scroll listener, transform only');
   assert.match(lib, /setInterval\(tourStep, TOUR_MS\)/);
@@ -126,7 +141,14 @@ test('library-registry: the wallet friends and the family lane\'s registry (memb
     elsewhere: { name: 'Elsewhere', kind: 'x', emoji: '·', personality: '', lesson: 'not on this door', pages: ['support'], art: 'ohana-family:x' },
   } };
   const fm = membersOf(fam, { page: 'sanctuary' });
-  assert.deepEqual(fm.map((m) => [m.id, m.artId, m.lesson]), [['kujo', 'kujo', 'Your wallet is a keyring: it holds proof, not coins.'], ['nalu', null, 'Wait for the set.']], 'only the members of this door; a wallet friend\'s art is mountable, another art is not (emoji until a per-member mount exists)');
+  assert.deepEqual(fm.map((m) => [m.id, m.artId, m.lesson, m.mount]), [['kujo', 'kujo', 'Your wallet is a keyring: it holds proof, not coins.', 'ohana-family'], ['nalu', 'nalu', 'Wait for the set.', 'ohana-family']], 'only the members of this door; every member with an art reference is mountable by its id (family.js mountMember)');
+  assert.equal(membersOf({ members: { x: { name: 'X', pages: ['sanctuary'] } } })[0].artId, null, 'a member without art shows its emoji');
+  // the real registry: every member of the sanctuary door, each with art, the crow alone with a call
+  const real = JSON.parse(readFileSync(join(SITE, 'data/family.json'), 'utf8'));
+  const all = membersOf(real, { page: 'sanctuary' });
+  assert.equal(all.length, Object.keys(real.members).filter((id) => real.members[id].pages.includes('sanctuary')).length);
+  assert.ok(all.every((m) => m.artId === m.id && m.lesson && m.kind), 'every member on the shelves is drawn and carries a lesson');
+  assert.deepEqual(all.filter((m) => m.call).map((m) => m.id), ['kaaak']);
   assert.deepEqual([0, 1, 2, 3].map(shelfOf), ['public', 'private', 'public', 'private']);
   assert.throws(() => membersOf({ schema: 'x' }), /neither members nor friends/);
   assert.throws(() => membersOf(fam, { page: 'nowhere' }), /no member for this door/);

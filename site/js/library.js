@@ -8,38 +8,49 @@
 // the runtime goes dark → a visitor rings → it wakes and answers as itself, a machine (L7). Nothing here runs before a tap (L10): the family only
 // breathes, blinks and waves (CSS; still under prefers-reduced-motion); the tour of stage mode moves a highlight, never a capsule.
 //
-// THE HOOK: `<div data-ohana-family>` is where the family mounts. Today it is the wallet friends (packages/wallet-friends, vendored byte for byte,
-// manifest at data/friends.json). The `family` lane's packages/ohana-family (landed 11:52Z, branch event/family, not merged at 11:20Z) is read by the
-// same code: library-registry.mjs understands its registry shape (members · pages · lesson · art). To swap after both merges: tools/build-site.mjs copies
-// packages/ohana-family/family.json to data/family.json and REGISTRY below becomes 'data/family.json'; members whose art is not a wallet friend's
-// (Nalu, Mele, Waihona, …) show their emoji until ohana-family exports a per-member mount (today its family.js only mounts the whole grid).
-// Nothing leaves this page: the two fetches below are this site's own data files (connect-src 'self').
+// THE HOOKS (library-family lane, 5 Dec 2026, after the `family` and `library` merges):
+//   `<div data-ohana-shelves>` — the shelves. This module reads data/family.json (packages/ohana-family/family.json, copied by tools/build-site.mjs) and mounts
+//   EVERY member of the sanctuary door as a capsule, drawn by `OhanaFamily.mountMember()` (vendor/ohana-family/family.js: the fox by his own module, the wallet
+//   friends and the originals as drawn — no emoji stand-ins). The grid script stays out of this hook on purpose: family.js mounts its grid into every
+//   `[data-ohana-family]`, so the shelves must not carry that attribute.
+//   `<div data-ohana-family data-pages="sanctuary">` — the family grid, in its own section below (#family), mounted by family.js itself. Stage mode tours both.
+//   KAAAK's canon voice lives in ONE place — `OhanaFamily.speak()` — the grid's tap and the shelf's tap both call it; it closes any open call first (no double voice).
+// Nothing leaves this page: the fetches below are this site's own data files (connect-src 'self'); family.js makes no request at all.
 import { $, h, announce, prefersReducedMotion } from './util.js';
-import { mountFriend, MACHINE_LINE } from '../vendor/wallet-friends/src/friends.mjs';
 import { characterFrom } from './aria-world.mjs';
 import { membersOf, shelfOf } from './library-registry.mjs';
 
-export const TOUR_MS = 20000; // stage mode: the highlight walks the shelves every 20 s (a timer, not a frame loop)
+export const TOUR_MS = 20000; // stage mode: the highlight walks the shelves, then the grid, every 20 s (a timer, not a frame loop)
+export const REGISTRY = 'data/family.json';
+const MACHINE_LINE = 'drawings made by machines of the ʻohana'; // L7 — the same words the family registry carries (`machine`)
 const SHELVES = Object.freeze({
   public: { title: 'Public shelf → Swarm', sub: 'Sealed capsules anyone may read — ciphertext on a public store. The kit’s Swarm adapter exists; this page writes nothing anywhere.' },
   private: { title: 'Private shelf → encrypted', sub: 'Sealed capsules only the owner’s key opens — the same real format the simulator seals below.' },
 });
 
+/** family.js is a deferred classic script placed before app.js; a module that got here first waits for it (or for the page to finish loading). */
+function familyRuntime() {
+  if (globalThis.OhanaFamily) return Promise.resolve(globalThis.OhanaFamily);
+  if (document.readyState === 'complete') return Promise.resolve(null);
+  return new Promise((res) => addEventListener('load', () => res(globalThis.OhanaFamily || null), { once: true }));
+}
+
 export async function initLibrary() {
-  const hook = $('[data-ohana-family]');
+  const hook = $('[data-ohana-shelves]');
   if (!hook) return null;
-  const REGISTRY = 'data/friends.json';
-  const [manifest, lessons] = await Promise.all([
+  const [manifest, lessons, F] = await Promise.all([
     fetch(REGISTRY).then((r) => r.json()),
     fetch('data/lessons.json').then((r) => r.json()).catch(() => ({ lessons: [] })),
+    familyRuntime(),
   ]);
   const members = membersOf(manifest, { lessons, page: 'sanctuary' });
   const ids = members.map((m) => m.id);
   const stage = $('#library');
   const caption = $('#lib-caption');
-  const state = { friends: new Map(), order: [], chosen: null, tour: null, tourAt: -1, reduced: prefersReducedMotion() };
+  const state = { friends: new Map(), grid: new Map(), order: [], chosen: null, tour: null, tourAt: -1, reduced: prefersReducedMotion() };
+  const entry = (key) => state.friends.get(key) || state.grid.get(key);
 
-  // ── the shelves: capsules alternate between public and private (no bias toward any one friend — the order is the manifest's own) ──
+  // ── the shelves: capsules alternate between public and private (no bias toward any one member — the order is the registry's own) ──
   const lists = { public: $('#shelf-public'), private: $('#shelf-private') };
   for (const [k, ul] of Object.entries(lists)) { ul.replaceChildren(); ul.setAttribute('aria-label', SHELVES[k].title); }
   members.forEach((f, i) => {
@@ -52,13 +63,24 @@ export async function initLibrary() {
       h('span', { class: 'cap-name', text: f.name }), h('span', { class: 'cap-kind', text: f.kind }), h('span', { class: 'cap-lock', 'aria-hidden': 'true', text: shelf === 'public' ? '🌐' : '🔒' }));
     lists[shelf].append(h('li', {}, btn));
     let api = null;
-    try { if (!f.artId) throw new Error('no per-member art yet'); api = mountFriend(art, f.artId, { size: 'auto', decorative: true, manifest }); } catch { art.append(h('span', { class: 'cap-emoji', text: f.emoji || '✨' })); }
-    state.friends.set(id, { id, f, btn, api, shelf });
+    try { if (!F || !f.artId) throw new Error('no drawing to mount'); api = F.mountMember(art, f.artId, { size: 'auto', decorative: true }); } catch { art.append(h('span', { class: 'cap-emoji', text: f.emoji || '✨' })); }
+    state.friends.set(id, { id, f, btn, api, shelf, where: `on the ${shelf} shelf` });
     state.order.push(id);
   });
-  $('#lib-machine').textContent = `${ids.length ? 'The family on the shelves are ' : ''}${MACHINE_LINE}. Every capsule is synthetic (L18); every character is a machine and says so (L7).`;
+  $('#lib-machine').textContent = `${ids.length ? 'The family on the shelves are ' : ''}${manifest.machine ? manifest.machine.replace(/^a drawing/, 'drawings') : MACHINE_LINE}. Every capsule is synthetic (L18); every character is a machine and says so (L7).`;
 
-  // ── tap a capsule → the simulator runs with that character ──
+  // ── the grid (#family): family.js mounted it; the tour walks its cards too. Taps there are the grid's own (wave, cheer, the crow's call). ──
+  const gridEl = $('[data-ohana-family]');
+  if (F && gridEl) {
+    if (!gridEl.hasAttribute('data-ohana-family-mounted')) F.mountAll(document);
+    for (const mem of F.cards(gridEl)) {
+      const f = members.find((m) => m.id === mem.id) || { id: mem.id, name: mem.member.name, kind: mem.member.kind, personality: mem.member.personality };
+      state.grid.set(`grid:${mem.id}`, { id: mem.id, f, btn: mem.card, api: mem, shelf: 'family', where: 'in the family below' });
+      state.order.push(`grid:${mem.id}`);
+    }
+  }
+
+  // ── tap a capsule → the simulator runs with that character (the crow also says his line — through the family's one voice) ──
   async function pick(id) {
     const e = state.friends.get(id);
     if (!e) return;
@@ -67,6 +89,7 @@ export async function initLibrary() {
     state.chosen = id;
     if (e.api) e.api.cheer(2400);
     if (caption) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `is in the simulator below — awake, a machine. ${e.f.personality} Walk the steps: seal its memory, let the runtime go dark, ring the bell, and it wakes and answers as itself.`);
+    if (e.f.call && F && caption) F.speak(caption, id, { inline: true, owner: e.btn }); // KAAAK: his canon call, in flow under the shelves (covers no words), one voice on the page
     const api = await window.__osk.load('simulator');
     const info = await api.pick(ch);
     announce(`${info.name} is in the simulator. Walk the steps below: seal, rest, ring, wake.`);
@@ -87,29 +110,32 @@ export async function initLibrary() {
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  // ── stage mode (the Zuzalu library: a projector and phones): big type, bigger characters, a slow tour. ?stage=1 or the ⚙. Never seals anything. ──
+  // ── stage mode (the Zuzalu library: a projector and phones): big type, bigger characters, a slow tour of the shelves and the grid. ?stage=1 or the ⚙. Never seals anything. ──
   const toggle = $('#lib-stage');
+  const rest = (x) => { x.btn.classList.remove('tour'); if (x.api && x.api.state() === 'wave') x.api.set('idle'); };
   const setStage = (on) => {
     document.documentElement.toggleAttribute('data-stage', on);
     if (toggle) { toggle.setAttribute('aria-pressed', on ? 'true' : 'false'); toggle.textContent = on ? '⚙ Stage mode: on' : '⚙ Stage mode'; }
     if (on && !state.tour) { tourStep(); state.tour = setInterval(tourStep, TOUR_MS); }
-    if (!on && state.tour) { clearInterval(state.tour); state.tour = null; for (const x of state.friends.values()) { x.btn.classList.remove('tour'); if (x.api && x.api.state() === 'wave') x.api.set('idle'); } if (caption && !state.chosen) caption.textContent = ''; }
+    if (!on && state.tour) { clearInterval(state.tour); state.tour = null; for (const key of state.order) rest(entry(key)); if (caption && !state.chosen) caption.textContent = ''; }
     if (stage) stage.setAttribute('data-stage', on ? '1' : '0');
   };
   function tourStep() {
     const prev = state.order[state.tourAt];
-    if (prev) { const p = state.friends.get(prev); p.btn.classList.remove('tour'); if (p.api && p.api.state() === 'wave') p.api.set('idle'); }
+    if (prev) rest(entry(prev));
     state.tourAt = (state.tourAt + 1) % state.order.length;
-    const e = state.friends.get(state.order[state.tourAt]);
+    const e = entry(state.order[state.tourAt]);
     e.btn.classList.add('tour');
     if (e.api) e.api.set('wave');
-    if (caption && !state.chosen) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `· ${e.f.kind} — on the ${e.shelf} shelf. ${e.f.personality} Tap the capsule to wake it.`);
+    if (caption && !state.chosen) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `· ${e.f.kind} — ${e.where}. ${e.f.personality} ${e.shelf === 'family' ? 'Tap it there: it waves and cheers.' : 'Tap the capsule to wake it.'}`);
+    const r = e.btn.getBoundingClientRect(); // the projector follows the tour only when the toured member is off screen (a scroll, never a moved element)
+    if (r.bottom < 0 || r.top > innerHeight) e.btn.scrollIntoView({ behavior: state.reduced ? 'auto' : 'smooth', block: 'center' });
   }
   toggle?.addEventListener('click', () => setStage(!document.documentElement.hasAttribute('data-stage')));
   if (new URLSearchParams(location.search).get('stage') === '1') setStage(true);
 
-  const api = { pick, setStage, friends: () => [...state.order], chosen: () => state.chosen, touring: () => state.tour !== null };
+  const api = { pick, setStage, friends: () => [...state.friends.keys()], tour: () => [...state.order], chosen: () => state.chosen, touring: () => state.tour !== null, registry: manifest.schema || 'wallet-friends/0.1' };
   window.__osk && (window.__osk.library = api);
-  hook.setAttribute('data-ohana-family', manifest.members ? 'ohana-family' : 'wallet-friends'); // which registry is on the shelves
+  hook.setAttribute('data-ohana-shelves', manifest.members ? 'ohana-family' : 'wallet-friends'); // which registry is on the shelves
   return api;
 }

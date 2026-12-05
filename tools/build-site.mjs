@@ -16,7 +16,7 @@
 //   … --landing FILE.json                                    render the landing strip (renderLanding below) at <!-- ohana:landing --> of index.html — --out only;
 //                                                            the strip's words and links come from FILE, never from this repository, so a fork's door says its own
 //
-// Managed (regenerated, never hand-edited): site/vendor/**  site/previews/**  site/data/vectors/**  site/data/chains.json  site/data/friends.json  site/data/lessons.json  site/licenses/**
+// Managed (regenerated, never hand-edited): site/vendor/**  site/previews/**  site/data/vectors/**  site/data/chains.json  site/data/friends.json  site/data/lessons.json  site/data/family.json  site/licenses/**
 //   site/blueprint/**  site/spec/**  site/frames/**  site/ohana.config.json  site/NOTICE-ohana-sanctuary  and the <!-- ohana:frame --> block of every page.
 // Everything else under site/ is hand-written source. site/vendor/MANIFEST.json records, for every copied file, its source path and sha-256.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync, existsSync, cpSync, lstatSync } from 'node:fs';
@@ -38,7 +38,7 @@ const posixRel = (p) => p.split(sep).join('/');
 
 // ── what is managed ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export const MANAGED_DIRS = ['vendor', 'previews', 'data/vectors', 'licenses', 'blueprint', 'spec', 'frames'];
-export const MANAGED_FILES = ['data/chains.json', 'data/friends.json', 'data/lessons.json', 'ohana.config.json', 'NOTICE-ohana-sanctuary', 'js/cw/scan.mjs'];
+export const MANAGED_FILES = ['data/chains.json', 'data/friends.json', 'data/lessons.json', 'data/family.json', 'ohana.config.json', 'NOTICE-ohana-sanctuary', 'js/cw/scan.mjs'];
 const SKIP_COPY = new Set(['qa', '.git', 'node_modules']);
 const IGNORE_FOR_FRAME = ['previews', 'qa', 'tests'];
 
@@ -247,6 +247,12 @@ async function collect(targetDir, origin, { base = '/', indexable = false, landi
   for (const f of ['src/friends.mjs', 'src/art.mjs', 'art/kujo/fox.js']) out.copy(`vendor/wallet-friends/${f}`, join(wf, f));
   out.copy('data/friends.json', join(wf, 'friends.json'));
   out.copy('data/lessons.json', join(wf, 'src/lessons.json'));
+
+  // 3d · the ʻohana family (packages/ohana-family, lane family, 5 Dec 2026): ONE drop-in script (the registry, every drawing, the fox module and the CSS folded in by its
+  //      own build), its stylesheet, and the registry as data for the library's shelves (site/js/library.js reads data/family.json; family.js mounts the grid itself).
+  const of = join(REPO, 'packages/ohana-family');
+  for (const f of ['family.js', 'family.css']) out.copy(`vendor/ohana-family/${f}`, join(of, f));
+  out.copy('data/family.json', join(of, 'family.json'));
 
   // 4 · conformance vectors (the page can run them in the visitor's browser)
   out.copy('data/vectors/capsule-v1.json', join(REPO, 'spec/vectors/capsule-v1.json'));

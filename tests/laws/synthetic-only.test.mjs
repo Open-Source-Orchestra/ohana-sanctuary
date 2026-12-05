@@ -68,7 +68,7 @@ const ALLOW_PII = makeAllow([
   { paths: ['anuenue', 'hoa', 'honu', 'iole', 'kaha', 'kai', 'ki', 'kumu', 'lapaki', 'lehua', 'po', 'puka'].map((id) => `packages/wallet-friends/art/${id}.svg`).concat(['packages/wallet-friends/src/art.mjs', 'site/vendor/wallet-friends/src/art.mjs']), rule: 'phone',
     re: /<(?:path|polygon|polyline|ellipse|circle|rect|g|svg)\b|\b(?:d|points)="/,
     why: 'SVG drawing coordinates of the wallet friends (5 Dec 2026): three numbers of a 0 0 200 200 viewBox in a row are the geometry of an original character, not a phone number; src/art.mjs is those same drawings folded into one module by tools/build-art.mjs' },
-  { paths: ['anoano', 'heleuma', 'inoa', 'kaaak', 'kani', 'mahiai', 'mele', 'nalu', 'pono', 'waihona'].map((id) => `packages/ohana-family/art/${id}.svg`).concat(['packages/ohana-family/family.js']), rule: 'phone',
+  { paths: ['anoano', 'heleuma', 'inoa', 'kaaak', 'kani', 'mahiai', 'mele', 'nalu', 'pono', 'waihona'].map((id) => `packages/ohana-family/art/${id}.svg`).concat(['packages/ohana-family/family.js', 'site/vendor/ohana-family/family.js']), rule: 'phone',
     re: /<(?:path|polygon|polyline|ellipse|circle|rect|g|svg|use)\b|\b(?:d|points)="/,
     why: 'SVG drawing coordinates of the ʻohana family (5 Dec 2026): three numbers of a drawing\'s viewBox in a row are the geometry of an original character (or of the surf agent, reused as drawn), not a phone number; family.js is those drawings and the wallet friends\' folded into one script by packages/ohana-family/tools/build.mjs' },
   { paths: ['packages/hcs-anchor/README.md', 'packages/hcs-anchor/verify/receipts/live-anchor-2026-12-05.json'], rule: 'email', re: /\b0\.0\.[0-9]+@[0-9]{10}\.[0-9]{9}\b/,

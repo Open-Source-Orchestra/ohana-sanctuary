@@ -6,6 +6,11 @@
       "bytes": 72414,
       "source": "packages/gift-rail/registry/chains.json"
     },
+    "data/family.json": {
+      "sha256": "0f514bc63f812a520d9a4667c33acea9d605dcdd7fd6cd709e7b03a8bef7cc5b",
+      "bytes": 13382,
+      "source": "packages/ohana-family/family.json"
+    },
     "data/friends.json": {
       "sha256": "ade5585d9545a0fbfa37542abca8633616519540f6b386eebaf6e964253c007d",
       "bytes": 9155,
@@ -500,6 +505,16 @@
       "sha256": "752c8169882a2bcea3dd6f8202ebbdd14a8db1682e02b9e0f87e50481e0beb56",
       "bytes": 7963,
       "source": "packages/gift-rail/src/x402.mjs"
+    },
+    "vendor/ohana-family/family.css": {
+      "sha256": "0f30a3d2065da77c9b4ba6cd53ff906b6827061b1f1d7d661dd3a010a83eef87",
+      "bytes": 9490,
+      "source": "packages/ohana-family/family.css"
+    },
+    "vendor/ohana-family/family.js": {
+      "sha256": "727553e94e217e81f937819db9188dc3266644f1757324de6e22fb9edc3941ab",
+      "bytes": 135278,
+      "source": "packages/ohana-family/family.js"
     },
     "vendor/reserve/adapters/brain-local.mjs": {
       "sha256": "e75d0d369cbfcab3c475402a2b74efd7da91d5e46a04478c119f727d2ceda5fb",
