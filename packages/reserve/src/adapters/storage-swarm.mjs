@@ -110,7 +110,7 @@ export function createSwarmStorage({ bee, batchId, gate, name = 'swarm', index =
     },
     async get(path) {
       const p = validateStoragePath(path);
-      const e = index[p];
+      const e = Object.hasOwn(index, p) ? index[p] : null; // own keys only: `__proto__` & co. are not stored copies (found by the filecoin lane, 5 Dec)
       if (!e) return null;
       const res = await fetchImpl(`${base}/bytes/${e.reference}`, { method: 'GET', headers: { accept: 'application/octet-stream' } });
       if (res.status === 404) return null;
@@ -129,7 +129,7 @@ export function createSwarmStorage({ bee, batchId, gate, name = 'swarm', index =
     /** opaque: the Swarm reference and the CID, never the node's address */
     uri(path) {
       const p = validateStoragePath(path);
-      const e = index[p];
+      const e = Object.hasOwn(index, p) ? index[p] : null;
       return e ? `swarm:${e.reference}#${e.cid}` : `swarm:pending/${p}`;
     },
     /** for the public view: what anyone can fetch, and the hash they can check it against */
