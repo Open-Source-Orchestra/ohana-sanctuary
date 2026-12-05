@@ -12,3 +12,9 @@ export { planChoices, routesFor, ROUTE_ORDER } from './plan.mjs';
 export { toChecksumAddress, isChecksumAddress, isAddress } from './address.mjs';
 export { bytesToHex, hexToBytes } from './bytes.mjs';
 export { keccak256Hex } from './keccak.mjs';
+// the swap lane (any token → USDC through Uniswap on Base, split 96.3 / 3.69 / 0.01 by the Universal Router inside the GIVER's own transaction): pure quote + build only — ledger.mjs is Node-side
+export { quoteExactInputSingle, providerSource, rpcSource, QuoteRefused } from './swap/quote.mjs';
+export { buildNativeGiftSwap, payeesProblems } from './swap/build.mjs';
+export { routerSplit } from './swap/split.mjs';
+export { BASE as SWAP_BASE } from './swap/addresses.mjs';
+export { pickWallet, discoverWallets } from './swap/pick-wallet.mjs';

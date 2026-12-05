@@ -30,6 +30,8 @@ import { toBase64 } from '../../packages/gift-rail/src/bytes.mjs';
 import { REGISTRY, forkRecipients, pay, nonce32 } from '../../packages/gift-rail/test/helpers/payer.mjs';
 import { makeRig } from '../../packages/bell/test/rig.mjs';
 import { createStubFacilitator, makePayment, testAccepts } from '../../packages/bell/test/stub-facilitator.mjs';
+import { buildNativeGiftSwap, quoteExactInputSingle, rpcSource, READ_ONLY_METHODS, BASE as SWAP_BASE } from '../../packages/gift-rail/src/swap/index.mjs';
+import { toChecksumAddress } from '../../packages/gift-rail/src/address.mjs';
 
 // ───────────────────────────────────────── (a) no token code ─────────────────────────────────────────
 const CONTRACT_EXT = new Set(['.sol', '.vy', '.move', '.cairo', '.fe', '.huff', '.yul', '.teal', '.aiken', '.clar', '.scilla', '.sway', '.tolk', '.func']);
@@ -289,5 +291,61 @@ describe('laws/no-token-no-pool (L16) — (c) mainnet spend is OFF by default', 
     }
     assert.match(files[0][1], /ASK rail \(x402\) is OFF unless ASK_ACCEPTS is set|OFF unless ASK_ACCEPTS/i);
     assert.match(files[0][1], /yes-i-mean-it/, 'a live facilitator needs a deliberate phrase, spelled out');
+  });
+});
+
+// ───────────────────────────────────────── (d) the kit swaps nothing — the giver's wallet swaps (amendment of 5 Dec 2026) ─────────────────────────────────────────
+/** the JSON-RPC methods the swap lane may name: reads only (pinned to the module's own list) */
+const SWAP_READS = new Set(['eth_chainId', 'eth_blockNumber', 'eth_call']);
+/** The pure judge of ONE swap-lane file: → [violation]. Any `eth_* / wallet_* / personal_*` string that is not a read; in the pure modules (everything but quote.mjs) any reach for the network or a signer. */
+export function swapLaneProblems(rel, text) {
+  const seg = codeSegments(rel, text);
+  const out = [];
+  for (const s of seg.strings) { const m = /\b((?:eth|wallet|personal)_[A-Za-z0-9]+)\b/.exec(s.text); if (m && !SWAP_READS.has(m[1])) out.push(violation('L16', rel, s.line, 'the swap lane names a JSON-RPC method that is not a read: ' + m[1])); }
+  if (!/\/quote\.mjs$|\/pick-wallet\.mjs$/.test(rel)) for (const i of seg.idents) if (/^(?:fetch|XMLHttpRequest|WebSocket|sendTransaction|signTransaction|sendRawTransaction|request)$/.test(i.text)) out.push(violation('L16', rel, i.line, 'a pure swap module reaches for the network or a signer: ' + i.text));
+  return out;
+}
+
+describe('laws/no-token-no-pool (L16) — (d) the kit swaps nothing: it quotes (read-only) and builds (unsigned); the GIVER\'s wallet swaps', () => {
+  const PAYEES = { artist: toChecksumAddress('0x' + '11'.repeat(20)), steward: toChecksumAddress('0x' + '22'.repeat(20)), even: toChecksumAddress('0x' + '33'.repeat(20)) };
+  const quote = { amountOut: 13884552n, amountIn: 10n ** 16n, tokenIn: SWAP_BASE.weth, tokenOut: SWAP_BASE.usdc, block: 66215507n };
+
+  it('L16 · STATIC: every file of packages/gift-rail/src/swap names only eth_chainId / eth_blockNumber / eth_call, and the pure modules never reach for fetch or a signer; the law table carries the amendment', () => {
+    const files = productFiles({ filter: (rel) => /^packages\/gift-rail\/src\/swap\/.*\.mjs$/.test(rel) });
+    assert.ok(files.length >= 7, 'the lane was seen: ' + files.length + ' files');
+    settle('L16', files.flatMap((f) => swapLaneProblems(f.rel, f.text)), 'a swap-lane file that writes, sends or signs');
+    assert.deepEqual([...READ_ONLY_METHODS].sort(), [...SWAP_READS].sort(), 'the module\'s own allowlist is the law\'s');
+    assert.match(readFileSync(join(REPO, 'docs/LAWS.md'), 'utf8'), /\| L16 \|.*the kit swaps nothing — the giver's wallet swaps/, 'docs/LAWS.md row L16 says it');
+  });
+
+  it('L16 · the builder returns { to, data, value } for Uniswap\'s router with NO `from`, no provider and no signature — the payees are the owner\'s configuration, there is no default', () => {
+    const tx = buildNativeGiftSwap({ amountIn: 10n ** 16n, quote, payees: PAYEES, nowSec: 1765000000 });
+    assert.equal(tx.to, SWAP_BASE.universalRouter); assert.ok(!('from' in tx)); assert.ok(!('signature' in tx)); assert.ok(!('provider' in tx));
+    assert.equal(typeof tx.data, 'string'); assert.equal(tx.value, 10n ** 16n);
+    assert.throws(() => buildNativeGiftSwap({ amountIn: 10n ** 16n, quote, nowSec: 1765000000 }), /payees missing/, 'no payees ⇒ nothing is built');
+    assert.deepEqual(Object.values(tx.payees), Object.values(PAYEES), 'exactly the configured three');
+  });
+
+  it('L16 · the quote side refuses to SEND anything: a source handed eth_sendTransaction / eth_sendRawTransaction throws before fetch; a quote records only reads', async () => {
+    let fetched = 0;
+    const s = rpcSource('https://mainnet.base.org', { fetchImpl: async () => { fetched++; throw new Error('must not be reached'); } });
+    for (const m of ['eth_sendTransaction', 'eth_sendRawTransaction', 'eth_signTransaction', 'eth_sign', 'personal_sign', 'wallet_switchEthereumChain']) await assert.rejects(s.request(m, []), (e) => e.code === 'not_read_only', m);
+    assert.equal(fetched, 0, 'nothing left the machine');
+    const seen = [];
+    const fake = (name) => ({ name, request: async (method, params) => { seen.push(method); if (method === 'eth_chainId') return '0x2105'; if (method === 'eth_blockNumber') return '0x3f25e53'; return '0x' + (13884552n).toString(16).padStart(64, '0') + '00'.repeat(96); } });
+    const q = await quoteExactInputSingle({ amountIn: 10n ** 16n, sources: [fake('a'), fake('b')] });
+    assert.equal(q.amountOut, 13884552n); assert.ok(seen.every((m) => SWAP_READS.has(m)), 'only reads: ' + [...new Set(seen)].join(','));
+  });
+
+  it('L16 · MUTATION: the swap-lane judge flags a module that names eth_sendTransaction, one that imports fetch into the builder, and one that signs; the honest modules are not flagged', () => {
+    const bad = {
+      'packages/gift-rail/src/swap/build.mjs': "const tx = await provider.request({ method: 'eth_sendTransaction', params: [t] });\n",
+      'packages/gift-rail/src/swap/split.mjs': "const r = await fetch(url, { method: 'POST' });\n",
+      'packages/gift-rail/src/swap/ledger.mjs': "const signed = signTransaction(tx, key);\n",
+      'packages/gift-rail/src/swap/quote.mjs': "const raw = await s.request('eth_sendRawTransaction', [hex]);\n",
+    };
+    for (const [rel, text] of Object.entries(bad)) assert.ok(swapLaneProblems(rel, text).length >= 1, rel + ' must be flagged');
+    assert.deepEqual(swapLaneProblems('packages/gift-rail/src/swap/quote.mjs', "const r = await fetchImpl(u.href, { method: 'POST' }); const id = await s.request('eth_chainId', []);\n"), []);
+    assert.deepEqual(swapLaneProblems('packages/gift-rail/src/swap/build.mjs', "// eth_sendTransaction is the wallet's word, in a comment\nexport const x = 'the giver\\'s wallet signs';\n"), [], 'a comment is not code');
   });
 });
