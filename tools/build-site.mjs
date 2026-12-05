@@ -193,7 +193,7 @@ export function renderLanding(spec) {
     <p class="kicker">${esca(spec.kicker)}</p>
     <h2 id="landing-h">${esca(spec.title)}</h2>
     <p class="lede">${esca(spec.lede)}</p>
-    <ol class="landing-try" aria-label="Three things to try">
+    <ol class="landing-try" aria-label="Things to try">
 ${tries}
     </ol>
     <ul class="landing-links" aria-label="Around this build">

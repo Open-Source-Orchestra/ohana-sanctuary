@@ -64,11 +64,11 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
       const l = await page.evaluate(() => {
         const s = document.getElementById('landing'); if (!s) return { missing: true };
         const links = [...s.querySelectorAll('a[href]')].map((a) => { const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), h: Math.round(r.height), w: Math.round(r.width), ext: /^https:/.test(a.getAttribute('href')), target: a.getAttribute('target'), rel: a.getAttribute('rel') }; });
-        return { links, inlineScript: s.querySelectorAll('script').length, styleAttr: s.querySelectorAll('[style]').length, text: s.textContent };
+        return { links, tries: s.querySelectorAll('.landing-try > li').length, inlineScript: s.querySelectorAll('script').length, styleAttr: s.querySelectorAll('[style]').length, text: s.textContent };
       });
-      const ok = !l.missing && l.links.length === 7 && l.links.every((x) => x.h >= 44 && x.w >= 44 && !x.target && (!x.ext || /noopener/.test(x.rel || ''))) && l.links.filter((x) => x.ext).length === 4 && l.inlineScript === 0 && l.styleAttr === 0
+      const ok = !l.missing && l.tries >= 3 && l.links.length === l.tries + 4 && l.links.every((x) => x.h >= 44 && x.w >= 44 && !x.target && (!x.ext || /noopener/.test(x.rel || ''))) && l.links.filter((x) => x.ext).length === 4 && l.inlineScript === 0 && l.styleAttr === 0
         && /Open Source Orchestra/.test(l.text) && /synthetic/.test(l.text) && /not public yet/.test(l.text) && /Machines made this/.test(l.text);
-      rec(`${vp}: the landing strip — three tries + four links, every target ≥ 44 px, no inline script, the honest lines and the credit`, ok, JSON.stringify(l).slice(0, 400));
+      rec(`${vp}: the landing strip — every try (${l.tries}) and the four links, every target ≥ 44 px, no inline script, the honest lines and the credit`, ok, JSON.stringify(l).slice(0, 400));
     }
     const secure = await page.evaluate(() => ({ s: window.isSecureContext, subtle: !!(crypto && crypto.subtle) }));
     rec(`${vp}: a secure context with WebCrypto`, secure.s && secure.subtle, JSON.stringify(secure));
