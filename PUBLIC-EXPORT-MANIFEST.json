@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "f1e6f3b43e6b25777d77e097141930631219b5b4",
+    "head": "e00361369baf0f66c287969c76e84edfc4565441",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
@@ -41,7 +41,7 @@
     ],
     "text_files": 803,
     "binary_files": 46,
-    "findings": 3,
+    "findings": 1,
     "excused_by_allowlist": 174,
     "stale_allowlist_entries": 0
   },
@@ -51,16 +51,6 @@
       {
         "file": "docs/STATUS.md",
         "line": 27,
-        "rule": "private-path"
-      },
-      {
-        "file": "packages/ens-names/README.md",
-        "line": 35,
-        "rule": "private-path"
-      },
-      {
-        "file": "packages/ens-names/src/contracts.mjs",
-        "line": 4,
         "rule": "private-path"
       }
     ],

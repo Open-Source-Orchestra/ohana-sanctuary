@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // Every address, selector signature and record key this package knows — each with the page it was read from. Nothing here is remembered.
-// The ENS documentation is cached at [private] (line numbers below refer to the 5 Dec 2026 copy);
-// the live pages are https://docs.ens.domains/…
+// The ENS documentation was read from its own full-text export, https://docs.ens.domains/llms-full.txt, as copied on 5 Dec 2026 (the line numbers below,
+// `l.NNNN`, refer to that copy); the live pages are https://docs.ens.domains/…
 import { selector } from './abi.mjs';
 
 /**
