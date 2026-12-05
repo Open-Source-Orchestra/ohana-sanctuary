@@ -10,10 +10,13 @@
 //                                                                     re-scanned (capsule-core's secret scanner + the family shield's hashed words);
 //                                                                     ANY finding refuses the whole bundle (exit 3, file:line, never the text).
 //                                                                     It prints the file list, the count and the bytes, and writes FILE.tar.manifest.json.
-//   consent  --bundle FILE.tar | --capsule DIR  --network swarm|filecoin  --owner-key-file F  --out F
+//   consent  --bundle FILE.tar | --capsule DIR  --network swarm|filecoin [--chain calibration|mainnet]  --owner-key-file F  --out F
 //                                                                     the OWNER signs one record (Ed25519): for a bundle it binds the tar's sha-256 AND
 //                                                                     the sha-256 of its file list (re-derived from the tar, printed before signing);
-//                                                                     for a capsule it names the agent. Key file mode 0600 (law L2). Nothing is sent.
+//                                                                     for a capsule it names the agent. For filecoin --chain is required and bound
+//                                                                     (a calibration yes never opens mainnet); a capsule's filecoin consent is the
+//                                                                     adapter's own `ohana-filecoin-consent/0.1` (choice ciphertext-copy).
+//                                                                     Key file mode 0600 (law L2). Nothing is sent.
 //   swarm    (--bundle FILE.tar | --capsule DIR) --bee URL --gateway URL --batch-file F --consent-file F --owner-pub-file F --index-out F
 //                                                                     bundle: the tar is re-parsed and re-scanned at upload time, then POST /bytes once;
 //                                                                     capsule: every ciphertext object through the kit's consent-gated swarm adapter.
@@ -23,6 +26,26 @@
 //                                                                     PUT /stewardship re-push between tries. A capsule is then verified from the gateway's
 //                                                                     copy (header, signature, owner anchor). Anything less exits 1 and writes NO index:
 //                                                                     no "copied" receipt and no temple-door line may follow a failed proof.
+//   filecoin (--bundle FILE.tar | --capsule DIR) --network calibration|mainnet [--i-mean-mainnet] --consent-file F --owner-pub-file F --index-out F
+//            [--copies N] [--min-copies K] [--confirm-timeout-s S] [--check-only]
+//                                                                     --check-only: read-only — prints what these exact pieces would need (the SDK's
+//                                                                     getUploadCosts) and stops; nothing is signed or sent.
+//                                                                     Filecoin Onchain Cloud, through the owner's OWN install of the Synapse SDK, loaded
+//                                                                     like tools/filecoin-live.mjs does it: OHANA_LIVE=1, OHANA_SYNAPSE_DIR (absolute folder
+//                                                                     with node_modules/@filoz/synapse-sdk + viem), the wallet key from the 0600 FILE named by
+//                                                                     OHANA_FILECOIN_KEY_FILE — never argv. Mainnet needs --network mainnet --i-mean-mainnet
+//                                                                     AND OHANA_MAINNET=1 (L16/L19), checked before the key is read or the SDK loaded.
+//                                                                     bundle: re-parsed + re-scanned at upload time, consent checked (bytes + file list +
+//                                                                     chain), then ONE storage.upload of the tar; capsule: every object through the
+//                                                                     consent-gated filecoin adapter (ciphertext only, 127-B floor padding, PieceCID
+//                                                                     recomputed from our bytes). SUCCESS ONLY WHEN, for every piece: the SDK's download BY
+//                                                                     PieceCID (a fresh read from a provider, not the upload's return) gives the exact bytes
+//                                                                     (sha-256) AND at least --min-copies (default 1) provider copies serve the exact bytes
+//                                                                     on a PLAIN https GET of their retrievalUrl (no SDK in that path) AND the PieceCID we
+//                                                                     recompute from those bytes is the one the service named. A capsule is then verified
+//                                                                     from the downloaded copy (header, signature, owner anchor). Anything less exits 1: NO
+//                                                                     index, and `<index-out>.partial.json` (UNPROVEN) keeps every piece that was pushed
+//                                                                     (and is being paid for) — a refusing provider mid-way loses nothing silently.
 //
 // Why the independent read (PAʻA, 5 Dec 2026): ethersphere/bee#5734 (v2.8.1–v2.8.3, mainnet) — direct uploads answered 201 while the data was not
 // retrievable from another node (closed 4 Dec, fixed for v2.8.4); a read-back from the SAME node proves nothing (its own store answers).
@@ -31,7 +54,12 @@
 // (header swarm-postage-batch-id) re-uploads. The public gateway https://api.gateway.ethswarm.org answers GET /bytes/{ref} (probed 5 Dec: unknown → 404 JSON).
 // The batch is the owner's: this tool never buys, tops up or dilutes one. No key in argv, ever: every secret comes from a 0600 file.
 // A Swarm copy cannot be taken back. A batch keeps chunks only while it has balance (its TTL).
+// Filecoin facts (read 5 Dec 2026, https://docs.filecoin.cloud/): `storage.upload` returns copies[{ providerId, dataSetId, pieceId, role, retrievalUrl }]
+// ("URL where this copy can be retrieved" — reference CopyResult); `storage.download({ pieceCid })` fetches from any provider holding the piece and checks
+// the PieceCID (developer-guides/storage/storage-operations). The tool never deposits, approves or terminates: `tools/filecoin-live.mjs --prepare` is the
+// owner's one signed deposit+approval. A Filecoin copy lives while it is paid (docs/STORAGE-FILECOIN.md §5); it cannot be taken back either.
 import { createHash } from 'node:crypto';
+import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
@@ -43,6 +71,9 @@ import { shieldHits } from '../tests/lib/lint-synthetic.mjs';
 import { createSwarmStorage, signConsent } from '../packages/reserve/src/adapters/storage-swarm.mjs';
 import { objectBase, replicate, verifyCopyShallow } from '../packages/reserve/src/copies.mjs';
 import { cidOfBytes } from '../packages/reserve/src/cid.mjs';
+import { createFilecoinStorage, signFilecoinConsent, checkFilecoinConsent, assertFilecoinNetwork, FILECOIN_NETWORKS, MIN_UPLOAD_SIZE, COPY_CHOICE } from '../packages/reserve/src/adapters/storage-filecoin.mjs';
+import { parsePieceCidV2, pieceCidOf } from '../packages/reserve/src/piece-cid.mjs';
+import { loadSdk, readKeyFile } from './filecoin-live.mjs';
 
 export const BUNDLE_CONSENT_SPEC = 'ohana-public-bundle-consent/0.2';
 export const LAYER_MARKER = '.ohana-layer';
@@ -58,6 +89,18 @@ export class Usage extends Error { constructor(m) { super(m); this.exit = 2; } }
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const canonical = (o) => { const w = (v) => (Array.isArray(v) ? v.map(w) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, w(v[k])])) : v); return JSON.stringify(w(o)); };
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// law L2: a key never travels in argv. A secret-looking flag, a 64-hex value (an EVM key's shape) or a PKCS#8/PEM key text refuses the whole run (exit 3),
+// and the argument is never echoed — only its position. A 64-hex word that names an EXISTING path passes (a capsule folder is named by its 64-hex id).
+const SECRET_FLAG = /^--?(?:key|private-key|privatekey|secret|seed|mnemonic|passphrase|password|token|wallet-key|owner-key)(?:=|$)/i;
+const KEY_SHAPE = /^(?:0x)?[0-9a-fA-F]{64}$/;
+const KEY_TEXT = /-----BEGIN|^MC4CAQAwBQYDK2V[uw]/;
+export function argvGuard(argv) {
+  argv.forEach((a, i) => {
+    const s = String(a); const val = s.includes('=') ? s.slice(s.indexOf('=') + 1) : s;
+    if (SECRET_FLAG.test(s) || (KEY_SHAPE.test(val) && !existsSync(val)) || KEY_TEXT.test(val)) throw new Refusal(`refused: argument #${i + 1} looks like a key or a secret flag — keys come from 0600 files, never from argv (law L2); it is not echoed`);
+  });
+}
 
 async function readSecretFile(path, what) {
   if (!path) throw new Usage(`${what} is required`);
@@ -220,15 +263,18 @@ export function verifyBundleTar(tar, { shieldHashes, longShield } = {}) {
   return r;
 }
 
-export function signBundleConsent({ tarSha256, tarBytes, manifestSha256, files, network, ownerKeys, now = () => new Date().toISOString() }) {
+/** for filecoin the record also names the chain (`calibration` | `mainnet`): a calibration yes never opens mainnet; a swarm record carries no chain */
+export function signBundleConsent({ tarSha256, tarBytes, manifestSha256, files, network, chain, ownerKeys, now = () => new Date().toISOString() }) {
   if (!HEX64.test(String(manifestSha256 || '')) || !Number.isInteger(files)) throw new Usage('a bundle consent needs the file-list hash and the file count');
-  const rec = { consent: BUNDLE_CONSENT_SPEC, scope: 'public-bundle', network, sha256: tarSha256, bytes: tarBytes, manifest_sha256: manifestSha256, files, owner_pub: ownerKeys.publicKey, ts: now() };
+  if (network === 'filecoin' && !Object.hasOwn(FILECOIN_NETWORKS, String(chain))) throw new Usage('a filecoin bundle consent names its chain: calibration or mainnet');
+  const rec = { consent: BUNDLE_CONSENT_SPEC, scope: 'public-bundle', network, ...(network === 'filecoin' ? { chain } : {}), sha256: tarSha256, bytes: tarBytes, manifest_sha256: manifestSha256, files, owner_pub: ownerKeys.publicKey, ts: now() };
   return { ...rec, sig: signDetached(ownerKeys.secretKey, Buffer.from(canonical(rec), 'utf8')) };
 }
-export function checkBundleConsent({ record, ownerPub, tar, network, manifestSha256, files }) {
+export function checkBundleConsent({ record, ownerPub, tar, network, chain, manifestSha256, files }) {
   if (!record || typeof record !== 'object') return { ok: false, reason: 'consent_record_missing' };
   if (record.consent !== BUNDLE_CONSENT_SPEC || record.scope !== 'public-bundle') return { ok: false, reason: 'consent_record_malformed' };
   if (record.network !== network) return { ok: false, reason: 'consent_for_another_network' };
+  if (network === 'filecoin' && (record.chain !== chain || !Object.hasOwn(FILECOIN_NETWORKS, String(chain)))) return { ok: false, reason: 'consent_for_another_chain' };
   if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };
   if (record.sha256 !== sha256(tar) || record.bytes !== tar.length) return { ok: false, reason: 'consent_for_other_bytes' };
   if (record.manifest_sha256 !== manifestSha256 || record.files !== files) return { ok: false, reason: 'consent_for_another_file_list' };
@@ -329,14 +375,147 @@ export async function capsuleToSwarm({ dir, bee, gateway, batch, consent, ownerP
   return { capsule_id: c.header.capsule_id, objects: c.rels.length, bytes: c.bytes, copies: adapter.publicCopies(), proofs: proofs.length, verified_from: new URL(gateway).origin };
 }
 
-async function main(argv) {
+// ───────────── Filecoin Onchain Cloud (the owner's Synapse client, injected) ─────────────
+const FC_CONFIRM = Object.freeze({ timeoutMs: 300_000, intervalMs: 15_000 });
+const errName = (e) => String((e && (e.name || e.code)) || 'Error').replace(/[^A-Za-z0-9_]/g, '').slice(0, 60) || 'Error'; // never an SDK message: it can echo request data
+const idText = (v) => (typeof v === 'bigint' && v >= 0n ? v.toString() : Number.isSafeInteger(v) && v >= 0 ? String(v) : typeof v === 'string' && /^(0|[1-9][0-9]{0,30})$/.test(v) ? v : null);
+const padToFloor = (b) => (b.length < MIN_UPLOAD_SIZE ? Buffer.concat([b, Buffer.alloc(MIN_UPLOAD_SIZE - b.length)]) : b);
+
+/**
+ * The owner's Synapse client, same calls (`this` stays the SDK's own object), plus a record of every piece the service ACCEPTED — PieceCID → its copies with
+ * their retrievalUrl — so a failed run can say what was pushed (and is being paid for), and the proof can fetch every provider copy plainly.
+ */
+export function tapFilecoinClient(client, pushed = new Map(), onPush = null) {
+  const tapped = {
+    chain: client?.chain,
+    payments: client?.payments,
+    storage: {
+      async upload(bytes, opts) {
+        const r = await client.storage.upload(bytes, opts);
+        try {
+          const copies = (Array.isArray(r?.copies) ? r.copies : []).map((c) => ({ providerId: idText(c?.providerId), dataSetId: idText(c?.dataSetId), pieceId: idText(c?.pieceId), role: c?.role === 'primary' || c?.role === 'secondary' ? c.role : 'unknown', retrievalUrl: typeof c?.retrievalUrl === 'string' ? c.retrievalUrl : null }));
+          pushed.set(String(r?.pieceCid), { pieceCid: String(r?.pieceCid), bytes: bytes?.length ?? null, complete: r?.complete === true, requested: Number.isInteger(r?.requestedCopies) ? r.requestedCopies : null, copies });
+        } catch { /* the caller judges the answer */ }
+        if (onPush) onPush();                                                    // e.g. the CLI's crash-safe partial index, written after EVERY accepted piece
+        return r;
+      },
+      download: (o) => client.storage.download(o),
+    },
+  };
+  return { client: tapped, pushed };
+}
+
+/** before any byte leaves: the mainnet double lock, the client's chain, the copy counts. Throws Refusal / Usage. */
+function checkFilecoinRun({ client, network, allowMainnet, env, copies, minCopies }) {
+  try { assertFilecoinNetwork({ network, allowMainnet, env }); } catch (e) { throw new Refusal(`refused: ${e.message}`); }
+  if (!client || !client.storage || !client.chain || client.chain.id !== FILECOIN_NETWORKS[network]) throw new Refusal(`refused: the Synapse client is not on ${network} (chain ${FILECOIN_NETWORKS[network]})`);
+  if (copies !== undefined && !(Number.isInteger(copies) && copies >= 1 && copies <= 8)) throw new Usage('--copies must be an integer 1..8');
+  if (!(Number.isInteger(minCopies) && minCopies >= 1 && minCopies <= 8) || (copies !== undefined && minCopies > copies)) throw new Usage('--min-copies must be an integer 1..8 and not above --copies');
+}
+
+/**
+ * The proof a piece exists BEYOND the upload call's own answer (the Filecoin twin of confirmRetrievable): (1) the PieceCID the service named is the one
+ * `payload` makes (recomputed here: CommP, src/piece-cid.mjs); (2) the SDK's download BY PieceCID — a fresh read from a provider — gives exactly `payload`
+ * (sha-256); (3) at least `minCopies` provider copies serve exactly `payload` on a PLAIN https GET of their retrievalUrl (no SDK in that path). Retries until
+ * timeoutMs. Never returns success on less; throws Error('NOT PROVEN …'). The providers' own words are never echoed — only statuses.
+ */
+export async function proveFilecoinPiece({ client, pieceCid, payload, copies = [], minCopies = 1, fetchImpl = globalThis.fetch, timeoutMs = FC_CONFIRM.timeoutMs, intervalMs = FC_CONFIRM.intervalMs, sleep = sleepMs, now = Date.now }) {
+  const name = String(pieceCid);
+  const notProven = (why) => new Error(`NOT PROVEN: piece ${name} — ${why} — no "copied" receipt and no temple-door line may follow`);
+  if (pieceCidOf(payload) !== name) throw notProven('it is not the PieceCID these bytes make');
+  const want = sha256(payload);
+  const served = (Array.isArray(copies) ? copies : []).map((c) => ({ providerId: c.providerId ?? null, role: c.role ?? 'unknown', retrievalUrl: c.retrievalUrl ?? null, served: false, last: 'not asked' }));
+  if (served.length < minCopies) throw notProven(`the service committed ${served.length} provider cop${served.length === 1 ? 'y' : 'ies'}, ${minCopies} required`);
+  const deadline = now() + timeoutMs;
+  let sdk = false; let sdkLast = 'not asked'; let tries = 0;
+  for (;;) {
+    tries++;
+    if (!sdk) {
+      try {
+        const got = await client.storage.download({ pieceCid: name });
+        if (!(got instanceof Uint8Array)) sdkLast = 'no bytes';
+        else if (sha256(Buffer.from(got)) === want) { sdk = true; sdkLast = 'exact bytes'; } else sdkLast = 'other bytes';
+      } catch (e) { sdkLast = `failed (${errName(e)}${Number.isInteger(e?.status) ? ` ${e.status}` : ''})`; }
+    }
+    for (const c of served) {
+      if (c.served) continue;
+      let u = null; try { u = new URL(String(c.retrievalUrl)); } catch { u = null; }
+      if (!u || u.protocol !== 'https:') { c.last = 'no https retrieval URL'; continue; }
+      try {
+        const r = await fetchImpl(u.href, { method: 'GET', signal: AbortSignal.timeout(120_000) });
+        if (r.status !== 200) c.last = `answered ${r.status}`;
+        else if (sha256(Buffer.from(await r.arrayBuffer())) === want) { c.served = true; c.last = 'exact bytes'; } else c.last = 'served other bytes';
+      } catch { c.last = 'unreachable'; }
+    }
+    const proven = served.filter((c) => c.served).length;
+    if (sdk && proven >= minCopies) {
+      return { pieceCid: name, sha256: want, bytes: payload.length, piece_cid_recomputed: true, sdk_download: 'exact', proven_copies: proven, min_copies: minCopies, tries,
+        copies: served.map(({ last, ...c }) => (c.served ? c : { ...c, last })) };
+    }
+    if (now() >= deadline) throw notProven(`after ${tries} tries: SDK download ${sdkLast}; plain GET ${proven} of ${served.length} provider copies served the exact bytes, ${minCopies} required (${served.map((c) => `provider ${c.providerId}: ${c.last}`).join('; ')})`);
+    await sleep(intervalMs);
+  }
+}
+
+/** a PUBLIC bundle (plaintext tar) to Filecoin: re-parsed + re-scanned now, the owner's consent for these bytes + this file list + this chain, ONE upload, then the proof */
+export async function bundleToFilecoin({ tar, client, network, allowMainnet = false, env = {}, consent, ownerPub, copies, minCopies = 1, fetchImpl = globalThis.fetch, shieldHashes, confirm = {}, pushed = new Map(), onPush = null }) {
+  checkFilecoinRun({ client, network, allowMainnet, env, copies, minCopies });
+  const { manifest, manifest_sha256 } = verifyBundleTar(tar, { shieldHashes });          // re-parse + re-scan at upload time (PAʻA BLOCKER 2)
+  const g = checkBundleConsent({ record: consent, ownerPub, tar, network: 'filecoin', chain: network, manifestSha256: manifest_sha256, files: manifest.files.length });
+  if (!g.ok) throw new Refusal(`refused: no public upload without the owner's consent for exactly these bytes, this file list and this chain (${g.reason})`);
+  const tap = tapFilecoinClient(client, pushed, onPush);
+  let res;
+  try { res = await tap.client.storage.upload(tar, copies === undefined ? {} : { copies }); } catch (e) { throw new Error(`filecoin upload refused (${errName(e)}) — nothing is proven`); }
+  let pc;
+  try { pc = parsePieceCidV2(String(res?.pieceCid)); } catch { throw new Error('filecoin upload: the answer carries no valid PieceCID — nothing is proven'); }
+  if (pc.dataSize !== tar.length) throw new Error('filecoin upload: the PieceCID claims another size than the bytes sent — nothing is proven');
+  const up = tap.pushed.get(pc.string) ?? tap.pushed.get(String(res.pieceCid));
+  const proof = await proveFilecoinPiece({ client: tap.client, pieceCid: pc.string, payload: tar, copies: up ? up.copies : [], minCopies, fetchImpl, ...confirm });
+  return { what: 'bundle', pieceCid: pc.string, sha256: sha256(tar), cid: cidOfBytes(tar).cid, bytes: tar.length, files: manifest.files.length, manifest_sha256, complete: res.complete === true, requested: Number.isInteger(res.requestedCopies) ? res.requestedCopies : null, proof };
+}
+
+/** a capsule (ciphertext) to Filecoin through the consent-gated adapter; every piece proven; the capsule verified from the downloaded copy */
+export async function capsuleToFilecoin({ dir, client, network, allowMainnet = false, env = {}, consent, ownerPub, copies, minCopies = 1, index = {}, fetchImpl = globalThis.fetch, confirm = {}, pushed = new Map(), onPush = null }) {
+  checkFilecoinRun({ client, network, allowMainnet, env, copies, minCopies });
+  const c = await readCapsule(dir);
+  const tap = tapFilecoinClient(client, pushed, onPush);
+  const gate = { agentRef: c.header.agent_ref, choice: COPY_CHOICE, consent, ownerPub };
+  const adapter = createFilecoinStorage({ client: tap.client, gate, network, index, allowMainnet, env, ...(copies === undefined ? {} : { copies }), minProviderCopies: minCopies });
+  const g = adapter.consentState();
+  if (!g.ok) throw new Refusal(`refused: no Filecoin copy without the owner's consent for this agent on ${network} (${g.reason})`);
+  const r = await replicate({ adapter, base: c.base, dir, rels: c.rels });
+  if (!r.ok) throw new Error(`the copy failed (${r.class}: ${r.message}) — nothing is proven`);
+  const proofs = [];
+  for (const rel of c.rels) {
+    const e = index[`${c.base}/${rel}`];
+    const up = tap.pushed.get(e.pieceCid);
+    proofs.push({ path: rel, ...(await proveFilecoinPiece({ client: tap.client, pieceCid: e.pieceCid, payload: padToFloor(await readFile(join(dir, rel))), copies: up ? up.copies : [], minCopies, fetchImpl, ...confirm })) });
+  }
+  // verify the capsule from what Filecoin gives back: a read adapter over the same client and index (it re-hashes every object it serves)
+  const reader = createFilecoinStorage({ client: tap.client, gate, network, index, allowMainnet, env });
+  const tmp = await mkdtemp(join(tmpdir(), 'sanct-verify-'));
+  try {
+    const v = await verifyCopyShallow({ capsule: core, adapter: reader, base: c.base, rels: c.rels, tmpDir: tmp, expectedOwnerPub: ownerPub });
+    if (!v.ok) throw new Error(`the copy read back from Filecoin did not verify (${v.class}: ${v.detail}) — no "copied" receipt may follow`);
+  } finally { await rm(tmp, { recursive: true, force: true }); }
+  return { what: 'capsule', capsule_id: c.header.capsule_id, agent_ref: c.header.agent_ref, objects: c.rels.length, bytes: c.bytes, pieces_proven: proofs.length, min_copies: minCopies,
+    verified_from: 'the Filecoin download by PieceCID (header, signature, owner anchor)', copies: adapter.publicCopies(), proofs, index };
+}
+
+/**
+ * main(argv, { env, load, fetchImpl, out, err }) — the CLI. Throws Refusal (exit 3) / Usage (exit 2) / Error (exit 1); the wrapper below prints the message.
+ * `load(env)` returns the owner's SDK pieces (tests hand in the fake Synapse client; the default is filecoin-live's loader of OHANA_SYNAPSE_DIR).
+ */
+export async function main(argv, { env = process.env, load = loadSdk, fetchImpl = globalThis.fetch, out = (s) => process.stdout.write(s), err = (s) => process.stderr.write(s) } = {}) {
+  argvGuard(argv);
   const [cmd, ...rest] = argv;
   const { values: v } = parseArgs({ args: rest, options: {
-    capsule: { type: 'string' }, bundle: { type: 'string' }, dir: { type: 'string' }, out: { type: 'string' }, network: { type: 'string' },
+    capsule: { type: 'string' }, bundle: { type: 'string' }, dir: { type: 'string' }, out: { type: 'string' }, network: { type: 'string' }, chain: { type: 'string' },
     'owner-key-file': { type: 'string' }, 'owner-pub-file': { type: 'string' }, 'consent-file': { type: 'string' }, bee: { type: 'string' }, gateway: { type: 'string' },
-    'batch-file': { type: 'string' }, 'index-out': { type: 'string' }, 'confirm-timeout-s': { type: 'string' }, json: { type: 'boolean' } }, strict: true });
-  const say = (o) => process.stdout.write((v.json ? JSON.stringify(o) : Object.entries(o).map(([k, x]) => `${k}: ${typeof x === 'object' ? JSON.stringify(x) : x}`).join('\n')) + '\n');
-  const listFiles = (files) => { if (!v.json) for (const f of files) process.stdout.write(`  ${String(f.bytes).padStart(9)} B  ${f.path}\n`); };
+    'batch-file': { type: 'string' }, 'index-out': { type: 'string' }, 'confirm-timeout-s': { type: 'string' }, json: { type: 'boolean' },
+    'i-mean-mainnet': { type: 'boolean' }, copies: { type: 'string' }, 'min-copies': { type: 'string' }, 'check-only': { type: 'boolean' } }, strict: true });
+  const say = (o) => out((v.json ? JSON.stringify(o) : Object.entries(o).map(([k, x]) => `${k}: ${typeof x === 'object' ? JSON.stringify(x) : x}`).join('\n')) + '\n');
+  const listFiles = (files) => { if (!v.json) for (const f of files) out(`  ${String(f.bytes).padStart(9)} B  ${f.path}\n`); };
   if (cmd === 'plan') {
     if (v.capsule) { const c = await readCapsule(v.capsule); return say({ what: 'capsule', capsule_id: c.header.capsule_id, objects: c.rels.length, bytes: c.bytes, swarm_chunks: c.swarmChunks, foc_pieces_one_per_object: c.rels.length }); }
     if (v.bundle) { const t = await readFile(v.bundle); const { manifest, manifest_sha256 } = verifyBundleTar(t); listFiles(manifest.files); return say({ what: 'bundle', files: manifest.files.length, bytes: t.length, sha256: sha256(t), manifest_sha256, cid: cidOfBytes(t).cid, swarm_chunks: swarmChunks(t.length), foc_pieces: 1 }); }
@@ -349,26 +528,31 @@ async function main(argv) {
       await writeFile(v.out, tar, { mode: 0o644 }); await writeFile(`${v.out}.manifest.json`, JSON.stringify(manifest, null, 1) + '\n', { mode: 0o644 });
       listFiles(manifest.files);
       return say({ bundle: v.out, files: manifest.files.length, bytes: manifest.tar_bytes, sha256: manifest.tar_sha256, manifest_sha256: manifest.manifest_sha256, cid: manifest.cid });
-    } catch (e) { if (e.findings) for (const f of e.findings) process.stderr.write(f + '\n'); throw e; }
+    } catch (e) { if (e.findings) for (const f of e.findings) err(f + '\n'); throw e; }
   }
   if (cmd === 'consent') {
     if (!['swarm', 'filecoin'].includes(v.network)) throw new Usage('--network swarm|filecoin');
     if (!v.out) throw new Usage('--out is required');
+    if (v.network === 'filecoin' && !Object.hasOwn(FILECOIN_NETWORKS, String(v.chain))) throw new Usage('a filecoin consent names its chain: --chain calibration|mainnet (a calibration yes never opens mainnet)');
+    if (v.network === 'swarm' && v.chain !== undefined) throw new Usage('--chain is for filecoin only');
     const sk = loadOwnerSecretKey(await readSecretFile(v['owner-key-file'], '--owner-key-file'));
     const ownerKeys = { secretKey: sk, publicKey: publicKeyOf(sk) };
+    const where = v.network === 'filecoin' ? `filecoin ${v.chain}` : v.network;
     let rec;
     if (v.bundle) {
       const t = await readFile(v.bundle);
       const { manifest, manifest_sha256 } = verifyBundleTar(t);
-      process.stdout.write(`you are signing a PUBLIC upload of ${manifest.files.length} files (${t.length} B) to ${v.network} — it can never be taken back:\n`); listFiles(manifest.files);
-      rec = signBundleConsent({ tarSha256: sha256(t), tarBytes: t.length, manifestSha256: manifest_sha256, files: manifest.files.length, network: v.network, ownerKeys });
+      out(`you are signing a PUBLIC upload of ${manifest.files.length} files (${t.length} B) to ${where} — it can never be taken back:\n`); listFiles(manifest.files);
+      rec = signBundleConsent({ tarSha256: sha256(t), tarBytes: t.length, manifestSha256: manifest_sha256, files: manifest.files.length, network: v.network, chain: v.chain, ownerKeys });
     } else if (v.capsule) {
       const c = await readCapsule(v.capsule);
-      if (v.network !== 'swarm') throw new Usage('capsule consent for filecoin is signed with the filecoin adapter (storage-filecoin.mjs)');
-      rec = signConsent({ agentRef: c.header.agent_ref, artistChoice: 'public', ownerKeys });
+      if (v.network === 'filecoin') {
+        out(`you are signing: a CIPHERTEXT copy of capsule ${c.header.capsule_id} (agent ${c.header.agent_ref}, ${c.rels.length} objects, ${c.bytes} B) may live on ${where} — anyone may copy the ciphertext; it opens only with the recipients' keys; it cannot be taken back\n`);
+        rec = signFilecoinConsent({ agentRef: c.header.agent_ref, chain: v.chain, ownerKeys });
+      } else rec = signConsent({ agentRef: c.header.agent_ref, artistChoice: 'public', ownerKeys });
     } else throw new Usage('consent needs --bundle or --capsule');
     await writeFile(v.out, JSON.stringify(rec, null, 1) + '\n', { mode: 0o644 });
-    return say({ consent: v.out, owner_pub: ownerKeys.publicKey, scope: rec.scope });
+    return say({ consent: v.out, owner_pub: ownerKeys.publicKey, scope: rec.scope, ...(rec.chain ? { chain: rec.chain } : {}) });
   }
   if (cmd === 'swarm') {
     for (const need of ['bee', 'gateway', 'batch-file', 'consent-file', 'owner-pub-file', 'index-out']) if (!v[need]) throw new Usage(`--${need} is required`);
@@ -382,10 +566,10 @@ async function main(argv) {
       if ((init?.method ?? 'GET') === 'POST' && String(u).endsWith('/bytes') && r.status === 201) { try { const j = await r.clone().json(); if (j && j.reference) pushed.push(String(j.reference).toLowerCase()); } catch { /* the caller judges the body */ } }
       return r;
     };
-    let out;
+    let res;
     try {
-      if (v.bundle) out = await bundleToSwarm({ tar: await readFile(v.bundle), bee: v.bee, gateway: v.gateway, batch, consent, ownerPub, confirm, fetchImpl: fetchTap });
-      else if (v.capsule) out = await capsuleToSwarm({ dir: v.capsule, bee: v.bee, gateway: v.gateway, batch, consent, ownerPub, confirm, index, fetchImpl: fetchTap });
+      if (v.bundle) res = await bundleToSwarm({ tar: await readFile(v.bundle), bee: v.bee, gateway: v.gateway, batch, consent, ownerPub, confirm, fetchImpl: fetchTap });
+      else if (v.capsule) res = await capsuleToSwarm({ dir: v.capsule, bee: v.bee, gateway: v.gateway, batch, consent, ownerPub, confirm, index, fetchImpl: fetchTap });
       else throw new Usage('swarm needs --bundle or --capsule');
     } catch (e) {
       if (pushed.length || Object.keys(index).length) {
@@ -393,10 +577,80 @@ async function main(argv) {
       }
       throw e;
     }
-    await writeFile(v['index-out'], JSON.stringify({ written_at: new Date().toISOString(), network: 'swarm', ...out }, null, 1) + '\n', { mode: 0o644 });
-    return say(out);
+    await writeFile(v['index-out'], JSON.stringify({ written_at: new Date().toISOString(), network: 'swarm', ...res }, null, 1) + '\n', { mode: 0o644 });
+    return say(res);
   }
-  throw new Usage('usage: sanctuary-copy <plan|bundle|consent|swarm> … (see the header of tools/sanctuary-copy.mjs)');
+  if (cmd === 'filecoin') {
+    for (const need of ['network', 'consent-file', 'owner-pub-file', 'index-out']) if (!v[need]) throw new Usage(`--${need} is required`);
+    if (!Object.hasOwn(FILECOIN_NETWORKS, v.network)) throw new Usage('--network calibration|mainnet');
+    if (Boolean(v.bundle) === Boolean(v.capsule)) throw new Usage('filecoin needs exactly one of --bundle FILE.tar or --capsule DIR');
+    // the gates, before a key is read or the SDK loaded (the filecoin-live discipline): OHANA_LIVE=1, then the mainnet double lock (laws L16/L19)
+    if (env.OHANA_LIVE !== '1') throw new Refusal('refused: this talks to a real Filecoin network and needs OHANA_LIVE=1 in the environment (law L19); nothing was read or sent');
+    if (v.network === 'mainnet' && !(v['i-mean-mainnet'] === true && env.OHANA_MAINNET === '1')) throw new Refusal('refused: mainnet needs --network mainnet --i-mean-mainnet AND OHANA_MAINNET=1 (laws L16/L19); calibration is the default; nothing was read or sent');
+    const int = (x, what) => { if (!/^[1-8]$/.test(String(x))) throw new Usage(`${what} must be an integer 1..8`); return Number(x); };
+    const copies = v.copies === undefined ? undefined : int(v.copies, '--copies');
+    const minCopies = v['min-copies'] === undefined ? 1 : int(v['min-copies'], '--min-copies');
+    if (copies !== undefined && minCopies > copies) throw new Usage('--min-copies cannot be above --copies');
+    if (existsSync(v['index-out'])) throw new Refusal('refused: --index-out already exists — an index is evidence (it may already be anchored); choose a new file name');
+    const consent = await readJson(v['consent-file'], '--consent-file'); const ownerPub = await readOwnerPub(v['owner-pub-file']);
+    // the bytes and the owner's yes, checked before any key or SDK: a bundle is re-parsed + re-scanned; a capsule's consent must name its agent and this chain
+    let tar = null; let sizes;
+    if (v.bundle) {
+      tar = await readFile(v.bundle); sizes = [tar.length];
+      const { manifest, manifest_sha256 } = verifyBundleTar(tar);
+      const g = checkBundleConsent({ record: consent, ownerPub, tar, network: 'filecoin', chain: v.network, manifestSha256: manifest_sha256, files: manifest.files.length });
+      if (!g.ok) throw new Refusal(`refused: no public upload without the owner's consent for exactly these bytes, this file list and this chain (${g.reason}); nothing was read or sent`);
+    } else {
+      const c = await readCapsule(v.capsule);
+      sizes = []; for (const rel of c.rels) sizes.push(Math.max(MIN_UPLOAD_SIZE, (await stat(join(v.capsule, rel))).size));
+      const g = checkFilecoinConsent({ record: consent, ownerPub, agentRef: c.header.agent_ref, choice: COPY_CHOICE, chain: v.network });
+      if (!g.ok) throw new Refusal(`refused: no Filecoin copy without the owner's consent for this agent on ${v.network} (${g.reason}); nothing was read or sent`);
+    }
+    const keyHex = readKeyFile(env);                                  // a 0600 FILE named by OHANA_FILECOIN_KEY_FILE; never printed, never in an error
+    const sdk = await load(env);
+    const chain = sdk?.chains?.[v.network];
+    if (!chain || chain.id !== FILECOIN_NETWORKS[v.network]) throw new Error(`the SDK's ${v.network} chain is not chain ${FILECOIN_NETWORKS[v.network]}`);
+    const client = sdk.Synapse.create({ account: sdk.toAccount(keyHex), chain, source: 'ohana-sanctuary' });
+    out(`filecoin · ${v.network} (chain ${chain.id}) · @filoz/synapse-sdk ${sdk.version ?? '?'} · a tool written by machines of the ʻohana, run by its owner\n`);
+    // read-only: what these exact pieces need, in the SDK's own words (getUploadCosts reads the on-chain price list; nothing is signed)
+    if (typeof client.storage?.getUploadCosts === 'function') {
+      let costs = null;
+      try { costs = await client.storage.getUploadCosts({ pieceSizes: sizes.map((n) => BigInt(n)) }); } catch (e) { out(`upload costs: not readable (${errName(e)})\n`); }
+      if (costs) {
+        out(`upload costs for ${sizes.length} piece(s) of ${sizes.join(', ')} B — the SDK's reading for ONE copy (each copy is its own data set: its per-data-set terms count once per copy): ${JSON.stringify(costs, (k, x) => (typeof x === 'bigint' ? x.toString() : x))}\n`);
+        if (costs.ready !== true) out('the SDK says this account is NOT ready (deposit and/or the storage service approval): `tools/filecoin-live.mjs --prepare` signs the one deposit+approval; until then the service refuses uploads\n');
+      }
+    }
+    if (v['check-only']) { out('check only: nothing was signed or sent\n'); return say({ checked: 'read-only', pieces: sizes.length, bytes: sizes.reduce((a, b) => a + b, 0) }); }
+    const confirm = v['confirm-timeout-s'] !== undefined ? { timeoutMs: Number(v['confirm-timeout-s']) * 1000 } : {};
+    if (confirm.timeoutMs !== undefined && !(Number.isFinite(confirm.timeoutMs) && confirm.timeoutMs >= 0)) throw new Usage('--confirm-timeout-s must be a number of seconds');
+    // a failed run keeps what it pushed: every piece the service accepted is in `pushed` (PieceCID, provider/data-set/piece ids, retrieval URLs). The partial index
+    // is written after EVERY accepted piece (an interrupted run — Ctrl-C, a hung provider, a lost laptop lid — still leaves the list of what is being paid for),
+    // marked UNPROVEN at the end of a failed run, and removed only after the full index is written.
+    const pushed = new Map(); const index = {};
+    const partialPath = `${v['index-out']}.partial.json`;
+    const writePartial = (status, error) => writeFileSync(partialPath, JSON.stringify({ written_at: new Date().toISOString(), network: 'filecoin', chain: v.network, status, ...(error ? { error } : {}), pushed_pieces: [...pushed.values()], index }, null, 1) + '\n', { mode: 0o644 });
+    if (existsSync(partialPath)) { const aside = `${v['index-out']}.partial.${new Date().toISOString().replace(/[:.]/g, '-')}.json`; renameSync(partialPath, aside); out(`an earlier partial index was kept aside: ${aside}\n`); }
+    const onPush = () => writePartial('IN PROGRESS — UNPROVEN: written while the run was going; if no run is going now, it was interrupted. These pieces were accepted by the service and are paid for while their data sets live.');
+    const allowMainnet = v['i-mean-mainnet'] === true;
+    let res;
+    try {
+      if (tar) res = await bundleToFilecoin({ tar, client, network: v.network, allowMainnet, env, consent, ownerPub, copies, minCopies, fetchImpl, confirm, pushed, onPush });
+      else res = await capsuleToFilecoin({ dir: v.capsule, client, network: v.network, allowMainnet, env, consent, ownerPub, copies, minCopies, index, fetchImpl, confirm, pushed, onPush });
+    } catch (e) {
+      if (pushed.size || Object.keys(index).length) {
+        writePartial('UNPROVEN — the run failed; these pieces were accepted by the service (and are paid for while their data sets live) but not proven retrievable', e.message);
+      }
+      throw e;
+    }
+    await writeFile(v['index-out'], JSON.stringify({ written_at: new Date().toISOString(), network: 'filecoin', chain: v.network, chain_id: chain.id, sdk: sdk.version ?? null, ...res }, null, 1) + '\n', { mode: 0o644, flag: 'wx' });
+    rmSync(partialPath, { force: true });
+    if (!v.json) for (const p of res.what === 'bundle' ? [{ path: v.bundle, ...res.proof }] : res.proofs) out(`  filecoin:${p.pieceCid}  sha256:${p.sha256}  ${p.bytes} B  copies served ${p.proven_copies}/${p.copies.length}  ${p.path}\n`);
+    return say(res.what === 'bundle'
+      ? { proven: 'every byte read back from Filecoin', pieceCid: res.pieceCid, sha256: res.sha256, bytes: res.bytes, files: res.files, index: v['index-out'] }
+      : { proven: 'every object read back from Filecoin and the capsule verified', capsule_id: res.capsule_id, objects: res.objects, bytes: res.bytes, pieces_proven: res.pieces_proven, index: v['index-out'] });
+  }
+  throw new Usage('usage: sanctuary-copy <plan|bundle|consent|swarm|filecoin> … (see the header of tools/sanctuary-copy.mjs)');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
