@@ -295,8 +295,10 @@ describe('laws/no-token-no-pool (L16) — (c) mainnet spend is OFF by default', 
 });
 
 // ───────────────────────────────────────── (d) the kit swaps nothing — the giver's wallet swaps (amendment of 5 Dec 2026) ─────────────────────────────────────────
-/** the JSON-RPC methods the swap lane may name: reads only (pinned to the module's own list) */
-const SWAP_READS = new Set(['eth_chainId', 'eth_blockNumber', 'eth_call']);
+/** the JSON-RPC methods the swap lane may name: reads only (pinned to the module's own list). eth_simulateV1 joined on 5 Dec 2026 (mainnet-day lane
+ *  `uniswap-first-gift`): it rehearses a call on top of a block and commits nothing — the simulated block is discarded (Base's own reference:
+ *  https://docs.base.org/base-chain/api-reference/ethereum-json-rpc-api/eth_simulateV1, "stateRoot … simulation does not commit state"). */
+const SWAP_READS = new Set(['eth_chainId', 'eth_blockNumber', 'eth_call', 'eth_simulateV1']);
 /** The pure judge of ONE swap-lane file: → [violation]. Any `eth_* / wallet_* / personal_*` string that is not a read; in the pure modules (everything but quote.mjs) any reach for the network or a signer. */
 export function swapLaneProblems(rel, text) {
   const seg = codeSegments(rel, text);
@@ -310,7 +312,7 @@ describe('laws/no-token-no-pool (L16) — (d) the kit swaps nothing: it quotes (
   const PAYEES = { artist: toChecksumAddress('0x' + '11'.repeat(20)), steward: toChecksumAddress('0x' + '22'.repeat(20)), even: toChecksumAddress('0x' + '33'.repeat(20)) };
   const quote = { amountOut: 13884552n, amountIn: 10n ** 16n, tokenIn: SWAP_BASE.weth, tokenOut: SWAP_BASE.usdc, block: 66215507n };
 
-  it('L16 · STATIC: every file of packages/gift-rail/src/swap names only eth_chainId / eth_blockNumber / eth_call, and the pure modules never reach for fetch or a signer; the law table carries the amendment', () => {
+  it('L16 · STATIC: every file of packages/gift-rail/src/swap names only eth_chainId / eth_blockNumber / eth_call / eth_simulateV1, and the pure modules never reach for fetch or a signer; the law table carries the amendment', () => {
     const files = productFiles({ filter: (rel) => /^packages\/gift-rail\/src\/swap\/.*\.mjs$/.test(rel) });
     assert.ok(files.length >= 7, 'the lane was seen: ' + files.length + ' files');
     settle('L16', files.flatMap((f) => swapLaneProblems(f.rel, f.text)), 'a swap-lane file that writes, sends or signs');
@@ -346,6 +348,8 @@ describe('laws/no-token-no-pool (L16) — (d) the kit swaps nothing: it quotes (
     };
     for (const [rel, text] of Object.entries(bad)) assert.ok(swapLaneProblems(rel, text).length >= 1, rel + ' must be flagged');
     assert.deepEqual(swapLaneProblems('packages/gift-rail/src/swap/quote.mjs', "const r = await fetchImpl(u.href, { method: 'POST' }); const id = await s.request('eth_chainId', []);\n"), []);
+    assert.deepEqual(swapLaneProblems('packages/gift-rail/src/swap/quote.mjs', "const sim = await s.request('eth_simulateV1', params);\n"), [], 'a rehearsal (eth_simulateV1) is a read');
+    assert.ok(swapLaneProblems('packages/gift-rail/src/swap/simulate.mjs', "const sim = await s.request('eth_simulateV1', params);\n").length >= 1, 'a PURE module (simulate.mjs) may not reach for the network even to rehearse');
     assert.deepEqual(swapLaneProblems('packages/gift-rail/src/swap/build.mjs', "// eth_sendTransaction is the wallet's word, in a comment\nexport const x = 'the giver\\'s wallet signs';\n"), [], 'a comment is not code');
   });
 });

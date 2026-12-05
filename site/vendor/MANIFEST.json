@@ -447,13 +447,13 @@
       "source": "packages/gift-rail/src/plan.mjs"
     },
     "vendor/gift-rail/rail-core.mjs": {
-      "sha256": "c563d16fc24fd4d931f97465872f003bce2c3dbf95ac54a892ea8f2204ab43aa",
-      "bytes": 1857,
+      "sha256": "aa3f0677892f415259da56a4ddbfc2946ea85a1e41b145899b39ce4533af6633",
+      "bytes": 2234,
       "source": "packages/gift-rail/src/rail-core.mjs"
     },
     "vendor/gift-rail/rail.js": {
-      "sha256": "2abc4cf198b7f0fd6e09deaea6ef21acde3e7ec3a745ec4b5ca5c0e5c7c908c9",
-      "bytes": 57044,
+      "sha256": "3560e3760a7fffa95037dcc144344a154c4f7c385953971e8d53d244fc39ab75",
+      "bytes": 62130,
       "source": "packages/gift-rail/src/rail.js"
     },
     "vendor/gift-rail/registry.mjs": {
@@ -467,8 +467,8 @@
       "source": "packages/gift-rail/src/secp256k1.mjs"
     },
     "vendor/gift-rail/swap/abi.mjs": {
-      "sha256": "d84bf2a30723e4dc01c265c84871a9d36f2bfd6cbdaabcf320d4f8af4ac65389",
-      "bytes": 5393,
+      "sha256": "ca41e5ff16d4b257f568b0389ce3b4cfe3d8af6f3c07732fa2f731cb26c432c6",
+      "bytes": 5838,
       "source": "packages/gift-rail/src/swap/abi.mjs"
     },
     "vendor/gift-rail/swap/addresses.mjs": {
@@ -481,15 +481,25 @@
       "bytes": 7976,
       "source": "packages/gift-rail/src/swap/build.mjs"
     },
+    "vendor/gift-rail/swap/first-gift.mjs": {
+      "sha256": "11fce6ef09c11b7957387df9abbbf5d0f0a6b99679153cfdac1ce2d4b0b4c21a",
+      "bytes": 6773,
+      "source": "packages/gift-rail/src/swap/first-gift.mjs"
+    },
     "vendor/gift-rail/swap/pick-wallet.mjs": {
       "sha256": "0a56c4bf3c50b1f8dda3b011868e7269a696aea08f2a57c46844cff4d112c82c",
       "bytes": 5378,
       "source": "packages/gift-rail/src/swap/pick-wallet.mjs"
     },
     "vendor/gift-rail/swap/quote.mjs": {
-      "sha256": "109af8ff8121498ca460e37f7e0ffdeb0f31640c477167a2e31c29da85bfdc8a",
-      "bytes": 8739,
+      "sha256": "99506cce625e03d577867c32bcc9e27186e9b290a2a470ddc323c46b78b51dd6",
+      "bytes": 12924,
       "source": "packages/gift-rail/src/swap/quote.mjs"
+    },
+    "vendor/gift-rail/swap/simulate.mjs": {
+      "sha256": "8960189f4371fccae49373d9d7b08f66bce44b0dd8cc62e9635e6d0014833a47",
+      "bytes": 13634,
+      "source": "packages/gift-rail/src/swap/simulate.mjs"
     },
     "vendor/gift-rail/swap/split.mjs": {
       "sha256": "798349e186c195d82dcc8793e43fe20ee96daac208b755483e71d3a47afc788f",
