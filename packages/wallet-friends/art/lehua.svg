@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="lehua">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Lehua the night butterfly · an original character inspired by the Phantom wallet, not its logo or mascot (theirs is a ghost — ours is a butterfly on purpose) · not affiliated · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="180" rx="40" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <g class="wf-wing wf-wing-l"><path d="M92 110 C60 70 20 76 24 110 C26 134 56 150 90 140 Z" fill="#9B8CE8" stroke="#6F5FC7" stroke-width="2"/><path d="M90 136 C62 150 36 156 36 170 C40 182 72 170 92 150 Z" fill="#B9AEF2" stroke="#6F5FC7" stroke-width="2"/><circle cx="52" cy="108" r="8" fill="#FFE66D"/><circle cx="58" cy="156" r="5" fill="#FFE66D"/></g>
+  <g class="wf-wing wf-wing-r"><path d="M108 110 C140 70 180 76 176 110 C174 134 144 150 110 140 Z" fill="#9B8CE8" stroke="#6F5FC7" stroke-width="2"/><path d="M110 136 C138 150 164 156 164 170 C160 182 128 170 108 150 Z" fill="#B9AEF2" stroke="#6F5FC7" stroke-width="2"/><circle cx="148" cy="108" r="8" fill="#FFE66D"/><circle cx="142" cy="156" r="5" fill="#FFE66D"/></g>
+  <ellipse cx="100" cy="134" rx="12" ry="34" fill="#4B3F8F" stroke="#2F2762" stroke-width="2"/>
+  <path d="M92 118 h16 M92 130 h16 M92 142 h16 M93 154 h14" stroke="#6F5FC7" stroke-width="2" stroke-linecap="round"/>
+  <g class="wf-head">
+    <circle cx="100" cy="92" r="20" fill="#4B3F8F" stroke="#2F2762" stroke-width="2"/>
+    <path d="M90 76 C84 60 76 56 70 54 M110 76 C116 60 124 56 130 54" fill="none" stroke="#2F2762" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="70" cy="53" r="3.5" fill="#FFE66D"/><circle cx="130" cy="53" r="3.5" fill="#FFE66D"/>
+    <g class="wf-eyes"><circle cx="92" cy="90" r="4.5" fill="#FFFFFF"/><circle cx="108" cy="90" r="4.5" fill="#FFFFFF"/><circle cx="93" cy="91" r="2.2" fill="#2A1F1A"/><circle cx="109" cy="91" r="2.2" fill="#2A1F1A"/></g>
+    <path class="wf-mouth" d="M94 100 Q100 106 106 100" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M94 100 Q100 112 106 100 Z" fill="#FFFFFF" opacity="0"/>
+    <ellipse cx="84" cy="98" rx="4" ry="2.5" fill="#F7B7C8" opacity=".5"/><ellipse cx="116" cy="98" rx="4" ry="2.5" fill="#F7B7C8" opacity=".5"/>
+  </g>
+  <g class="wf-arm"><path d="M110 120 C124 118 132 110 134 100" fill="none" stroke="#4B3F8F" stroke-width="7" stroke-linecap="round"/><circle cx="134" cy="98" r="5" fill="#4B3F8F" stroke="#2F2762" stroke-width="2"/></g>
+</g>
+<g class="wf-shield" opacity="0"><circle cx="152" cy="118" r="20" fill="#3B5BDB" stroke="#fff" stroke-width="3"/><path d="M142 118 L150 126 L163 110" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

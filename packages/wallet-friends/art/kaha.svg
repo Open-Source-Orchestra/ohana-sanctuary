@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="kaha">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Kaha the striped zebra · an original character inspired by the Zerion wallet, not its logo · not affiliated · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="180" rx="46" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <ellipse cx="100" cy="146" rx="42" ry="32" fill="#F4F4F8" stroke="#2A2A33" stroke-width="2"/>
+  <path d="M70 128 C78 136 76 150 68 160 M86 118 C94 132 92 150 86 170 M104 116 C110 134 108 152 104 174 M122 122 C128 136 126 152 120 166" fill="none" stroke="#2A2A33" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="84" cy="178" rx="12" ry="5" fill="#2A2A33"/><ellipse cx="116" cy="178" rx="12" ry="5" fill="#2A2A33"/>
+  <path d="M140 150 C154 146 160 136 156 128" fill="none" stroke="#2A2A33" stroke-width="4" stroke-linecap="round"/>
+  <g class="wf-head">
+    <g class="wf-ear wf-ear-l"><path d="M74 66 L66 36 L90 56 Z" fill="#F4F4F8" stroke="#2A2A33" stroke-width="2" stroke-linejoin="round"/></g>
+    <g class="wf-ear wf-ear-r"><path d="M126 66 L134 36 L110 56 Z" fill="#F4F4F8" stroke="#2A2A33" stroke-width="2" stroke-linejoin="round"/></g>
+    <path d="M70 58 C70 44 130 44 130 58 L130 66 C130 74 120 76 100 76 C80 76 70 74 70 66 Z" fill="#2A2A33"/>
+    <ellipse cx="100" cy="96" rx="36" ry="34" fill="#F4F4F8" stroke="#2A2A33" stroke-width="2"/>
+    <path d="M68 86 C76 90 78 100 72 110 M132 86 C124 90 122 100 128 110 M84 66 C90 72 92 78 88 84 M116 66 C110 72 108 78 112 84" fill="none" stroke="#2A2A33" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="100" cy="116" rx="18" ry="12" fill="#D9D9E3" stroke="#2A2A33" stroke-width="2"/>
+    <circle cx="94" cy="116" r="2.2" fill="#2A2A33"/><circle cx="106" cy="116" r="2.2" fill="#2A2A33"/>
+    <g class="wf-eyes"><circle cx="86" cy="94" r="4.5" fill="#2A1F1A"/><circle cx="114" cy="94" r="4.5" fill="#2A1F1A"/><circle cx="87.5" cy="92.5" r="1.4" fill="#fff"/><circle cx="115.5" cy="92.5" r="1.4" fill="#fff"/></g>
+    <path class="wf-mouth" d="M94 124 Q100 128 106 124" fill="none" stroke="#2A1F1A" stroke-width="2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M94 124 Q100 132 106 124 Z" fill="#2A1F1A" opacity="0"/>
+  </g>
+  <g class="wf-arm"><path d="M136 140 C150 134 156 124 154 112" fill="none" stroke="#F4F4F8" stroke-width="11" stroke-linecap="round"/><path d="M136 140 C150 134 156 124 154 112" fill="none" stroke="#2A2A33" stroke-width="13" stroke-linecap="round" opacity=".5"/><circle cx="154" cy="110" r="7" fill="#2A2A33"/></g>
+</g>
+<g class="wf-shield" opacity="0"><circle cx="152" cy="118" r="20" fill="#3B5BDB" stroke="#fff" stroke-width="3"/><path d="M142 118 L150 126 L163 110" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

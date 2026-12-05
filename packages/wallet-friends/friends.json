@@ -14,7 +14,10 @@
     "com.okex.wallet": { "friend": "po", "wallet": "OKX Wallet", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/okxWallet/okxWallet.ts (rdns: 'com.okex.wallet'); also https://portal.thirdweb.com/wallets/external-wallets/com.okex.wallet", "verified": "2026-12-05" },
     "com.trustwallet.app": { "friend": "honu", "wallet": "Trust Wallet", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/trustWallet/trustWallet.ts (rdns: 'com.trustwallet.app')", "verified": "2026-12-05" },
     "com.brave.wallet": { "friend": "iole", "wallet": "Brave Wallet", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/braveWallet/braveWallet.ts (rdns: 'com.brave.wallet')", "verified": "2026-12-05" },
-    "sh.frame": { "friend": "puka", "wallet": "Frame", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/frameWallet/frameWallet.ts (rdns: 'sh.frame')", "verified": "2026-12-05" }
+    "sh.frame": { "friend": "puka", "wallet": "Frame", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/frameWallet/frameWallet.ts (rdns: 'sh.frame')", "verified": "2026-12-05" },
+    "app.phantom": { "friend": "lehua", "wallet": "Phantom", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/phantomWallet/phantomWallet.ts (rdns: 'app.phantom')", "verified": "2026-12-05" },
+    "io.zerion.wallet": { "friend": "kaha", "wallet": "Zerion", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/zerionWallet/zerionWallet.ts (rdns: 'io.zerion.wallet')", "verified": "2026-12-05" },
+    "com.enkrypt": { "friend": "ki", "wallet": "Enkrypt", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/enkryptWallet/enkryptWallet.ts (rdns: 'com.enkrypt'); also https://github.com/wevm/mipd/blob/main/src/register.ts", "verified": "2026-12-05" }
   },
   "friends": {
     "jokufr": {
@@ -105,6 +108,39 @@
       "company": "Frame Labs (floating/frame)",
       "openSource": "GPL-3.0 — https://github.com/floating/frame/blob/develop/LICENSE",
       "teaches": ["signing", "gas"]
+    },
+    "lehua": {
+      "name": "Lehua",
+      "kind": "a night butterfly",
+      "emoji": "🦋",
+      "personality": "Flies at dusk, lands softly. Reads the whole screen before it rests on a button.",
+      "art": "art/lehua.svg",
+      "inspiredBy": "Phantom",
+      "company": "Phantom Technologies, Inc.",
+      "openSource": false,
+      "teaches": ["signing", "firstday"]
+    },
+    "kaha": {
+      "name": "Kaha",
+      "kind": "a striped zebra",
+      "emoji": "🦓",
+      "personality": "Every stripe is different, like every wallet. Stands still when something smells wrong.",
+      "art": "art/kaha.svg",
+      "inspiredBy": "Zerion",
+      "company": "Zerion, Inc.",
+      "openSource": false,
+      "teaches": ["gas", "positivesum"]
+    },
+    "ki": {
+      "name": "Kī",
+      "kind": "a little golden key",
+      "emoji": "🔑",
+      "personality": "Is the key — and knows a key never leaves its own ring.",
+      "art": "art/ki.svg",
+      "inspiredBy": "Enkrypt",
+      "company": "MyEtherWallet Inc. (Enkrypt)",
+      "openSource": "MIT — https://github.com/enkryptcom/enKrypt/blob/main/LICENSE",
+      "teaches": ["key", "seed"]
     },
     "hoa": {
       "name": "Hoa",

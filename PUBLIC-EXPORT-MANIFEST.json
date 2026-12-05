@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "173e7aafd10bf995bfbb677cb49548b9925e8362",
+    "head": "877704469145461faf5c8e81a460046ab832b7b0",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 862,
-    "list_sha256": "386fc5f649ef81a564586f2adf6118238e30b6ad6991998fe478d65be6a08ae2"
+    "count": 865,
+    "list_sha256": "f3115d9c65694987bf44957ca264c8c25f2d23577a8ed26d9c9431f5d5d6133f"
   },
   "left_out": {
     "count": 4,
@@ -39,7 +39,7 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 816,
+    "text_files": 819,
     "binary_files": 46,
     "findings": 3,
     "excused_by_allowlist": 174,
@@ -55,7 +55,7 @@
       },
       {
         "file": "packages/wallet-friends/README.md",
-        "line": 49,
+        "line": 52,
         "rule": "private-path"
       },
       {

@@ -20,6 +20,9 @@ One picker where every wallet is equal, and every wallet has an original charact
 | 🐢 Honu, a sea turtle | Trust Wallet | `com.trustwallet.app` | key · first day |
 | 🐭 ʻIole, a small brave mouse | Brave Wallet (MPL-2.0) | `com.brave.wallet` | seed · positive-sum |
 | 🪟 Puka, a window with a face | Frame (GPL-3.0) | `sh.frame` | signing · gas |
+| 🦋 Lehua, a night butterfly | Phantom | `app.phantom` | signing · first day |
+| 🦓 Kaha, a striped zebra | Zerion | `io.zerion.wallet` | gas · positive-sum |
+| 🔑 Kī, a little golden key | Enkrypt (MIT) | `com.enkrypt` | key · seed |
 | ✨ Hoa, a soft star | any wallet we have not met yet | *(every other rdns)* | wallet · positive-sum |
 | 🦉 Kumu, a teaching owl | people without a wallet yet | — | all of them |
 
