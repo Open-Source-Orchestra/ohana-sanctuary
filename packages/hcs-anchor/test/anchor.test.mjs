@@ -145,6 +145,7 @@ describe('the writes, against a fake SDK that records what would be sent', () =>
     const r = await submitAnchor({ topic: '0.0.1234', bytes, operator: operator(), sdk, env: {}, readBack: { attempts: 2, delayMs: 1 }, fetchImpl });
     assert.equal(r.sequence, 42);
     assert.equal(r.consensus_timestamp, '1733360000.123456789');
+    assert.equal(r.hashscan_transaction, 'https://hashscan.io/testnet/transaction/1733360000.123456789', 'the HashScan link of the message is built from the network\'s own consensus timestamp');
     assert.equal(r.running_hash, '010203');
     assert.equal(r.mirror_url, 'https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.1234/messages/42');
     const tx = sdk.calls.find((c) => c.kind === 'submit');

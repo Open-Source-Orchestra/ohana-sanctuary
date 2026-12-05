@@ -166,7 +166,7 @@ export async function submitAnchor({ network = DEFAULT_NETWORK, topic, bytes, op
     for (let i = 0; i < attempts; i++) {
       try {
         const m = await mirrorGet(`/api/v1/topics/${topic}/messages/${sequence}`, { network, fetchImpl });
-        if (typeof m.consensus_timestamp === 'string') { out.consensus_timestamp = m.consensus_timestamp; break; }
+        if (typeof m.consensus_timestamp === 'string') { out.consensus_timestamp = m.consensus_timestamp; out.hashscan_transaction = `https://hashscan.io/${network}/transaction/${m.consensus_timestamp}`; break; } // the pattern of https://docs.hedera.com/learn/core-concepts/transactions/index
       } catch { /* not indexed yet */ }
       if (i < attempts - 1) await sleep(readBack.delayMs ?? 2500);
     }
