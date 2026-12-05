@@ -374,10 +374,25 @@ async function main(argv) {
     for (const need of ['bee', 'gateway', 'batch-file', 'consent-file', 'owner-pub-file', 'index-out']) if (!v[need]) throw new Usage(`--${need} is required`);
     const batch = await readBatch(v['batch-file']); const consent = await readJson(v['consent-file'], '--consent-file'); const ownerPub = await readOwnerPub(v['owner-pub-file']);
     const confirm = v['confirm-timeout-s'] ? { timeoutMs: Number(v['confirm-timeout-s']) * 1000 } : {};
+    // PAʻA (MEDIUM): objects already pushed in a FAILED run must not lose their references — on any failure the partial index is written next to
+    // --index-out as `<index-out>.partial.json`, marked unproven; the real index (and so any receipt) is written only after a full success.
+    const index = {}; const pushed = [];
+    const fetchTap = async (u, init) => {
+      const r = await fetch(u, init);
+      if ((init?.method ?? 'GET') === 'POST' && String(u).endsWith('/bytes') && r.status === 201) { try { const j = await r.clone().json(); if (j && j.reference) pushed.push(String(j.reference).toLowerCase()); } catch { /* the caller judges the body */ } }
+      return r;
+    };
     let out;
-    if (v.bundle) out = await bundleToSwarm({ tar: await readFile(v.bundle), bee: v.bee, gateway: v.gateway, batch, consent, ownerPub, confirm });
-    else if (v.capsule) out = await capsuleToSwarm({ dir: v.capsule, bee: v.bee, gateway: v.gateway, batch, consent, ownerPub, confirm });
-    else throw new Usage('swarm needs --bundle or --capsule');
+    try {
+      if (v.bundle) out = await bundleToSwarm({ tar: await readFile(v.bundle), bee: v.bee, gateway: v.gateway, batch, consent, ownerPub, confirm, fetchImpl: fetchTap });
+      else if (v.capsule) out = await capsuleToSwarm({ dir: v.capsule, bee: v.bee, gateway: v.gateway, batch, consent, ownerPub, confirm, index, fetchImpl: fetchTap });
+      else throw new Usage('swarm needs --bundle or --capsule');
+    } catch (e) {
+      if (pushed.length || Object.keys(index).length) {
+        await writeFile(`${v['index-out']}.partial.json`, JSON.stringify({ written_at: new Date().toISOString(), network: 'swarm', status: 'UNPROVEN — the run failed; these were pushed but not proven retrievable', error: e.message, pushed_references: pushed, index }, null, 1) + '\n', { mode: 0o644 });
+      }
+      throw e;
+    }
     await writeFile(v['index-out'], JSON.stringify({ written_at: new Date().toISOString(), network: 'swarm', ...out }, null, 1) + '\n', { mode: 0o644 });
     return say(out);
   }

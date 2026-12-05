@@ -11,7 +11,7 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -176,6 +176,26 @@ describe('the CLI', () => {
     assert.equal(s.status, 2); assert.match(s.stderr, /--gateway is required/);
     const bad = spawnSync(process.execPath, [TOOL, 'consent', '--bundle', join(d, 'b.tar'), '--network', 'swarm', '--owner-key=abc'], { encoding: 'utf8' });
     assert.notEqual(bad.status, 0, 'a key in argv is never accepted');
+  });
+});
+
+describe('a failed run keeps what it pushed (PAʻA, MEDIUM)', () => {
+  test('CLI swarm against an uploader whose data never reaches the network → exit 1, NO index, a .partial.json with the pushed reference marked UNPROVEN', async () => {
+    const d = await tmp(); const k = owner(); const { tar } = await bundleOf({ 'a.txt': 'aloha\n' }); await writeFile(join(d, 'b.tar'), tar);
+    await writeFile(join(d, 'owner.key'), k.pkcs8, { mode: 0o600 }); await writeFile(join(d, 'owner.pub'), k.publicKey + '\n');
+    await writeFile(join(d, 'batch.id'), BATCH + '\n', { mode: 0o600 });
+    await writeFile(join(d, 'c.json'), JSON.stringify(consentFor(tar, k)));
+    const { up, gw } = await swarmPair({ publish: false });
+    // async child: the fakes live in THIS process, so a blocking spawnSync would deadlock them
+    const r = await new Promise((resolve) => {
+      const ch = spawn(process.execPath, [TOOL, 'swarm', '--bundle', join(d, 'b.tar'), '--bee', up.url, '--gateway', gw.url, '--batch-file', join(d, 'batch.id'), '--consent-file', join(d, 'c.json'), '--owner-pub-file', join(d, 'owner.pub'), '--index-out', join(d, 'i.json'), '--confirm-timeout-s', '0']);
+      let stderr = ''; ch.stderr.on('data', (x) => { stderr += x; }); ch.stdout.resume();
+      ch.on('close', (status) => resolve({ status, stderr }));
+    });
+    assert.equal(r.status, 1, r.stderr); assert.match(r.stderr, /NOT RETRIEVABLE/);
+    await assert.rejects(readFile(join(d, 'i.json')), /ENOENT/, 'no index after a failed proof');
+    const part = JSON.parse(await readFile(join(d, 'i.json.partial.json'), 'utf8'));
+    assert.match(part.status, /^UNPROVEN/); assert.equal(part.pushed_references.length, 1); assert.match(part.pushed_references[0], /^[0-9a-f]{64}$/);
   });
 });
 

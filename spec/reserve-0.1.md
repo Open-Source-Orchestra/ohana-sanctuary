@@ -137,8 +137,9 @@ clean sandbox → run probes → `active` or `quarantined` (probe failure after 
 
 **Storage** `{ name, put(path, bytes), get(path), has(path), list(prefix), uri(path), describe() }` and, optionally, `async place() → { id, path? }` (where the copy REALLY lives: the `fs` adapter returns the device:inode of the real root and
 its real path). `copies_ok` counts **independent places**, never adapters: two adapters with one `id`, or one `path` inside the other, are one copy (a start-up refusal, `bad_config`, and a `copies_insufficient` if it happens later). Capsule objects live at
-`capsules/<agent_ref>/<seq>-<capsule_id>/…`. Required: `mem` (tests), `fs`. Designed: `s3` (SigV4, any S3-compatible), `filecoin`
-(Synapse/FOC, calibnet first), `swarm`, `0g`, `vault` (the hosted service). A **counting adapter** is part of the conformance suite.
+`capsules/<agent_ref>/<seq>-<capsule_id>/…`. Required: `mem` (tests), `fs`. Built in event week and proven against stand-ins only (never on a real
+network): `swarm` (Bee HTTP `POST /bytes` direct, owner-signed consent gate) and `filecoin` (Synapse/FOC through an injected client, calibnet first).
+Designed: `s3` (SigV4, any S3-compatible), `0g`, `vault` (the hosted service). A **counting adapter** is part of the conformance suite.
 
 **Runtime** `{ name, provision({slug, dir}), start({slug, dir, hydrate, project}) → handle, ask(handle, {text, context, budget}) → {text, events, usage},
 stop(handle), reclaim({slug, dir, approval}) → {bytes}, health(handle) }`. Required: `local` (a directory + a deterministic brain — offline tests and
