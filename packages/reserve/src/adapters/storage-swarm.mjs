@@ -96,7 +96,10 @@ export function createSwarmStorage({ bee, batchId, gate, name = 'swarm', index =
       const g = check();
       if (!g.ok) throw new ReserveError('consent_required', `no public copy without consent (${g.reason})`);
       if (p.split('/')[1] !== gate.agentRef) throw new ReserveError('consent_required', 'no public copy without consent (object belongs to another agent)');
-      const res = await fetchImpl(`${base}/bytes`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'swarm-postage-batch-id': batch }, body: b });
+      // `swarm-deferred-upload: false` — the Bee API's default is deferred (true): a 201 would then only mean "stored on this node". Direct upload makes the 201 mean
+      // "pushed to the network", so a resting agent's copy does not depend on the uploading node staying online. Source: Bee OpenAPI SwarmCommon.yaml
+      // `SwarmDeferredUpload` (in: header, boolean, default "true"), https://raw.githubusercontent.com/ethersphere/bee/master/openapi/SwarmCommon.yaml, read 5 Dec 2026.
+      const res = await fetchImpl(`${base}/bytes`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'swarm-postage-batch-id': batch, 'swarm-deferred-upload': 'false' }, body: b });
       if (res.status !== 201) throw new ReserveError('put_failed', `bee POST /bytes answered ${res.status}: ${await problem(res)}`);
       let body;
       try { body = await res.json(); } catch { throw new ReserveError('put_failed', 'bee POST /bytes: body is not JSON'); }
