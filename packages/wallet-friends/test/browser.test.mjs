@@ -29,9 +29,11 @@ function loadPlaywright() {
 function takeLock(waitSec) {
   return new Promise((resolve) => {
     if (!existsSync('/usr/bin/flock')) return resolve(null);
-    const child = spawn('/usr/bin/flock', ['-w', String(waitSec), LOCK, 'sh', '-c', 'echo locked; exec sleep 3600'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    // its own process group, so the release kills flock AND the sleep that holds the lock (killing flock alone leaves the sleep — and the lock — behind)
+    const child = spawn('/usr/bin/flock', ['-w', String(waitSec), LOCK, 'sh', '-c', 'echo locked; exec sleep 3600'], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
     let got = false;
-    child.stdout.on('data', (d) => { if (!got && String(d).includes('locked')) { got = true; resolve(() => child.kill('SIGTERM')); } });
+    const release = () => { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ } };
+    child.stdout.on('data', (d) => { if (!got && String(d).includes('locked')) { got = true; resolve(release); } });
     child.on('exit', () => { if (!got) resolve(null); });
   });
 }
@@ -107,7 +109,8 @@ test('wallet-friends · browser: family, picker order, ✕, zero foreign request
     assert.deepEqual(foreign, [], 'no request left the origin');
   } finally {
     await browser.close();
-    server.close();
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();   // keep-alive sockets would hold the process open
+    await new Promise((r) => server.close(r));
     release();
   }
 });

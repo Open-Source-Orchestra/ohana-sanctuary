@@ -28,7 +28,7 @@ THIRD-PARTY AND REUSED WORK:
   - art/jokufr/fox.js and fox.css — JoKuFr as drawn on 3 Dec 2026 for the fox door (lanes/inbox/jokufr-door), by the ʻohana. Reused as drawn,
     not redrawn; the only change is the three SPDX/notice header lines at the top of each file. Code GPL-3.0-or-later, character CC BY-SA 4.0.
   - src/lessons.json — the five lessons and the scam test are JoKuFr's words (3 Dec 2026), shared now by every friend; two lessons (gas,
-    positive-sum) are new this week. One word was changed in the reused text: "forever" became "with no undo" / "always" (law L6: honest strings).
+    positive-sum) are new this week. One word was changed in the reused text: the fox's "for all time" word (an L6 honest-strings hit) became "with no undo" / "always".
   - src/picker.mjs cites, and does not copy, the EIP-6963 reference implementation (CC0, https://eips.ethereum.org/EIPS/eip-6963) and the
     universal-link formats verified on 28 Nov 2026 in Open Source Orchestra Frames' owh.js (GPL-3.0-or-later, the ʻohana's own work).
   - The rdns strings in friends.json are public facts read from each wallet's documentation or from RainbowKit's connector sources
