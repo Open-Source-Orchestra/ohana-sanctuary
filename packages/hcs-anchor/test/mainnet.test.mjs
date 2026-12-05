@@ -13,6 +13,7 @@ import { DEFAULT_MEMO, createTopic, submitAnchor, resolveMaxFee } from '../src/a
 import { FEES_TINYCENTS, topicCreateTinycents, PREFLIGHT_EXIT, hbarOf, lookupAccount, parseMaxFee, preflight, readExchangeRate, submitTinycents, tinybarsAt, usdOf } from '../src/mainnet.mjs';
 import { keccak256Hex } from '../../gift-rail/src/keccak.mjs';
 import { RATE, accountBody, startAccountsMirror } from './helpers/mirror-accounts.mjs';
+import { createHcsAnchors } from '../src/adapter.mjs';
 
 const code = (c) => (e) => e instanceof AnchorError && e.code === c;
 const servers = [];
@@ -182,6 +183,16 @@ describe('a mainnet write: capped, and its payer resolved + checked on the mirro
     const before = m.requests.length;
     await createTopic({ network: 'testnet', operator: opOf(k, { accountId: '0.0.8201' }), sdk: fakeSdk(k), env: {}, mirrorBase: m.base });
     assert.equal(m.requests.length, before);
+  });
+});
+
+describe('the Reserve hook on mainnet', () => {
+  test('createHcsAnchors refuses a mainnet adapter without a fee cap AT CONSTRUCTION; with one, describe() shows it', () => {
+    assert.throws(() => createHcsAnchors({ ...MAINNET, topic: '0.0.4242' }), code('max_fee_required'));
+    const a = createHcsAnchors({ ...MAINNET, topic: '0.0.4242', maxFee: '0.02', submit: async () => ({ sequence: 1 }) });
+    assert.equal(a.describe().max_fee_hbar, '0.02');
+    assert.equal(a.describe().hashscan, 'https://hashscan.io/mainnet/topic/0.0.4242');
+    assert.ok(!('max_fee_hbar' in createHcsAnchors({ topic: '0.0.4242', env: {} }).describe()), 'testnet keeps the SDK default and the 5 Dec describe() shape when no cap is given');
   });
 });
 

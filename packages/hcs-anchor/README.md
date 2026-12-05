@@ -111,6 +111,8 @@ import { createHcsAnchors } from '../hcs-anchor/src/index.mjs';
 const reserve = createReserve({ ..., anchors: createHcsAnchors({ network: 'testnet', topic: '0.0.<topic>', operatorFile: '/path/to/operator.env' }) });
 ```
 
+On mainnet the adapter also needs `iMeanMainnet: true`, `OHANA_MAINNET=1` and `maxFee: '<HBAR>'` (the cap of each anchor) — it refuses at construction without them, so a misconfigured Reserve says so when it starts.
+
 After every receipt commit the Reserve calls `anchor(receipt)` → `{ network, topic, sequence, consensus_timestamp }` and records the outcome in the agent's entry; the public view shows `anchor: none | pending | anchored | failed` and `anchor_ref` (network, topic, sequence, consensus timestamp, receipt id). **A failure never blocks a receipt** — anchoring is evidence, not a gate; only an error *code* is recorded, never a message. The operator file is read lazily at the initial anchor call. The consensus timestamp is read back from the public mirror after the submit (it lags a few seconds); when it has not caught up the entry says `anchored` with the sequence and a `null` timestamp — never an invented time.
 
 ## Dependency
