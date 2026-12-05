@@ -12,8 +12,8 @@
       "source": "packages/ohana-family/family.json"
     },
     "data/friends.json": {
-      "sha256": "ade5585d9545a0fbfa37542abca8633616519540f6b386eebaf6e964253c007d",
-      "bytes": 9155,
+      "sha256": "72f2eb51c0197edbe7af22582da2a4d1b7ae9eec29f1759f64c188028886a09e",
+      "bytes": 9244,
       "source": "packages/wallet-friends/friends.json"
     },
     "data/lessons.json": {

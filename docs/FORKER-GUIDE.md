@@ -13,8 +13,7 @@ made in your name. If you have an AI agent that helps you, give it this page and
 * **A front door.** Your website, wearing an Open Source Orchestra frame: one `<script>` tag, a few small buttons that fold away, and a rule that none of them ever covers your words.
 * **An agent with a home.** An AI agent — a machine, and she says so — whose memory is an *encrypted capsule* that only your keys open. When nobody is talking to her she is at rest: nothing runs, nothing costs.
 * **A bell.** A plain loop that watches the chat of your door and wakes her only when a real visitor rings. Waiting costs no model tokens.
-* **A way to be paid.** Visitors can give from their own wallet on the chains your registry lists; agents can be offered a paid answer (that ask rail is off until you turn it on). The money goes from their wallet to yours — nobody in between holds it —
-  and only to the address **you** signed, never to ours.
+* **A way to be paid.** Visitors can give from their own wallet on the chains your registry lists; agents can be offered a paid answer (that ask rail is off until you turn it on). The money goes from their wallet to yours, and only to the address **you** signed, never to ours. On the USDC path the giver's wallet signs an EIP-3009 authorization that can pay only that address; the ʻohana's Base-lane Worker relays it to the facilitator and holds no funds (a relay can refuse or fail, never redirect). The plain-transfer path needs no relay.
 * **Optionally** a theater, a radio and a PIT manifest for the recordings of your room — public only with the yes of everyone in them.
 
 ## What you must hold — the keys

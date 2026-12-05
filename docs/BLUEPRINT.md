@@ -221,7 +221,7 @@ Honest model (what is true at the protocol level vs what is true in production):
 
 ## 8 · Open vs service — the line that makes it a company
 
-| **Open, free, copyleft** (what we have published stays open — copyleft cannot be revoked) | **Service we run — and charge for** |
+| **Open, free, copyleft** (what we have published stays open — copyleft cannot be revoked) | **Service we would run — and charge for** (designed; nothing is sold today) |
 |---|---|
 | Frames, hub, bell, door kit, gift rail, PIT, theater, radio | **Continuity assurance:** scheduled checkpoints, multi-backend replication, proof/renewal monitors, ciphertext checks on every capsule, **canary restore drills on our own synthetic capsules**, and restore drills on yours *run by your own agent or a key you choose to issue* (we cannot read your memory — see `spec/reserve-0.1.md` §9) |
 | Capsule format + CLI + reserve + adapters + conformance suite | **Managed edge:** hosted hubs + bells + frames CDN, abuse protection, status |
@@ -229,8 +229,8 @@ Honest model (what is true at the protocol level vs what is true in production):
 | Everything needed to self-host a full door + agent for $0 | **Teams/enterprise:** audit exports, roles, SLA, support (the code stays GPL-3.0-or-later / AGPL-3.0-or-later for everyone — no separate licence is sold) |
 | | **Public-good lane:** free Sanctuary for artists, teachers, community archives — funded by grants and the paid tiers |
 
-We sell **continuity, recovery assurance, and operations — never gigabytes, never data.** We never train on, sell, tokenize or read
-customer memory. (Company, pricing and capital plan: kept in the private KB, not in this repo.)
+We would sell **continuity, recovery assurance, and operations — never gigabytes, never data.** Nothing is sold today: no price, no running
+service — a design and an offer-to-be, not a shop. We would never train on, sell, tokenize or read customer memory. (Company, pricing and capital plan: kept in the private KB, not in this repo.)
 
 ## 9 · Laws
 

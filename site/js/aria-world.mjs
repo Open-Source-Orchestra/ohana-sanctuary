@@ -45,7 +45,7 @@ export function ariaFiles(today = '2026-11-28', who = ARIA) {
     `- ${who.lesson}`,
     who !== ARIA ? `- ${who.name} teaches: ${who.lesson}` : '- Visitors mostly ask how to give and who built the door.',
     who.personality ? `- ${who.name}, in one line: ${who.personality}` : '- Aria keeps her notes short.',
-    '- Gifts go straight from a visitor\'s wallet to the owner\'s own wallet; nobody in between holds anything.',
+    '- Gifts go from a visitor\'s wallet to the owner\'s own wallet, and can pay only that address; on the USDC path the wallet signs an EIP-3009 authorization and a relay of the ʻohana submits it to the facilitator, holding nothing.',
     '',
   ].join('\n'));
   put('project-packs/example.org/skills/welcome/skill.json', j({
