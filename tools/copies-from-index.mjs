@@ -14,10 +14,15 @@
 //                  → the PUBLIC layer; the driver uploads the tar with POST /bytes, so the read link is GET /bytes/{ref} (raw bytes, the tar as stored)
 //   swarm capsule  { written_at, network:'swarm', capsule_id, objects, bytes, copies:[{ path, reference, cid, bytes }], proofs, verified_from }
 //                  → a sealed capsule (its layer is YOURS to name: --capsule-layer synthetic|private-ciphertext); the reference shown is its signed header's
-//   filecoin       the same two shapes with `pieceCid` in place of `reference` (bundle) or in each copy (capsule) — the `filecoin` subcommand of the driver
-//                  is being written in its own lane tonight (5–6 Dec 2026); its chain comes from `chain` (mainnet|calibration) or `chain_id` (314|314159)
-//                  in the index, or from --filecoin-chain. Re-run this tool's tests against its first real index before it goes on the shelf.
-//   A `<index>.partial.json` (the driver's UNPROVEN leftovers of a failed run) is REFUSED, by name and by content: nothing unproven reaches the shelf.
+//   filecoin       `sanctuary-copy filecoin` (merged 5–6 Dec 2026) writes { written_at, network:'filecoin', chain, chain_id, sdk, what:'bundle'|'capsule', … }:
+//                  bundle  → pieceCid, sha256, bytes, files, manifest_sha256, proof:{ … }
+//                  capsule → capsule_id, objects, bytes, pieces_proven, min_copies, copies:[{ path, pieceCid, cid, bytes }], proofs:[{ path, pieceCid, … }], index
+//                  Every piece must carry the driver's OWN success proof (proveFilecoinPiece): piece_cid_recomputed true for the PieceCID named · sdk_download
+//                  'exact' (a fresh download by PieceCID = our sha-256) · proven_copies ≥ min_copies ≥ 1 provider copies served:true on a plain https GET.
+//                  A missing, empty or partial proof list is REFUSED (PAʻA round 2, L-H1: the first version compared the list with a number — backwards).
+//                  The chain: `chain` (mainnet|calibration) and `chain_id` (314|314159) must agree (and --filecoin-chain, when given).
+//   A `<index>.partial.json` / `.partial.<time>.json` (the driver's UNPROVEN leftovers: `pushed_references` | `pushed_pieces`, status UNPROVEN or IN PROGRESS)
+//   is REFUSED, by name and by content: nothing unproven reaches the shelf.
 // INPUT 2 — the hcs-anchor CLI's --json results (packages/hcs-anchor/bin/ohana-anchor.mjs), one object or an array per file:
 //   `anchor --json` (dry_run:false, status SUCCESS, a sequence) or `verify --json` (verdict ANCHORED). A dry run, any other verdict or a network
 //   other than mainnet/testnet is refused. An anchor belongs to the copy whose INDEX FILE it anchored (`ohana-anchor anchor --file <index.json> --kind copy`)
@@ -83,10 +88,26 @@ function filecoinChainOf(idx, flag) {
 }
 
 function refuseUnproven(file, idx) {
-  if (/\.partial\.json$/i.test(file.name)) throw new Refusal(`refused: ${file.name} is a .partial.json — the driver's UNPROVEN leftovers of a failed run; nothing unproven reaches the shelf`);
+  if (/\.partial(?:\.[^/]*)?\.json$/i.test(file.name)) throw new Refusal(`refused: ${file.name} is a .partial.json — the driver's UNPROVEN leftovers of a failed run; nothing unproven reaches the shelf`);
   if (!idx || typeof idx !== 'object' || Array.isArray(idx)) throw new Refusal(`refused: ${file.name} is not an index object`);
-  if (/UNPROVEN/i.test(String(idx.status ?? '')) || Object.hasOwn(idx, 'pushed_references') || Object.hasOwn(idx, 'error')) throw new Refusal(`refused: ${file.name} is marked UNPROVEN (a failed run) — nothing unproven reaches the shelf`);
+  if (/UNPROVEN|IN PROGRESS/i.test(String(idx.status ?? '')) || Object.hasOwn(idx, 'pushed_references') || Object.hasOwn(idx, 'pushed_pieces') || Object.hasOwn(idx, 'error')) throw new Refusal(`refused: ${file.name} is marked UNPROVEN (a failed run) — nothing unproven reaches the shelf`);
   if (!UTC.test(String(idx.written_at ?? ''))) throw new Refusal(`refused: ${file.name} has no written_at UTC time (the moment of its proof)`);
+}
+
+/**
+ * The driver's success rule for ONE Filecoin piece, read back from its own proof record (tools/sanctuary-copy.mjs proveFilecoinPiece returns it only on success):
+ * the PieceCID recomputed from our bytes is the one named · the SDK's download by PieceCID gave our sha-256 · at least min_copies (≥ 1) provider copies served our
+ * bytes on a plain https GET. Anything missing or less → refused.
+ */
+export function checkFilecoinProof(p, pieceCid, where, minCopies) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Refusal(`refused: ${where}: no proof for this piece`);
+  if (p.pieceCid !== pieceCid) throw new Refusal(`refused: ${where}: the proof names another PieceCID`);
+  if (p.piece_cid_recomputed !== true) throw new Refusal(`refused: ${where}: the PieceCID was not recomputed from our bytes`);
+  if (p.sdk_download !== 'exact' || !HEX64.test(String(p.sha256))) throw new Refusal(`refused: ${where}: no exact download by PieceCID`);
+  if (!posInt(p.min_copies) || (minCopies !== undefined && p.min_copies !== minCopies)) throw new Refusal(`refused: ${where}: min_copies not understood`);
+  const served = (Array.isArray(p.copies) ? p.copies : []).filter((c) => c && c.served === true && /^https:\/\//.test(String(c.retrievalUrl ?? '')));
+  if (!posInt(p.proven_copies) || p.proven_copies < p.min_copies || served.length !== p.proven_copies) throw new Refusal(`refused: ${where}: fewer than ${p.min_copies} provider copies served our bytes on a plain https GET`);
+  return p;
 }
 
 /** one driver index file → one copy entry (without its anchor) + the digests an anchor may name */
@@ -108,9 +129,24 @@ export function copyFromIndex(file, network, opts = {}) {
     if (!LAYERS_FOR_CAPSULES.includes(opts.capsuleLayer)) throw new Usage('--capsule-layer must be synthetic or private-ciphertext');
     const copies = Array.isArray(idx.copies) ? idx.copies : [];
     if (!posInt(idx.objects) || copies.length !== idx.objects || !posInt(idx.bytes)) throw new Refusal(`refused: ${file.name}: objects, bytes and the list of copies disagree`);
-    if (network === 'swarm' && idx.proofs !== idx.objects) throw new Refusal(`refused: ${file.name}: ${idx.proofs} proofs for ${idx.objects} objects — every object must be proven`);
-    if (idx.proofs !== undefined && idx.proofs !== idx.objects) throw new Refusal(`refused: ${file.name}: ${idx.proofs} proofs for ${idx.objects} objects — every object must be proven`);
     for (const c of copies) checkRef(c && c[refKey], `${file.name}: ${String(c && c.path).slice(0, 80)}`);
+    if (network === 'swarm') {
+      // the swarm driver counts its proofs (one confirmRetrievable per object, each an independent read)
+      if (typeof idx.proofs !== 'number' || idx.proofs !== idx.objects) throw new Refusal(`refused: ${file.name}: ${String(idx.proofs).slice(0, 12)} proofs for ${idx.objects} objects — every object must be proven`);
+    } else {
+      // the filecoin driver lists them: one proof record per piece, each meeting the success rule; nothing missing, nothing extra
+      if (idx.what !== 'capsule') throw new Refusal(`refused: ${file.name}: not a capsule index written by \`sanctuary-copy filecoin --capsule\``);
+      if (!posInt(idx.min_copies)) throw new Refusal(`refused: ${file.name}: no min_copies — the driver names how many provider copies had to serve each piece`);
+      const proofs = Array.isArray(idx.proofs) ? idx.proofs : [];
+      if (!proofs.length || proofs.length !== idx.objects || idx.pieces_proven !== idx.objects) throw new Refusal(`refused: ${file.name}: ${proofs.length} piece proofs for ${idx.objects} objects — every piece must be proven`);
+      const used = new Set();
+      for (const c of copies) {
+        const mine = proofs.filter((q) => q && typeof q.path === 'string' && q.path && c.path.endsWith(`/${q.path}`));
+        if (mine.length !== 1 || used.has(mine[0].path)) throw new Refusal(`refused: ${file.name}: not exactly one proof for ${String(c.path).slice(-60)}`);
+        used.add(mine[0].path);
+        checkFilecoinProof(mine[0], c.pieceCid, `${file.name}: ${mine[0].path}`, idx.min_copies);
+      }
+    }
     const header = copies.filter((c) => typeof c.path === 'string' && c.path.endsWith('/capsule.json'));
     if (header.length !== 1) throw new Refusal(`refused: ${file.name}: not exactly one signed header (capsule.json) among the copies`);
     entry.layer = opts.capsuleLayer; entry.ref = String(header[0][refKey]); entry.objects = idx.objects; entry.bytes = idx.bytes;
@@ -124,6 +160,10 @@ export function copyFromIndex(file, network, opts = {}) {
       const p = idx.proof;
       if (!p || p.retrievable !== true || p.reference !== entry.ref) throw new Refusal(`refused: ${file.name}: no independent read proof for this reference`);
       entry.checked_from = httpsOrigin(p.gateway, `${file.name}: proof.gateway`);
+    } else {
+      if (idx.what !== 'bundle') throw new Refusal(`refused: ${file.name}: not a bundle index written by \`sanctuary-copy filecoin --bundle\``);
+      const p = checkFilecoinProof(idx.proof, entry.ref, `${file.name}: proof`);
+      if (p.sha256 !== idx.sha256 || p.bytes !== idx.bytes) throw new Refusal(`refused: ${file.name}: the proof read back other bytes than the tar`);
     }
   }
   if (network === 'swarm') { entry.chain = swarmChainOf(entry.checked_from, opts.swarmChain); entry.read_via = 'bytes'; } // the driver uploads with POST /bytes (raw data, no manifest)
