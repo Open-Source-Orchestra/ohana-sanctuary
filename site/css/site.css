@@ -546,5 +546,7 @@ html[data-stage] .copy{font-size:1.2rem;padding:1rem 1.2rem}
 html[data-stage] .copy-what,html[data-stage] .copy-proof,html[data-stage] .copy-anchor,html[data-stage] .copy-note,html[data-stage] .copy-ref-v{font-size:1.12rem}
 html[data-stage] .copy-net,html[data-stage] .copy-chain,html[data-stage] .copy-layer{font-size:1.05rem}
 html[data-stage] .copies-machine{font-size:1rem}
+html[data-stage] .lib-copies.tour{box-shadow:0 0 0 4px #fffdf8,0 0 0 9px #ffa94d,0 0 34px 14px rgba(255,169,77,.6)}
+@media (max-width:520px){.lib-copies{margin:1rem .4rem 0;padding:.8rem .7rem .9rem}.copy{padding:.65rem .7rem}}
 @keyframes copies-glow{0%,100%{opacity:.25}50%{opacity:.8}}
 @media (prefers-reduced-motion:reduce){.lib-copies::before{animation:none!important}}

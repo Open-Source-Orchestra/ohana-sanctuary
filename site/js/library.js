@@ -69,8 +69,8 @@ export async function initLibrary() {
   const ids = members.map((m) => m.id);
   const stage = $('#library');
   const caption = $('#lib-caption');
-  const state = { friends: new Map(), grid: new Map(), order: [], chosen: null, tour: null, tourAt: -1, reduced: prefersReducedMotion() };
-  const entry = (key) => state.friends.get(key) || state.grid.get(key);
+  const state = { friends: new Map(), grid: new Map(), stops: new Map(), order: [], chosen: null, tour: null, tourAt: -1, reduced: prefersReducedMotion() };
+  const entry = (key) => state.friends.get(key) || state.grid.get(key) || state.stops.get(key);
 
   // ── the shelves: capsules alternate between public and private (no bias toward any one member — the order is the registry's own) ──
   const lists = { public: $('#shelf-public'), private: $('#shelf-private') };
@@ -90,6 +90,15 @@ export async function initLibrary() {
     state.order.push(id);
   });
   $('#lib-machine').textContent = `${ids.length ? 'The family on the shelves are ' : ''}${manifest.machine ? manifest.machine.replace(/^a drawing/, 'drawings') : MACHINE_LINE}. Every capsule is synthetic (L18); every character is a machine and says so (L7).`;
+
+  // ── 🌊 the network copies: when at least one PROVEN copy is listed, the stage tour stops on the strip right after the shelves (a highlight, never a move). Not as the first
+  //    stop: a load that jumps the projector half a page down makes the frames audit's own scroll back to the top outlast its probe (measured 5 Dec 2026, 390 px). ──
+  const cv = await copies; // already in flight since the top of initLibrary; never rejects
+  const strip = $('[data-ohana-copies]');
+  if (cv && cv.items.length && strip) {
+    state.stops.set('copies', { id: 'copies', f: { name: '🌊 Network copies', kind: 'the proof strip', personality: cv.line }, btn: strip, api: null, shelf: 'copies', where: 'under the shelves' });
+    state.order.push('copies');
+  }
 
   // ── the grid (#family): family.js mounted it; the tour walks its cards too. Taps there are the grid's own (wave, cheer, the crow's call). ──
   const gridEl = $('[data-ohana-family]');
@@ -149,7 +158,8 @@ export async function initLibrary() {
     const e = entry(state.order[state.tourAt]);
     e.btn.classList.add('tour');
     if (e.api) e.api.set('wave');
-    if (caption && !state.chosen) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `· ${e.f.kind} — ${e.where}. ${e.f.personality} ${e.shelf === 'family' ? 'Tap it there: it waves and cheers.' : 'Tap the capsule to wake it.'}`);
+    if (caption && !state.chosen && e.shelf === 'copies') caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `— ${e.f.personality}`);
+    else if (caption && !state.chosen) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `· ${e.f.kind} — ${e.where}. ${e.f.personality} ${e.shelf === 'family' ? 'Tap it there: it waves and cheers.' : 'Tap the capsule to wake it.'}`);
     const r = e.btn.getBoundingClientRect(); // the projector follows the tour only when the toured member is off screen (a scroll, never a moved element)
     if (r.bottom < 0 || r.top > innerHeight) e.btn.scrollIntoView({ behavior: state.reduced ? 'auto' : 'smooth', block: 'center' });
   }

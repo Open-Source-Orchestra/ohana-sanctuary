@@ -155,6 +155,19 @@ test('the strip lives on the shelf (in flow, inside the library room, before the
   for (const f of block.matchAll(/@keyframes ([a-z-]+)\{([\s\S]*?)\}\s*\n/g)) assert.ok([...f[2].matchAll(/([a-z-]+):/g)].every((m) => m[1] === 'opacity' || m[1] === 'transform'), f[1]);
 });
 
+test('the stage tour stops on the strip right after the shelves — only when at least one PROVEN copy is listed; a highlight, never a move', () => {
+  assert.match(lib, /const cv = await copies; \/\/ already in flight/);
+  const guard = /if \(cv && cv\.items\.length && strip\) \{([\s\S]*?)\n  \}/.exec(lib);
+  assert.ok(guard, 'the stop is added only for a non-empty proven list');
+  assert.match(guard[1], /state\.order\.push\('copies'\);/);
+  assert.doesNotMatch(lib, /state\.order\.unshift\(/, 'never the first stop: the projector does not jump half a page down at load');
+  assert.ok(lib.indexOf("state.order.push('copies')") < lib.indexOf('// ── the grid (#family)') && lib.indexOf("state.order.push('copies')") > lib.indexOf('state.order.push(id);'), 'after the shelves, before the grid cards join the tour');
+  assert.match(lib, /e\.shelf === 'copies'\) caption\.replaceChildren\(h\('strong', \{ text: `\$\{e\.f\.name\} ` \}\), `— \$\{e\.f\.personality\}`\)/, 'the caption reads the view\'s own line');
+  const block = css.slice(css.indexOf('/* 🌊 network copies'));
+  const tour = /html\[data-stage\] \.lib-copies\.tour\{([^}]*)\}/.exec(block);
+  assert.ok(tour && /^box-shadow:/.test(tour[1]) && !/transform|top|left|margin/.test(tour[1]), 'the toured strip glows in place');
+});
+
 test('honest words: no claim we cannot prove in the strip\'s strings; it says a copy is kept only while paid; machines say they are machines', () => {
   const strings = [...src.matchAll(/'([^'\n]{12,})'|`([^`\n]{12,})`/g)].map((m) => m[1] || m[2]).join('\n');
   assert.equal((strings.match(HONEST_RE) || []).length, 0, String(strings.match(HONEST_RE)));
