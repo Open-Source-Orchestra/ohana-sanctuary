@@ -500,3 +500,53 @@ html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
   .cap,.caps,.shelf,.cap::after{transition:none!important}
   .cap:hover,.cap:focus-visible,html[data-stage] .cap.tour,html[data-stage] .of-card.tour{transform:none}
 }
+
+/* 🌊 network copies (lane library-copies, 5–6 Dec 2026): a sea band under the shelves, in flow — never floating, nothing to fold (L9); links only (L10).
+   Mainnet wears solid teal, a testnet or calibration copy a dashed mango edge — the two never look alike. The glow is opacity only and rests under reduced motion. */
+.lib-copies{position:relative;z-index:1;margin:1.2rem 1rem 0;padding:1rem 1.1rem 1.1rem;border-radius:18px;background:linear-gradient(135deg,#e6fbf7,#fff1dc);border:3px solid #2a9d8f;box-shadow:0 0 0 4px #fffdf8,0 10px 30px -12px rgba(31,122,112,.55);color:#2a1f1a}
+.lib-copies::before{content:"";position:absolute;inset:-3px;border-radius:20px;box-shadow:0 0 22px 6px rgba(42,157,143,.45);opacity:.25;animation:copies-glow 7s ease-in-out infinite;pointer-events:none}
+@media (min-width:900px){.lib-copies{margin:1.4rem 2rem 0}}
+.copies-title{margin:0 0 .2rem;font-size:1.2rem;color:#1f7a70}
+.copies-sub{margin:0 0 .7rem;font-size:.9rem;color:#5b4f47;line-height:1.45}
+.copies-empty{margin:0;padding:.7rem .9rem;border-radius:12px;background:#fffdf8;border:2px dashed #2a9d8f;color:#2a1f1a;line-height:1.5}
+.copies-line{margin:0 0 .6rem;font-weight:700;color:#1f7a70}
+.copies-list{list-style:none;margin:0;padding:0;display:grid;gap:.8rem}
+@media (min-width:900px){.copies-list{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}}
+.copy{min-width:0;padding:.75rem .9rem;border-radius:14px;background:#fffdf8;border:2px solid #f2c49b;color:#2a1f1a;line-height:1.45}
+.copy.chain-mainnet{border-color:#2a9d8f;box-shadow:0 0 0 3px rgba(42,157,143,.18)}
+.copy.chain-testnet,.copy.chain-calibration{border:2px dashed #e08a2a}
+.copy p{margin:.25rem 0}
+.copy-badges{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.copy-net,.copy-chain,.copy-layer{display:inline-block;padding:.1rem .55rem;border-radius:999px;font-size:.85rem;font-weight:700}
+.net-swarm{background:#ffe08a;color:#2a1f1a}
+.net-filecoin{background:#cfe3ff;color:#123a6b}
+.copy-chain.chain-mainnet{background:#1f7a70;color:#fffdf8}
+.copy-chain.chain-testnet,.copy-chain.chain-calibration{background:#fff1dc;color:#8a4b00;border:1px dashed #e08a2a}
+.copy-layer{background:#f3e8ff;color:#4b2a7a}
+.copy-what{font-size:.9rem;color:#5b4f47}
+.copy-ref{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.copy-ref-k{font-size:.85rem;color:#5b4f47}
+.copy-ref-v{font-size:.9rem;padding:.05rem .4rem;border-radius:6px;background:#fff1dc;color:#2a1f1a;overflow-wrap:anywhere}
+.copy-btn{min-height:44px;min-width:44px;padding:.3rem .7rem;border-radius:10px;border:2px solid #2a9d8f;background:#fffdf8;color:#1f7a70;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
+.copy-btn:hover,.copy-btn:focus-visible{background:#e6fbf7}
+.copy-btn:focus-visible,.copy a:focus-visible{outline:3px solid #1f7a70;outline-offset:2px}
+.copy a{color:#0b5d55;font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.copy-note{font-size:.9rem;color:#4b2a7a}
+.copy-proof,.copy-anchor{font-size:.9rem}
+.copy-state{color:#1b7a3a}
+.anchor-testnet{padding:.2rem .5rem;border-radius:8px;background:#fff1dc;border:1px dashed #e08a2a}
+.anchor-testnet a{color:#8a4b00}
+.anchor-none{color:#5b4f47}
+.copies-left-out{margin:.6rem 0 0;font-size:.85rem;color:#8a4b00}
+.copies-machine{margin:.7rem 0 0;font-size:.82rem;color:#5b4f47;line-height:1.45}
+html[data-stage] .lib-copies{padding:1.3rem 1.5rem 1.4rem;border-width:4px}
+html[data-stage] .copies-title{font-size:1.8rem}
+html[data-stage] .copies-sub,html[data-stage] .copies-empty,html[data-stage] .copies-line{font-size:1.25rem}
+html[data-stage] .copy{font-size:1.2rem;padding:1rem 1.2rem}
+html[data-stage] .copy-what,html[data-stage] .copy-proof,html[data-stage] .copy-anchor,html[data-stage] .copy-note,html[data-stage] .copy-ref-v{font-size:1.12rem}
+html[data-stage] .copy-net,html[data-stage] .copy-chain,html[data-stage] .copy-layer{font-size:1.05rem}
+html[data-stage] .copies-machine{font-size:1rem}
+html[data-stage] .lib-copies.tour{box-shadow:0 0 0 4px #fffdf8,0 0 0 9px #ffa94d,0 0 34px 14px rgba(255,169,77,.6)}
+@media (max-width:520px){.lib-copies{margin:1rem .4rem 0;padding:.8rem .7rem .9rem}.copy{padding:.65rem .7rem}}
+@keyframes copies-glow{0%,100%{opacity:.25}50%{opacity:.8}}
+@media (prefers-reduced-motion:reduce){.lib-copies::before{animation:none!important}}
