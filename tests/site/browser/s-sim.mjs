@@ -253,4 +253,79 @@ export async function run(S) {
     const tooWide = await page.evaluate(() => [...document.querySelectorAll('#sim-root *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > document.documentElement.clientWidth + 1 && !e.closest('.steps, pre, .chat-log'); }).map((e) => e.tagName + '.' + e.className).slice(0, 5));
     assert(tooWide.length === 0, 'nothing in the simulator spills: ' + tooWide.join());
   });
+
+  // lane sim-name-fix (5 Dec 2026): the live page said "SANDBOX / ARIA" (and "Aria — or the character…" in the lede) with KuJo loaded. With a character
+  // tapped in the library (stage mode, as on the projector), no visible text or user-facing attribute in the simulator section may say Aria — at any of the
+  // eight steps — except a visitor's own typed words, which are shown exactly as typed. Then the default world (pick(null)) says Aria again.
+  const ariaOnScreen = (page) => page.evaluate(() => {
+    const RX = /\baria\b/i; const sec = document.querySelector('#simulator'); const out = [];
+    const tw = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) { const el = n.parentElement; if (el && RX.test(n.nodeValue) && !el.closest('.bubble.visitor') && el.checkVisibility({ checkVisibilityCSS: true })) out.push(n.nodeValue.trim().slice(0, 120)); }
+    for (const el of sec.querySelectorAll('[placeholder],[title],[aria-label],[alt]')) for (const a of ['placeholder', 'title', 'aria-label', 'alt']) { const v = el.getAttribute(a); if (v && RX.test(v) && !el.closest('.bubble.visitor')) out.push(`@${a}: ${v.slice(0, 120)}`); }
+    return out;
+  });
+  for (const vp of ['desktop', 'phone']) {
+    await scenario(`SIM with a character (${vp}, stage mode, KuJo tapped in the library): all eight steps name KuJo — the sandbox label, the steps, the lede, the log; no visible "Aria"; a visitor's words shown as typed; then the default world is Aria's again`, { vp, path: '/?stage=1', timeout: 240000 }, async ({ page }) => {
+      const sweep = async (where) => { const hits = await ariaOnScreen(page); assert(hits.length === 0, `${where}: "Aria" on screen with KuJo loaded: ${hits.join(' | ')}`); };
+      await page.evaluate(() => window.__osk.load('library'));
+      await page.locator('#library .cap[data-friend="kujo"]').click();
+      await wf(page, 'KuJo in the simulator', () => /^KuJo · /.test(document.querySelector('#sim-stage .who .nm')?.textContent || ''));
+      assert((await T(page, 'sandbox-name').innerText()).toUpperCase() === 'SANDBOX / KUJO', 'the runtime\'s sandbox is KuJo\'s: ' + await T(page, 'sandbox-name').innerText());
+      assert(/^KuJo — the character you tapped in the library — is a synthetic agent\./.test(await page.locator('#simulator .lede').first().innerText()), 'the lede names KuJo');
+      assert(/Meet KuJo/.test(await page.locator('#sim-root .steps').innerText()) && /Runtime — where KuJo thinks/.test(await page.locator('#sim-zones').innerText()), 'the steps and the runtime name KuJo');
+      await sweep('1 meet');
+      await T(page, 'next-2').click();
+      await T(page, 'teach-go').click();
+      await wf(page, 'KuJo noted the fact', () => /Noted/.test(document.querySelector('[data-testid="teach-out"]').textContent));
+      await T(page, 'teach-secret').click();
+      await wf(page, 'KuJo refused the secret', () => /credentials are not memory/.test(document.querySelector('[data-testid="teach-out"]').textContent));
+      await noSecretOnScreen(page, 'character step 2');
+      await sweep('2 teach');
+      await T(page, 'next-3').click(); await sweep('3 key');
+      await T(page, 'rk-saved').check(); await T(page, 'seal-go').click();
+      await page.waitForSelector('[data-testid="blocked-note"]'); await sweep('3 blocked');
+      await T(page, 'seal-exclude').click();
+      await page.waitForSelector('[data-testid="sealed"]');
+      await T(page, 'replicate-go').click();
+      await page.waitForSelector('[data-testid="replicate-result"]'); await sweep('3 sealed');
+      await T(page, 'next-4').click(); await sweep('4 approve');
+      await T(page, 'approve-reclaim').click();
+      await wf(page, 'KuJo is resting', () => /KuJo is resting/.test(document.querySelector('#sim-stage').textContent));
+      await sweep('4 resting');
+      await T(page, 'next-5').click(); await sweep('5 ring');
+      await page.locator('#sim-ask').fill('What is the house tea?');
+      await T(page, 'ask-send').click();
+      await wf(page, 'KuJo answered', () => document.querySelectorAll('[data-testid="chat-log"] .bubble.agent').length >= 1, undefined, 30000);
+      assert(/— KuJo · a machine \(AI agent\), answering from restored memory/.test(await text(page, '[data-testid="chat-log"]')), 'the honest marker names KuJo (L7)');
+      await sweep('5 answered');
+      // stage mode's tour (a step every 20 s) must not take the page out from under a human who picked a character: force a tour step now (⚙ off → on)
+      const y0 = await page.evaluate(() => scrollY);
+      await page.evaluate(() => { const l = window.__osk.library; l.setStage(false); l.setStage(true); });
+      await page.waitForTimeout(1500);
+      const stay = await page.evaluate(() => { const r = document.querySelector('[data-testid="chat-log"]').getBoundingClientRect(); return { y: scrollY, inView: r.bottom > 0 && r.top < innerHeight }; });
+      assert(stay.inView && Math.abs(stay.y - y0) < 4, `a tour step after a pick leaves the page where the visitor is: scrollY ${y0} → ${stay.y}, chat in view ${stay.inView}`);
+      const typed = 'Is Aria there? Tell her the tea is on me.';
+      await page.locator('#sim-ask').fill(typed);
+      await T(page, 'ask-send').click();
+      await wf(page, 'the second answer', () => document.querySelectorAll('[data-testid="chat-log"] .bubble.agent').length >= 2, undefined, 30000);
+      assert((await page.locator('[data-testid="chat-log"] .bubble.visitor').last().innerText()) === typed, 'the visitor\'s words are shown exactly as typed (the page rewrites only its own copy)');
+      await T(page, 'next-6').click(); await sweep('6');
+      await T(page, 'rest-again').click();
+      await page.waitForSelector('[data-testid="chain"] .receipt:nth-child(3)', { timeout: 30000 }); await sweep('6 rested');
+      await T(page, 'next-7').click();
+      await T(page, 'break-stranger').click();
+      await page.waitForSelector('[data-testid="break-result"]'); await sweep('7 break');
+      await T(page, 'next-8').click(); await sweep('8 home');
+      const key = await dl(page, () => T(page, 'dl-key').click());
+      assert(key.name === 'kujo-recovery-key.txt' && /recovery key for the SYNTHETIC agent KuJo/.test(readFileSync(key.path, 'utf8')) && !/\bAria\b/.test(readFileSync(key.path, 'utf8')), 'the key file names KuJo: ' + key.name);
+      const cap = await dl(page, () => T(page, 'dl-capsule').click());
+      const list = spawnSync('unzip', ['-Z1', cap.path], { encoding: 'utf8' }).stdout.trim().split('\n');
+      assert(cap.name === 'kujo-capsule.zip' && list.length > 3 && list.every((n) => n.startsWith('kujo-capsule-')), 'the capsule zip\'s folder is KuJo\'s: ' + list[0]);
+      // the default world (the simulator's own start, or a pick of nobody) is Aria's — and the lede reads as written
+      await page.evaluate(() => window.__osk.simulator.pick(null));
+      await page.waitForSelector('#sim-stage [data-testid="next-2"]');
+      assert(/^Meet Aria/.test(await page.locator('#sim-step-title').innerText()) && (await T(page, 'sandbox-name').innerText()).toUpperCase() === 'SANDBOX / ARIA', 'Aria\'s world: "Meet Aria", "SANDBOX / ARIA"');
+      assert(/^Aria — or the character you tapped in the library — is a synthetic agent\./.test(await page.locator('#simulator .lede').first().innerText()), 'the lede as written');
+    });
+  }
 }

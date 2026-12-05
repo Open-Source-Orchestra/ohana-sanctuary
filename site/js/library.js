@@ -47,7 +47,7 @@ export async function initLibrary() {
   const ids = members.map((m) => m.id);
   const stage = $('#library');
   const caption = $('#lib-caption');
-  const state = { friends: new Map(), grid: new Map(), order: [], chosen: null, tour: null, tourAt: -1, reduced: prefersReducedMotion() };
+  const state = { friends: new Map(), grid: new Map(), order: [], chosen: null, tour: null, tourAt: -1, reduced: prefersReducedMotion(), touched: 0 };
   const entry = (key) => state.friends.get(key) || state.grid.get(key);
 
   // ── the shelves: capsules alternate between public and private (no bias toward any one member — the order is the registry's own) ──
@@ -128,10 +128,12 @@ export async function initLibrary() {
     e.btn.classList.add('tour');
     if (e.api) e.api.set('wave');
     if (caption && !state.chosen) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `· ${e.f.kind} — ${e.where}. ${e.f.personality} ${e.shelf === 'family' ? 'Tap it there: it waves and cheers.' : 'Tap the capsule to wake it.'}`);
-    const r = e.btn.getBoundingClientRect(); // the projector follows the tour only when the toured member is off screen (a scroll, never a moved element)
-    if (r.bottom < 0 || r.top > innerHeight) e.btn.scrollIntoView({ behavior: state.reduced ? 'auto' : 'smooth', block: 'center' });
+    const r = e.btn.getBoundingClientRect(); // the projector follows the tour only when the toured member is off screen (a scroll, never a moved element) —
+    // and never under a human (lane sim-name-fix, 5 Dec 2026): once a character is picked, or within a minute of a touch, a key or a wheel, the page stays where they are
+    if (!state.chosen && Date.now() - state.touched > TOUR_MS * 3 && (r.bottom < 0 || r.top > innerHeight)) e.btn.scrollIntoView({ behavior: state.reduced ? 'auto' : 'smooth', block: 'center' });
   }
   toggle?.addEventListener('click', () => setStage(!document.documentElement.hasAttribute('data-stage')));
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(type, () => { state.touched = Date.now(); }, { passive: true, capture: true });
   if (new URLSearchParams(location.search).get('stage') === '1') setStage(true);
 
   const api = { pick, setStage, friends: () => [...state.friends.keys()], tour: () => [...state.order], chosen: () => state.chosen, touring: () => state.tour !== null, registry: manifest.schema || 'wallet-friends/0.1' };
