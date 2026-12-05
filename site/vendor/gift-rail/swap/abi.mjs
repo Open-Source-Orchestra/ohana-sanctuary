@@ -32,6 +32,9 @@ export const FLAG_ALLOW_REVERT = 0x80;
 export const SWAP_SIG = Object.freeze({
   execute: 'execute(bytes,bytes[],uint256)',
   quoteExactInputSingle: 'quoteExactInputSingle((address,address,uint256,uint24,uint160))',
+  // the same file, struct QuoteExactOutputSingleParams { tokenIn, tokenOut, amount, fee, sqrtPriceLimitX96 } → (amountIn, sqrtPriceX96After, initializedTicksCrossed, gasEstimate)
+  // (read again from https://raw.githubusercontent.com/Uniswap/v3-periphery/main/contracts/interfaces/IQuoterV2.sol on 5 Dec 2026 18:2xZ) — sizes a "$10" gift in ETH
+  quoteExactOutputSingle: 'quoteExactOutputSingle((address,address,uint256,uint24,uint160))',
 });
 
 const pad32 = (bytes) => { const out = new Uint8Array(Math.ceil(bytes.length / 32) * 32); out.set(bytes); return out; };
