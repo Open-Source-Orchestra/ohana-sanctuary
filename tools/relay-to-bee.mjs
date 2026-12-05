@@ -4,7 +4,8 @@
 // relay-to-bee — the OWNER-RUN payer funds our Bee node in one honest step: USDC on Base → a Relay deposit address → xBZZ (+ a little xDAI for gas) on Gnosis.
 // Written by machines of the ʻohana (HACK HOST 🏠, night of 5 Dec 2026); run on a person's "go". It is NOT run by the kit, by a test or by an agent on its own.
 //
-//   node tools/relay-to-bee.mjs quote  --amount-usdc 6 --recipient 0xBEE… --refund-to 0xPAYER… --out quote.json        (keyless: asks Relay, writes the quote)
+//   node tools/relay-to-bee.mjs quote  --amount-usdc 6 --recipient 0xBEE… --refund-to 0xPAYER… --out [private]   (keyless: asks Relay, writes the quote;
+//        --refund-to is REQUIRED and must be the payer's OWN address — `send` refuses any other; keep the quote file out of /shared)
 //   OHANA_MAINNET=1 OHANA_RELAY_KEY_FILE=/abs/0600-key-file OHANA_VIEM_DIR=/abs/dir-with-node_modules/viem \
 //     node tools/relay-to-bee.mjs send --quote-file quote.json --recipient 0xBEE… --max-usdc 6 --min-xbzz 40 --i-mean-mainnet
 //   node tools/relay-to-bee.mjs status --quote-file quote.json                                                          (keyless: Relay status + the recipient's balances)
@@ -15,8 +16,9 @@
 //   own address, EXACT_INPUT + a strict deposit address, amount ≤ --max-usdc ≤ the hard ceiling of 10 USDC, quote age ≤ 120 s, Relay's minimum out ≥ --min-xbzz,
 //   one deposit step with one item whose call is BYTE-IDENTICAL to the USDC transfer(depositAddress, amount) this file builds itself; 4. the payer's USDC and ETH
 //   on Base, the deposit address empty, gas and fee caps; 5. a "sent" marker next to the quote file (a quote is sent at most once); 6. sign (the owner's viem),
-//   7. broadcast, print the Base tx hash + BaseScan link, wait for the receipt; 8. poll Relay's /intents/status/v3 (bounded, 10 min); 9. read the recipient's xBZZ
-//   (balanceOf, 16 decimals) and xDAI on Gnosis from TWO RPCs.
+//   7. broadcast, print the Base tx hash + BaseScan link, wait for the receipt; 8. poll Relay's /intents/status/v3 (bounded, 10 min); 9. PROVE the fill: the recipient's
+//   xBZZ (balanceOf, 16 decimals) and xDAI are read on BOTH Gnosis RPCs before signing (baseline) and after; "done" only if, on BOTH, xBZZ rose by ≥ Relay's minimum AND
+//   xDAI rose — one RPC down is "unverified" (exit 5, never send again). Every fetch refuses redirects (redirect: 'error'): a 30x is refused before anything is signed.
 // Facts relied on (read 5 Dec 2026): POST https://api.relay.link/quote/v2 keeps x-api-key optional and supports useDepositAddress / strict / refundTo /
 // recoveryAddress / topupGas / topupGasAmount (docs.relay.link/references/api/get-quote-v2; a live keyless 200 at 18:43Z with `sunset: Tue, 23 Feb 2027`; v3 needs a
 // key: 401 UNAUTHORIZED_QUOTE); the deposit step's item is `{ to: USDC, data: 0xa9059cbb<depositAddress><amount>, value: "0", chainId: 8453 }` and its check is
@@ -47,7 +49,7 @@ const FLAGS = new Set(['--amount-usdc', '--recipient', '--refund-to', '--out', '
 const SECRET_FLAG = /^--?(?:key|private-key|privatekey|secret|seed|mnemonic|passphrase|password|token|wallet-key)(?:=|$)/i;
 const KEY_SHAPE = /^(?:0x)?[0-9a-fA-F]{64}$/;
 export const USAGE = [
-  'usage: node tools/relay-to-bee.mjs quote --amount-usdc N --recipient 0x… --refund-to 0x… --out FILE [--topup-usd 0.5]',
+  'usage: node tools/relay-to-bee.mjs quote --amount-usdc N --recipient 0xBEE… --refund-to 0xPAYER… --out FILE [--topup-usd 0.5]   (--refund-to REQUIRED: the payer\'s own address; keep FILE out of /shared)',
   '       OHANA_MAINNET=1 OHANA_RELAY_KEY_FILE=<abs 0600 file> OHANA_VIEM_DIR=<abs dir holding node_modules/viem> node tools/relay-to-bee.mjs send --quote-file FILE --recipient 0x… --max-usdc N --min-xbzz M --i-mean-mainnet',
   '       node tools/relay-to-bee.mjs status --quote-file FILE',
 ].join('\n');
@@ -167,7 +169,7 @@ export function validateQuote(q, { recipient, signer, maxUnits, minOutUnits, now
 /** a tiny JSON-RPC / HTTP client over the injected fetch (tests pass a loopback-only fetch) */
 function clients(fetchFn, endpoints) {
   const rpc = async (url, method, params) => {
-    const r = await fetchFn(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    const r = await fetchFn(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), redirect: 'error' });
     const j = await r.json();
     if (j.error) throw new RelayError(1, `${method} failed at ${new URL(url).host}: ${String(j.error.message ?? 'error').slice(0, 160)}`);
     return j.result;
@@ -175,21 +177,39 @@ function clients(fetchFn, endpoints) {
   const balanceOf = (url, token, who) => rpc(url, 'eth_call', [{ to: token, data: '0x70a08231' + lc(who).slice(2).padStart(64, '0') }, 'latest']).then((h) => BigInt(h === '0x' ? 0 : h));
   return {
     rpc, balanceOf,
-    relayQuote: async (body) => { const r = await fetchFn(`${endpoints.relay}/quote/v2`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new RelayError(1, `Relay quote refused (${r.status}): ${String(j.message ?? '').slice(0, 200)}`); return j; },
-    relayStatus: async (id) => { const r = await fetchFn(`${endpoints.relay}/intents/status/v3?requestId=${encodeURIComponent(id)}`); return r.json(); },
+    relayQuote: async (body) => { const r = await fetchFn(`${endpoints.relay}/quote/v2`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), redirect: 'error' }); const j = await r.json(); if (!r.ok) throw new RelayError(1, `Relay quote refused (${r.status}): ${String(j.message ?? '').slice(0, 200)}`); return j; },
+    relayStatus: async (id) => { const r = await fetchFn(`${endpoints.relay}/intents/status/v3?requestId=${encodeURIComponent(id)}`, { redirect: 'error' }); return r.json(); },
   };
 }
 
-async function readRecipient(c, endpoints, recipient, out) {
-  const seen = [];
+/** the recipient's xBZZ (16 decimals) and xDAI on EVERY Gnosis RPC — one record per RPC: { host, ok, xbzz, xdai } (a failed read is ok:false, never a zero) */
+async function readRecipient(c, endpoints, recipient, out, label) {
+  const recs = [];
   for (const url of endpoints.gnosis) {
+    const host = new URL(url).host;
     try {
-      const x = await c.balanceOf(url, PINS.xbzz, recipient); const d = BigInt(await c.rpc(url, 'eth_getBalance', [recipient, 'latest']));
-      seen.push(x); out(`  ${new URL(url).host}: ${formatUnits(x, 16)} xBZZ · ${formatUnits(d, 18)} xDAI at ${recipient}`);
-    } catch (e) { out(`  ${new URL(url).host}: could not read (${e.message})`); }
+      const xbzz = await c.balanceOf(url, PINS.xbzz, recipient); const xdai = BigInt(await c.rpc(url, 'eth_getBalance', [recipient, 'latest']));
+      recs.push({ host, ok: true, xbzz, xdai }); out(`  ${label} · ${host}: ${formatUnits(xbzz, 16)} xBZZ · ${formatUnits(xdai, 18)} xDAI at ${recipient}`);
+    } catch (e) { recs.push({ host, ok: false }); out(`  ${label} · ${host}: could not read (${e.message})`); }
   }
-  return seen;
+  return recs;
 }
+
+/** one RPC's verdict: the fill is proven there only if xBZZ ROSE by at least Relay's minimum AND xDAI ROSE (the gas top-up) since the baseline read before signing */
+export function verdictOne(b, a, minOut) {
+  if (!b?.ok || !a?.ok) return 'unverified';
+  if (a.xbzz - b.xbzz < minOut) return 'xbzz-short';
+  if (a.xdai - b.xdai <= 0n) return 'xdai-flat';
+  return 'proven';
+}
+/** "done" needs EVERY Gnosis RPC (at least two) to prove the fill; one RPC down is "unverified", never "done" */
+export function fillVerdict(before, after, minOut) {
+  if (!Array.isArray(before) || !Array.isArray(after) || before.length < 2 || after.length !== before.length) return 'unverified';
+  const verdicts = before.map((b, i) => verdictOne(b, after[i], minOut));
+  if (verdicts.every((x) => x === 'proven')) return 'proven';
+  return verdicts.find((x) => x !== 'proven');
+}
+export const PROOF_POLL = Object.freeze({ everyMs: 10_000, tries: 6 });
 
 /** main({ argv, env, fetch, load, out, now, sleep, endpoints }) → exit code. Nothing runs at import time. */
 export async function main({ argv = process.argv.slice(2), env = process.env, fetch: fetchFn = globalThis.fetch, load = loadViem, out = (s) => process.stdout.write(s + '\n'),
@@ -199,7 +219,8 @@ export async function main({ argv = process.argv.slice(2), env = process.env, fe
     if (cmd === 'help' || o.help) { out(USAGE); return 0; }
     const c = clients(fetchFn, endpoints);
     if (cmd === 'quote') {
-      if (!isAddr(o.recipient) || !isAddr(o.refundTo)) throw new RelayError(2, `--recipient and --refund-to must be 0x addresses\n${USAGE}`);
+      if (!isAddr(o.recipient)) throw new RelayError(2, `--recipient must be the Bee node's 0x address\n${USAGE}`);
+      if (!isAddr(o.refundTo)) throw new RelayError(2, `--refund-to is REQUIRED: the payer's OWN 0x address (the signer) — \`send\` refuses a quote whose refundTo is anyone else\n${USAGE}`);
       if (typeof o.out !== 'string') throw new RelayError(2, `--out FILE is required\n${USAGE}`);
       const amount = parseUnits(o.amountUsdc, 6, '--amount-usdc');
       if (amount <= 0n || amount > HARD_MAX_USDC) refuse('--amount-usdc must be more than 0 and at most 10 USDC');
@@ -227,7 +248,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env, fe
       const id = q.response?.requestId; const dep = q.response?.steps?.[0]?.depositAddress;
       const st = await c.relayStatus(id);
       out(`relay status ${st.status ?? '?'} · requestId ${id} · deposit ${dep} · https://basescan.org/address/${dep}#tokentxns`);
-      await readRecipient(c, endpoints, q.request?.recipient, out);
+      await readRecipient(c, endpoints, q.request?.recipient, out, 'now');
       return 0;
     }
     // ── send (the double lock was checked above, before the quote file was read) ──
@@ -259,6 +280,8 @@ export async function main({ argv = process.argv.slice(2), env = process.env, fe
     const maxFee = 2n * BigInt(block?.baseFeePerGas ?? '0x0') + prio;
     if (maxFee > MAX_FEE_CAP) refuse(`Base gas is above the 1 gwei cap (max fee ${maxFee} wei); wait and quote again`);
     if (eth < gas * maxFee) throw new RelayError(1, `the payer holds ${formatUnits(eth, 18)} ETH, less than the ${formatUnits(gas * maxFee, 18)} ETH of gas; nothing was signed`);
+    const before = await readRecipient(c, endpoints, o.recipient, out, 'baseline');
+    if (!before.every((r) => r.ok)) throw new RelayError(1, 'the Bee node cannot be read on BOTH Gnosis RPCs, so a fill could not be proven later; nothing was signed');
     const tx = { chainId: PINS.baseChainId, type: 'eip1559', nonce, to: PINS.usdc, data: v.data, value: 0n, gas, maxFeePerGas: maxFee, maxPriorityFeePerGas: prio };
     const signed = await account.signTransaction(tx);
     const hash = viem.keccak256(signed);
@@ -282,9 +305,15 @@ export async function main({ argv = process.argv.slice(2), env = process.env, fe
     out(`  relay status: ${st?.status ?? 'no answer'}`);
     if (st?.status === 'refund' || st?.status === 'failure') throw new RelayError(1, `Relay did not fill (status ${st.status}); a refund goes to refundTo ${signer} on Base minus gas — check its USDC on BaseScan`);
     if (st?.status !== 'success') throw new RelayError(5, `outcome unknown: Relay status is "${st?.status ?? 'no answer'}" after 10 min. Do NOT send again; run \`relay-to-bee status --quote-file …\` later`);
-    const seen = await readRecipient(c, endpoints, o.recipient, out);
-    if (!seen.some((x) => x >= v.minOut)) throw new RelayError(5, 'Relay says success but neither Gnosis RPC shows the minimum xBZZ yet; check again with `status` before doing anything else');
-    out('  done: the Bee node holds the xBZZ (and its xDAI for gas). Buy the batch with the node next.');
+    let verdict = 'unverified';
+    for (let k = 0; k < PROOF_POLL.tries; k++) {
+      const after = await readRecipient(c, endpoints, o.recipient, out, 'after');
+      verdict = fillVerdict(before, after, v.minOut);
+      if (verdict === 'proven') break;
+      await sleep(PROOF_POLL.everyMs);
+    }
+    if (verdict !== 'proven') throw new RelayError(5, `NOT proven (${verdict}): Relay says success, but BOTH Gnosis RPCs must show xBZZ up by ≥ ${formatUnits(v.minOut, 16)} AND xDAI up since the baseline. Do NOT send again; run \`status --quote-file …\` later`);
+    out(`  done (proven on ${endpoints.gnosis.length} Gnosis RPCs: xBZZ up by ≥ ${formatUnits(v.minOut, 16)}, xDAI up). Buy the batch with the node next.`);
     return 0;
   } catch (e) {
     if (e instanceof RelayError) { out(e.message); return e.exit; }

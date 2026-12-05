@@ -44,7 +44,8 @@ function fakeViemDir(root) {
 const decodeSigned = (raw) => JSON.parse(Buffer.from(raw.slice(4), 'hex').toString('utf8'));
 
 /** one fake world: Relay + Base + 2 Gnosis RPCs on one loopback server; unknown paths/methods fail closed */
-async function world({ tamper = (r) => r, statusSeq = ['waiting', 'pending', 'success'], usdc = 10_000_000n, eth = 10n ** 15n, sendError = null, payer = PAYER, viemDirOver = null } = {}) {
+async function world({ tamper = (r) => r, statusSeq = ['waiting', 'pending', 'success'], usdc = 10_000_000n, eth = 10n ** 15n, sendError = null, payer = PAYER, viemDirOver = null,
+  pre = { xbzz: 0n, xdai: 0n }, fill = { xbzz: 585_000_000_000_000_000n, xdai: 5n * 10n ** 17n }, downAfter = null, downAlways = null, staleRpc = null, redirect = {} } = {}) {
   const st = { quotes: [], sent: [], statusIdx: 0, mined: new Map(), filled: false };
   const rpcResult = (where, m, p) => {
     if (where === 'base') {
@@ -61,8 +62,10 @@ async function world({ tamper = (r) => r, statusSeq = ['waiting', 'pending', 'su
       if (m === 'eth_getTransactionReceipt') return st.mined.get(p[0]) ?? null;
     }
     if (where === 'gnosis1' || where === 'gnosis2') {
-      if (m === 'eth_call' && p[0].to.toLowerCase() === XBZZ) return '0x' + (st.filled ? 585_000_000_000_000_000n : 0n).toString(16);
-      if (m === 'eth_getBalance') return '0x' + (st.filled ? 5n * 10n ** 17n : 0n).toString(16);
+      if (downAlways === where || (downAfter === where && st.sent.length > 0)) throw new Error('this fake RPC is down');
+      const filled = st.filled && staleRpc !== where; // a stale RPC never shows the fill
+      if (m === 'eth_call' && p[0].to.toLowerCase() === XBZZ) return '0x' + (pre.xbzz + (filled ? fill.xbzz : 0n)).toString(16);
+      if (m === 'eth_getBalance') return '0x' + (pre.xdai + (filled ? fill.xdai : 0n)).toString(16);
     }
     throw new Error(`the fake ${where} does not know ${m}`);
   };
@@ -71,6 +74,10 @@ async function world({ tamper = (r) => r, statusSeq = ['waiting', 'pending', 'su
     req.on('end', () => {
       const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
       const u = new URL(req.url, 'http://x');
+      if (redirect.relay && u.pathname === '/relay/quote/v2') { res.writeHead(307, { location: '/relay2/quote/v2' }); return res.end(); }
+      if (redirect.base && u.pathname === '/base') { res.writeHead(307, { location: '/base2' }); return res.end(); }
+      if (u.pathname === '/relay2/quote/v2') u.pathname = '/relay/quote/v2';
+      if (u.pathname === '/base2') u.pathname = '/base';
       if (req.method === 'POST' && u.pathname === '/relay/quote/v2') {
         const q = JSON.parse(body); st.quotes.push(q);
         return send(200, tamper({ requestId: REQ_ID,
@@ -162,6 +169,7 @@ describe('relay-to-bee · send (fakes only)', () => {
     assert.equal(tx.nonce, 5); assert.equal(tx.gas, '62500'); assert.equal(tx.maxFeePerGas, String(2n * 10_000_000n + 1_000_000n));
     assert.match(r.text, /https:\/\/basescan\.org\/tx\/0x[0-9a-f]{64}/);
     assert.match(r.text, /58\.5 xBZZ · 0\.5 xDAI/);
+    assert.match(r.text, /done \(proven on 2 Gnosis RPCs/);
     assert.ok(existsSync(w.quoteFile + '.sent.json'));
     assert.ok(!r.text.includes(KEY.slice(2)), 'the key never appears in the output');
     await w.done();
@@ -228,6 +236,95 @@ describe('relay-to-bee · send (fakes only)', () => {
     await w2.quote(); const r2 = await w2.run(w2.sendArgs());
     assert.equal(r2.code, 1); assert.match(r2.text, /refundTo/);
     await w.done(); await w2.done();
+  });
+});
+
+describe('relay-to-bee · R1: "done" only when BOTH Gnosis RPCs prove the fill against the baseline read before signing', () => {
+  const HOSTILE = [
+    ['the node already held xBZZ and nothing arrived (Relay still says success)', { pre: { xbzz: 1_000_000_000_000_000_000n, xdai: 10n ** 18n }, fill: { xbzz: 0n, xdai: 0n } }, /NOT proven \(xbzz-short\)/],
+    ['xBZZ arrived but 0 xDAI after (no gas top-up)', { fill: { xbzz: 585_000_000_000_000_000n, xdai: 0n } }, /NOT proven \(xdai-flat\)/],
+    ['one Gnosis RPC down after the fill', { downAfter: 'gnosis2' }, /NOT proven \(unverified\)/],
+    ['the two Gnosis RPCs disagree (one never shows the fill)', { staleRpc: 'gnosis2' }, /NOT proven \(xbzz-short\)/],
+  ];
+  for (const [name, opts, why] of HOSTILE) {
+    it(`no "done" (exit 5, sent once, never again): ${name}`, async () => {
+      const w = await world(opts);
+      await w.quote(); const r = await w.run(w.sendArgs());
+      assert.equal(r.code, 5, r.text); assert.match(r.text, why); assert.doesNotMatch(r.text, /done \(/); assert.match(r.text, /Do NOT send again/);
+      assert.equal(w.st.sent.length, 1);
+      assert.equal((await w.run(w.sendArgs())).code, 3, 'the marker refuses a second send'); assert.equal(w.st.sent.length, 1);
+      await w.done();
+    });
+  }
+  it('a Gnosis RPC down BEFORE signing → exit 1, nothing signed (the fill could not be proven later)', async () => {
+    const w = await world({ downAlways: 'gnosis2' });
+    await w.quote(); const r = await w.run(w.sendArgs());
+    assert.equal(r.code, 1, r.text); assert.match(r.text, /BOTH Gnosis RPCs/); assert.equal(w.st.sent.length, 0); assert.equal(existsSync(w.quoteFile + '.sent.json'), false);
+    await w.done();
+  });
+  it('fillVerdict: proven only when every RPC (≥ 2) shows xBZZ up by ≥ min AND xDAI up', () => {
+    const ok = (xbzz, xdai) => ({ ok: true, xbzz, xdai });
+    assert.equal(tool.fillVerdict([ok(0n, 0n), ok(0n, 0n)], [ok(10n, 1n), ok(10n, 1n)], 10n), 'proven');
+    assert.equal(tool.fillVerdict([ok(0n, 0n)], [ok(10n, 1n)], 10n), 'unverified');
+    assert.equal(tool.fillVerdict([ok(5n, 0n), ok(5n, 0n)], [ok(14n, 1n), ok(15n, 1n)], 10n), 'xbzz-short');
+    assert.equal(tool.fillVerdict([ok(0n, 3n), ok(0n, 3n)], [ok(10n, 3n), ok(10n, 4n)], 10n), 'xdai-flat');
+    assert.equal(tool.fillVerdict([ok(0n, 0n), ok(0n, 0n)], [ok(10n, 1n), { ok: false }], 10n), 'unverified');
+  });
+});
+
+describe('relay-to-bee · redirects are refused before anything is signed', () => {
+  it('a 30x from the Relay API → quote fails, no quote file', async () => {
+    const w = await world({ redirect: { relay: true } });
+    const r = await w.quote();
+    assert.equal(r.code, 1, r.text); assert.equal(existsSync(w.quoteFile), false);
+    await w.done();
+  });
+  it('a 30x from the Base RPC → send fails before signing (nothing sent, no marker)', async () => {
+    const w = await world({ redirect: { base: true } });
+    assert.equal((await w.quote()).code, 0);
+    const r = await w.run(w.sendArgs());
+    assert.equal(r.code, 1, r.text); assert.equal(w.st.sent.length, 0); assert.equal(existsSync(w.quoteFile + '.sent.json'), false);
+    await w.done();
+  });
+  it('--refund-to missing → a usage error that says it is REQUIRED (the payer\'s own address)', async () => {
+    const w = await world();
+    const r = await w.run(['quote', '--amount-usdc', '6', '--recipient', BEE, '--out', w.quoteFile]);
+    assert.equal(r.code, 2); assert.match(r.text, /--refund-to is REQUIRED/); assert.equal(w.st.quotes.length, 0);
+    await w.done();
+  });
+});
+
+describe('relay-to-bee · R1 + redirect mutation twins', () => {
+  const T = [
+    ['xBZZ compared as a delta (not an absolute balance)', "if (a.xbzz - b.xbzz < minOut) return 'xbzz-short';", "if (a.xbzz < minOut) return 'xbzz-short';", { pre: { xbzz: 1_000_000_000_000_000_000n, xdai: 0n }, fill: { xbzz: 0n, xdai: 5n * 10n ** 17n } }],
+    ['xDAI must rise', "if (a.xdai - b.xdai <= 0n) return 'xdai-flat';", "if (false) return 'xdai-flat';", { fill: { xbzz: 585_000_000_000_000_000n, xdai: 0n } }],
+    ['EVERY RPC must prove it', "if (verdicts.every((x) => x === 'proven')) return 'proven';", "if (verdicts.some((x) => x === 'proven')) return 'proven';", { downAfter: 'gnosis2' }],
+  ];
+  for (const [name, from, to, opts] of T) {
+    it(`twin without "${name}" prints done where the real tool says NOT proven`, async () => {
+      const w = await world(opts); await w.quote();
+      const real = await w.run(w.sendArgs());
+      assert.equal(real.code, 5); assert.doesNotMatch(real.text, /done \(/);
+      const w2 = await world(opts); await w2.quote();
+      const mod = await twin(from, to);
+      const r = await w2.run(w2.sendArgs(), { mod });
+      assert.equal(r.code, 0, r.text); assert.match(r.text, /done \(/);
+      await w.done(); await w2.done();
+    });
+  }
+  it('twin without the baseline guard signs and sends while one Gnosis RPC is down', async () => {
+    const w = await world({ downAlways: 'gnosis2' }); await w.quote();
+    const mod = await twin("if (!before.every((r) => r.ok)) throw new RelayError(1,", 'if (false) throw new RelayError(1,');
+    await w.run(w.sendArgs(), { mod });
+    assert.equal(w.st.sent.length, 1);
+    await w.done();
+  });
+  it('twin that follows redirects on the RPC sends through a 30x', async () => {
+    const w = await world({ redirect: { base: true } }); await w.quote();
+    const mod = await twin("body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), redirect: 'error' });", "body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });");
+    const r = await w.run(w.sendArgs(), { mod });
+    assert.equal(w.st.sent.length, 1, r.text);
+    await w.done();
   });
 });
 

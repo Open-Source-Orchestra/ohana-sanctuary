@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "3f37c42884dbfc68fef6f5a45f14dbb88d1421c0",
+    "head": "421ea0a2c45a81f491c9e7a1f892592ec6cb1ad9",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
@@ -41,8 +41,19 @@
     ],
     "text_files": 1076,
     "binary_files": 46,
-    "findings": 0,
+    "findings": 1,
     "excused_by_allowlist": 189,
     "stale_allowlist_entries": 0
+  },
+  "history_export": {
+    "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
+    "redactions": [
+      {
+        "file": "tools/relay-to-bee.mjs",
+        "line": 7,
+        "rule": "private-path"
+      }
+    ],
+    "latest_scan_findings_after": 0
   }
 }
