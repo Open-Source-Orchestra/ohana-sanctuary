@@ -6,7 +6,7 @@
 
 | # | Field | Draft |
 |---|---|---|
-| 1 | **Project name** | ʻOhana Sanctuary |
+| 1 | **Project name** | SHAKA, the ʻOhana, and Open Source Orchestra |
 | 2 | **Tagline** | An agent is a soul, not a server — the reference fork for artists and their stewards. |
 | 3 | **Short description (≤ 150 words)** | see §A |
 | 4 | **Longer description** | see §B |
@@ -20,6 +20,8 @@
 | 12 | **Live demo link** (optional) | none offered unless he decides the staged preview may be shared (it is a capability URL; `AGENTIC-MARKETS.md` §8 row 9). |
 | 13 | **X / social** | his own handle, his own words; the ʻohana posts nothing for him. |
 | 14 | **Track** | Hack on Existing Project (continuity). Baseline tag `pre-event-baseline`; see §D. |
+
+**The title is Shaka's own** (his word, 5 Dec 2026, 16:01 UTC): *SHAKA, the ʻOhana, and Open Source Orchestra* — "SHAKA" in capitals and no "the" before Open Source Orchestra, as he wrote it; the ʻokina is the house spelling, and his plain *Ohana* is the fallback if the form refuses the ʻ. The kit inside keeps its name, **ʻOhana Sanctuary** (the repository, the README and §A); the title names who made it.
 
 ## A · Short description (≤ 150 words)
 
