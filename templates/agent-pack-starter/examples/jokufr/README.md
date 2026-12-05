@@ -2,7 +2,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
 # examples/jokufr — the fox steward JoKuFr 🦊🎸 (Agent Pack v0.1, an example)
 
-A second example pack beside Aria: **JoKuFr**, a fox steward who teaches a beginner what a seed phrase and a private key are — and whose defining act is to *refuse* them. Everything here is synthetic teaching material; the agent is a machine and its soul says so plainly.
+A second example pack beside Aria — and one friend in a family of wallet friends, not the centre of it (Shaka, 5 Dec 2026: no bias toward one wallet): **JoKuFr**, a fox steward who teaches a beginner what a seed phrase and a private key are — and whose defining act is to *refuse* them. Everything here is synthetic teaching material; the agent is a machine and its soul says so plainly.
 
     ohana agent adopt templates/agent-pack-starter/examples/jokufr -C my-door
 
