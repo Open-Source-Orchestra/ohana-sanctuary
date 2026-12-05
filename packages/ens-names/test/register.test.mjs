@@ -12,7 +12,7 @@ import { selector } from '../src/abi.mjs';
 // synthetic addresses with valid EIP-55 checksums (the test computes them from byte patterns; nobody's wallet)
 import { toChecksumAddress } from '../../gift-rail/src/address.mjs';
 const A = (b) => toChecksumAddress('0x' + b.repeat(20));
-const OWNER = A('11'); const AGENT = A('22'); const RESOLVER = A('33'); const SUBREG = A('44');
+const OWNER = A('a1'); const AGENT = A('b2'); const RESOLVER = A('c3'); const SUBREG = A('d4');   // letters inside, so that lower-case really differs from the checksum form
 const frag = (...p) => p.join('');
 
 /** An independent decoder: slices 32-byte words by hand (no shared code with src/abi.mjs). */
@@ -78,7 +78,7 @@ test('planSteward: create → address → records; every step value 0 on chain 1
   assert.match(txt, /Signer: the owner of example\.eth \(their wallet; this kit holds no key\)/);
   assert.match(txt, /Nothing is sent by this tool/);
   assert.match(txt, /Read the resolver again right before signing/);
-  assert.doesNotMatch(txt, /\bsent\b|broadcast|signed by the kit/);
+  assert.doesNotMatch(txt, /\b(?:was|were|has been|have been) (?:sent|signed|broadcast)\b|broadcast|signed by the kit/);
   for (const s of plan.steps) assert.match(txt, new RegExp('wallet check: ' + walletView(s).slice(0, 12).replace(/[()]/g, '\\$&')));
   // the records: agent-context (machine), agent-endpoint[web], description
   const texts = plan.steps.slice(2).map((s) => walletView(s));
@@ -114,7 +114,8 @@ test('L21 · nothing of the ʻohana in a fork\'s defaults: the default context n
 test('MUTATION twins: a setter encoded with a namehash where ENSv2 wants the DNS name, and a ttl word dropped, are caught by the by-hand decoder', () => {
   const t = setTextV2({ name: 'aria.example.eth', key: 'k', value: 'v', resolver: RESOLVER });
   const mutated = '0xc7279f88' + namehash('aria.example.eth').slice(2) + t.data.slice(74);   // a node where bytes should be
-  assert.notEqual(dynBytes(words(mutated).w, 0), dnsEncode('aria.example.eth'));
+  let got; try { got = dynBytes(words(mutated).w, 0); } catch { got = 'malformed (the by-hand decoder cannot even read it)'; }
+  assert.notEqual(got, dnsEncode('aria.example.eth'));
   const s = setSubnodeRecordV1({ name: 'aria.example.eth', agentOwner: AGENT, resolver: RESOLVER });
   const short = s.data.slice(0, -64);
   assert.notEqual(words(short).w.length, 5);

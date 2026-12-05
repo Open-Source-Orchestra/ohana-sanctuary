@@ -34,7 +34,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const verdicts = [];
   for (const name of (names.length ? names : RECORDED_NAMES)) {
     const r = await resolveSteward(name, { transport });
-    verdicts.push({ name, verdict: r.verdict, status: r.status || null, blocks: r.rpcs.map((x) => x.block) });
+    verdicts.push({ node: r.node, verdict: r.verdict, status: r.status || null, blocks: r.rpcs.map((x) => x.block) });   // by node: the fixture names no name in clear
     console.log(describeResolution(r) + '\n');
   }
   store.verdicts_at_recording = verdicts;

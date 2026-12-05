@@ -66,19 +66,19 @@ test('agent name: refused without owner.ens (the kit names no owner for you); wi
 
 test('agent name --resolver: the UNSIGNED wallet plan is printed as a dry run (create · setAddr · agent-context · agent-endpoint[web]); keys in argv are refused (L2)', async (t) => {
   const dir = await door(t, 'aria', 'example.eth');
-  const r = await cli(['agent', 'name', 'aria', '-C', dir, '--dry-run', '--resolver', A('33'), '--agent-addr', A('22')]);
+  const r = await cli(['agent', 'name', 'aria', '-C', dir, '--dry-run', '--resolver', A('c3'), '--agent-addr', A('b2')]);
   assert.equal(r.code, 0, r.err + r.out);
   assert.match(r.out, /DRY RUN — 4 unsigned transaction\(s\) for aria\.example\.eth \(chain 1, path v1\)\. Nothing is sent by this tool\./);
   assert.match(r.out, /Signer: the owner of example\.eth \(their wallet; this kit holds no key\)/);
   assert.match(r.out, /setSubnodeRecord\(node 0x/); assert.match(r.out, /setAddr\(node 0x/); assert.match(r.out, /"agent-context", "aria is an AI agent — a machine, and it says so/); assert.match(r.out, /"agent-endpoint\[web\]", "https:\/\/alex\.example\.org"/);
-  assert.doesNotMatch(r.out, /\bsent\b|broadcast/);
-  const noOwner = await cli(['agent', 'name', 'aria', '-C', dir, '--dry-run', '--resolver', A('33')]);
+  assert.doesNotMatch(r.out, /\b(?:was|were|has been|have been) (?:sent|signed|broadcast)\b|broadcast/);
+  const noOwner = await cli(['agent', 'name', 'aria', '-C', dir, '--dry-run', '--resolver', A('c3')]);
   assert.equal(noOwner.code, 2); assert.match(noOwner.err, /--agent-owner/);
-  const lower = await cli(['agent', 'name', 'aria', '-C', dir, '--dry-run', '--resolver', A('33').toLowerCase(), '--agent-addr', A('22')]);
+  const lower = await cli(['agent', 'name', 'aria', '-C', dir, '--dry-run', '--resolver', A('c3').toLowerCase(), '--agent-addr', A('b2')]);
   assert.equal(lower.code, 2); assert.match(lower.err, /EIP-55/);
   const key = await cli(['agent', 'name', 'aria', '-C', dir, '--private-key', 'x']);
   assert.equal(key.code, 3); assert.match(key.err, /law L2/);
-  const v2 = await cli(['agent', 'name', 'aria', '-C', dir, '--dry-run', '--v2', '--resolver', A('33'), '--agent-addr', A('22'), '--subregistry', A('44'), '--role-bitmap', '1', '--expiry', '1900000000']);
+  const v2 = await cli(['agent', 'name', 'aria', '-C', dir, '--dry-run', '--v2', '--resolver', A('c3'), '--agent-addr', A('b2'), '--subregistry', A('d4'), '--role-bitmap', '1', '--expiry', '1900000000']);
   assert.equal(v2.code, 0, v2.err + v2.out); assert.match(v2.out, /path v2/); assert.match(v2.out, /register\(label "aria"/); assert.match(v2.out, /setText\(name aria\.example\.eth/);
 });
 
