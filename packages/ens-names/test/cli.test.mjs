@@ -34,3 +34,17 @@ test('plan --records-only: one unsigned multicall to the given resolver, value 0
   const plan = JSON.parse(j.out);
   assert.equal(plan.steps.length, 1); assert.equal(plan.steps[0].value, '0x0'); assert.equal(plan.inner.length, 2);   // address + the default agent-context
 });
+
+test('resolve --expect-addr / --expect-text: "agree" on an EMPTY name is not proof of a write — exit 1 unless both RPCs agree on the expected values (offline, recorded fixture)', async () => {
+  const fx = JSON.parse(await import('node:fs').then((fs) => fs.readFileSync(FIX, 'utf8')));
+  const plain = await run(['resolve', 'vitalik.eth', '--fixtures', FIX, '--json']);
+  assert.equal(plain.code, 0, 'the recorded fixture must hold the vitalik.eth control answer (no silent skip)');
+  const r = JSON.parse(plain.out);
+  assert.ok(r.addr, 'the recorded control resolves');
+  assert.equal((await run(['resolve', 'vitalik.eth', '--fixtures', FIX, '--expect-addr', r.addr])).code, 0);
+  const wrong = await run(['resolve', 'vitalik.eth', '--fixtures', FIX, '--expect-addr', '0x' + '00'.repeat(19) + '01']);
+  assert.equal(wrong.code, 1); assert.match(wrong.err, /NOT on the expected values: addr is/);
+  const txt = await run(['resolve', 'vitalik.eth', '--fixtures', FIX, '--expect-text', 'description=surely not this']);
+  assert.equal(txt.code, 1);
+  assert.ok(fx.spec);
+});

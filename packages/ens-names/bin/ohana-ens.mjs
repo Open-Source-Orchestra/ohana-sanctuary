@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // ohana-ens — resolve a steward's name on two RPCs that must agree · plan the unsigned calldata the owner's wallet signs (always a dry run).
-//   ohana-ens resolve <name> [--keys k1,k2] [--rpc URL --rpc URL] [--fixtures FILE] [--json]
+//   ohana-ens resolve <name> [--keys k1,k2] [--rpc URL --rpc URL] [--fixtures FILE] [--json] [--expect-addr 0x… --expect-text key=value…]
 //   ohana-ens plan <agent>.<owner>.eth --resolver 0x… [--agent-addr 0x…] [--agent-owner 0x…] [--web https://…] [--text key=value]… [--v2 --subregistry 0x… --role-bitmap N --expiry UNIX] [--no-create] [--json]
 //   ohana-ens plan <agent>.<owner>.eth --records-only --resolver 0x… [--agent-addr 0x… [--default-evm]] [--web URL] [--text key=value]…   (ENSv2, no token: ONE multicall on the owner's resolver)
 // Exit codes: 0 ok · 1 the RPCs disagree or are unavailable (refused) · 2 usage · 3 refused by a law (a key-looking argument).
@@ -17,7 +17,7 @@ import { DEFAULT_RPCS, DEFAULT_KEYS } from '../src/contracts.mjs';
 const SECRETISH = /(?:^|-)(?:key|keys|passphrase|password|passwd|secret|token|mnemonic|seed|privkey|private-key|api-key|apikey|auth)(?:-|$)/i;
 const KEYLIKE = /^(?:0x)?[0-9a-fA-F]{64}$|^(?:[a-z]+ ){11,23}[a-z]+$/;
 const HELP = `ohana-ens — every steward has a name (ENS), read on two RPCs that must agree; the owner's wallet writes.
-  ohana-ens resolve <name> [--keys k1,k2] [--rpc URL --rpc URL] [--fixtures FILE] [--json]
+  ohana-ens resolve <name> [--keys k1,k2] [--rpc URL --rpc URL] [--fixtures FILE] [--json] [--expect-addr 0x… --expect-text key=value…]   (exit 1 unless both agree on those values)
   ohana-ens plan <agent>.<owner>.eth --resolver 0x… [--agent-addr 0x…] [--agent-owner 0x…] [--web URL] [--text key=value]… [--v2 --subregistry 0x… --role-bitmap N --expiry UNIX] [--no-create] [--json]
   ohana-ens plan <agent>.<owner>.eth --records-only --resolver 0x… [--agent-addr 0x… [--default-evm]] [--web URL] [--text key=value]… [--json]   (ENSv2, no token: one multicall)
   exit 0 ok · 1 refused (RPCs disagree / unavailable) · 2 usage · 3 a key-looking argument (never accepted)
@@ -55,7 +55,7 @@ export async function main(argv, out = (s) => process.stdout.write(s + '\n'), er
     const [cmd, ...rest] = argv;
     if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') { out(HELP); return cmd ? 0 : 2; }
     if (cmd === 'resolve') {
-      const f = parse(rest, ['json', 'help'], ['keys', 'fixtures'], ['rpc']);
+      const f = parse(rest, ['json', 'help'], ['keys', 'fixtures', 'expect-addr'], ['rpc', 'expect-text']);
       if (f.help) { out(HELP); return 0; }
       if (f._.length !== 1) throw new Usage('resolve takes exactly one name');
       const keys = f.keys ? f.keys.split(',').map((s) => s.trim()).filter(Boolean) : [...DEFAULT_KEYS];
@@ -63,7 +63,14 @@ export async function main(argv, out = (s) => process.stdout.write(s + '\n'), er
       const transport = f.fixtures ? fixtureTransport(JSON.parse(readFileSync(f.fixtures, 'utf8'))) : liveTransport();
       const r = await resolveSteward(f._[0], { transport, rpcs, keys });
       out(f.json ? JSON.stringify(r, null, 2) : describeResolution(r));
-      return r.verdict === 'agree' ? 0 : 1;
+      if (r.verdict !== 'agree') return 1;
+      // --expect-addr / --expect-text key=value: after a write, "agree" alone is not the proof (an empty name agrees too) — the values must be the ones written
+      const miss = [];
+      if (f['expect-addr'] && String(r.addr || '').toLowerCase() !== String(f['expect-addr']).toLowerCase()) miss.push('addr is ' + (r.addr || '(none)') + ', expected ' + f['expect-addr']);
+      for (const t of f['expect-text'] || []) { const i = t.indexOf('='); if (i <= 0) throw new Usage('--expect-text takes key=value'); const k = t.slice(0, i); if (!keys.includes(k)) throw new Usage('--expect-text ' + k + ' needs the key in --keys'); if ((r.texts || {})[k] !== t.slice(i + 1)) miss.push('text ' + k + ' is ' + JSON.stringify((r.texts || {})[k] ?? null)); }
+      if (miss.length) { err('ohana-ens: both RPCs agree, but NOT on the expected values: ' + miss.join(' · ')); return 1; }
+      if (f['expect-addr'] || f['expect-text']) out('  expected values: all present on both RPCs');
+      return 0;
     }
     if (cmd === 'plan') {
       const f = parse(rest, ['json', 'help', 'v2', 'no-create', 'records-only', 'default-evm'], ['resolver', 'agent-addr', 'agent-owner', 'web', 'subregistry', 'role-bitmap', 'expiry'], ['text']);
