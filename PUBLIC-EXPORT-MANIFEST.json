@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "5b78e606379b106b4103a7a988121351b3446879",
+    "head": "42e970308524b5e3c46540cf5580fa8d82be9d0f",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
@@ -41,19 +41,8 @@
     ],
     "text_files": 955,
     "binary_files": 46,
-    "findings": 1,
+    "findings": 0,
     "excused_by_allowlist": 182,
     "stale_allowlist_entries": 0
-  },
-  "history_export": {
-    "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
-    "redactions": [
-      {
-        "file": "tools/public-scan-allow.json",
-        "line": 118,
-        "rule": "email"
-      }
-    ],
-    "latest_scan_findings_after": 0
   }
 }

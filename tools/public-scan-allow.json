@@ -115,7 +115,7 @@
       "match": [
         "0.0.11345896@"
       ],
-      "why": "a Hedera transaction id has the shape [private] and looks like an e-mail address to the scanner; this is the public testnet operator account of the live anchors (visible on HashScan), not a mailbox. (This file names the token itself, so it is in its own list, like the private-path entry above.)"
+      "why": "a Hedera transaction id is the payer account, an at-sign, then seconds and nanoseconds, which looks like an e-mail address to the scanner; this is the public testnet operator account of the live anchors (visible on HashScan), not a mailbox — and this file names the token itself, so it is in its own list, like the private-path entry above."
     },
     {
       "rule": "secret",
