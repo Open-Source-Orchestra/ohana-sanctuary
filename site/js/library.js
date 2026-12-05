@@ -24,6 +24,9 @@ import { characterFrom } from './aria-world.mjs';
 import { membersOf, shelfOf } from './library-registry.mjs';
 import { COPIES, copiesView, renderCopies } from './copies.mjs';
 
+// the caption's names wear an explicit dark ink INLINE: the global strong{color:#fbf7ff} is near-white on the cream caption (seen live, 5 Dec 2026), and an inline ink
+// holds even while a browser still has an older site.css
+const INK = 'color:#2a1f1a';
 export const TOUR_MS = 20000; // stage mode: the highlight walks the shelves, then the grid, every 20 s (a timer, not a frame loop)
 export const REGISTRY = 'data/family.json';
 const MACHINE_LINE = 'drawings made by machines of the ʻohana'; // L7 — the same words the family registry carries (`machine`)
@@ -119,7 +122,7 @@ export async function initLibrary() {
     for (const x of state.friends.values()) { x.btn.classList.toggle('chosen', x.id === id); x.btn.setAttribute('aria-pressed', x.id === id ? 'true' : 'false'); }
     state.chosen = id;
     if (e.api) e.api.cheer(2400);
-    if (caption) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `is in the simulator below — awake, a machine. ${e.f.personality} Walk the steps: seal its memory, let the runtime go dark, ring the bell, and it wakes and answers as itself.`);
+    if (caption) caption.replaceChildren(h('strong', { text: `${e.f.name} `, style: INK }), `is in the simulator below — awake, a machine. ${e.f.personality} Walk the steps: seal its memory, let the runtime go dark, ring the bell, and it wakes and answers as itself.`);
     if (e.f.call && F && caption) F.speak(caption, id, { inline: true, owner: e.btn }); // KAAAK: his canon call, in flow under the shelves (covers no words), one voice on the page
     const api = await window.__osk.load('simulator');
     const info = await api.pick(ch);
@@ -158,8 +161,8 @@ export async function initLibrary() {
     const e = entry(state.order[state.tourAt]);
     e.btn.classList.add('tour');
     if (e.api) e.api.set('wave');
-    if (caption && !state.chosen && e.shelf === 'copies') caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `— ${e.f.personality}`);
-    else if (caption && !state.chosen) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `· ${e.f.kind} — ${e.where}. ${e.f.personality} ${e.shelf === 'family' ? 'Tap it there: it waves and cheers.' : 'Tap the capsule to wake it.'}`);
+    if (caption && !state.chosen && e.shelf === 'copies') caption.replaceChildren(h('strong', { text: `${e.f.name} `, style: INK }), `— ${e.f.personality}`);
+    else if (caption && !state.chosen) caption.replaceChildren(h('strong', { text: `${e.f.name} `, style: INK }), `· ${e.f.kind} — ${e.where}. ${e.f.personality} ${e.shelf === 'family' ? 'Tap it there: it waves and cheers.' : 'Tap the capsule to wake it.'}`);
     const r = e.btn.getBoundingClientRect(); // the projector follows the tour only when the toured member is off screen (a scroll, never a moved element) —
     // and never under a human (lane sim-name-fix, 5 Dec 2026): once a character is picked, or within a minute of a touch, a key or a wheel, the page stays where they are
     if (!state.chosen && Date.now() - state.touched > TOUR_MS * 3 && (r.bottom < 0 || r.top > innerHeight)) e.btn.scrollIntoView({ behavior: state.reduced ? 'auto' : 'smooth', block: 'center' });

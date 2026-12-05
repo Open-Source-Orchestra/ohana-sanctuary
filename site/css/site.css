@@ -506,7 +506,8 @@ html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
 .lib-copies{position:relative;z-index:1;margin:1.2rem 1rem 0;padding:1rem 1.1rem 1.1rem;border-radius:18px;background:linear-gradient(135deg,#e6fbf7,#fff1dc);border:3px solid #2a9d8f;box-shadow:0 0 0 4px #fffdf8,0 10px 30px -12px rgba(31,122,112,.55);color:#2a1f1a}
 .lib-copies::before{content:"";position:absolute;inset:-3px;border-radius:20px;box-shadow:0 0 22px 6px rgba(42,157,143,.45);opacity:.25;animation:copies-glow 7s ease-in-out infinite;pointer-events:none}
 @media (min-width:900px){.lib-copies{margin:1.4rem 2rem 0}}
-.copies-title{margin:0 0 .2rem;font-size:1.2rem;color:#1f7a70}
+.lib-copies .copies-title{margin:0 0 .2rem;font-size:1.2rem;color:#1f7a70}
+.lib-caption strong{color:#2a1f1a}
 .copies-sub{margin:0 0 .7rem;font-size:.9rem;color:#5b4f47;line-height:1.45}
 .copies-empty{margin:0;padding:.7rem .9rem;border-radius:12px;background:#fffdf8;border:2px dashed #2a9d8f;color:#2a1f1a;line-height:1.5}
 .copies-line{margin:0 0 .6rem;font-weight:700;color:#1f7a70}
@@ -540,7 +541,7 @@ html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
 .copies-left-out{margin:.6rem 0 0;font-size:.85rem;color:#8a4b00}
 .copies-machine{margin:.7rem 0 0;font-size:.82rem;color:#5b4f47;line-height:1.45}
 html[data-stage] .lib-copies{padding:1.3rem 1.5rem 1.4rem;border-width:4px}
-html[data-stage] .copies-title{font-size:1.8rem}
+html[data-stage] .lib-copies .copies-title{font-size:1.8rem}
 html[data-stage] .copies-sub,html[data-stage] .copies-empty,html[data-stage] .copies-line{font-size:1.25rem}
 html[data-stage] .copy{font-size:1.2rem;padding:1rem 1.2rem}
 html[data-stage] .copy-what,html[data-stage] .copy-proof,html[data-stage] .copy-anchor,html[data-stage] .copy-note,html[data-stage] .copy-ref-v{font-size:1.12rem}

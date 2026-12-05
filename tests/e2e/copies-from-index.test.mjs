@@ -9,12 +9,16 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, chmodSync, existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildCopies, copyFromIndex, anchorFrom } from '../../tools/copies-from-index.mjs';
+import { main as driverMain } from '../../tools/sanctuary-copy.mjs';
+import { makeSyntheticAgent } from '../../tools/synthetic-agent.mjs';
+import { signFilecoinConsent } from '../../packages/reserve/src/adapters/storage-filecoin.mjs';
+import { startFakeSynapse } from '../../packages/reserve/test/helpers/fake-synapse.mjs';
 import { copiesView } from '../../site/js/copies.mjs';
 import { writeFixtures, indexText, sha, swarmBundleIndex, swarmCapsuleIndex, filecoinCapsuleIndex, anchorResult, verifyResult, GATEWAY } from '../lib/copies-fixtures.mjs';
 import { buildBundle, verifyBundleTar, signBundleConsent, bundleToSwarm, capsuleToSwarm, LAYER_MARKER } from '../../tools/sanctuary-copy.mjs';
@@ -52,9 +56,28 @@ describe('merge: indexes + anchors → copies.json, deterministic, shown by the 
     const v = copiesView(text);
     assert.deepEqual([v.items.length, v.hidden], [3, 0], 'the page shows every copy the tool writes');
     const chk = run('--swarm-index', f.swarmBundle, '--swarm-index', f.swarmCapsule, '--filecoin-index', f.filecoinCapsule, '--anchors', f.anchorMainnet, '--anchors', f.verifyTestnet, '--capsule-layer', 'synthetic', '--check', join(d, 'a.json'));
-    assert.equal(chk.status, 0, chk.stdout); assert.match(chk.stdout, /is current/);
+    assert.equal(chk.status, 0, chk.stdout); assert.match(chk.stdout, /a\.json is current/);
     const stale = run('--swarm-index', f.swarmBundle, '--capsule-layer', 'synthetic', '--check', join(d, 'a.json'));
     assert.equal(stale.status, 1); assert.match(stale.stdout, /STALE/);
+  });
+
+  test('--html writes the SAME list as the static block of index.html (first paint + no-script fallback); --check compares both; a page without the block is refused', () => {
+    const d = tmp(); const f = writeFixtures(d); const page = join(d, 'index.html');
+    writeFileSync(page, readFileSync(join(ROOT, 'site', 'index.html')));
+    const args = ['--swarm-index', f.swarmBundle, '--swarm-index', f.swarmCapsule, '--filecoin-index', f.filecoinCapsule, '--anchors', f.anchorMainnet, '--capsule-layer', 'synthetic'];
+    const w = run(...args, '--out', join(d, 'c.json'), '--html', page);
+    assert.equal(w.status, 0, w.stderr);
+    const html = readFileSync(page, 'utf8');
+    const still = html.slice(html.indexOf('<!-- ohana:copies:start -->'), html.indexOf('<!-- ohana:copies:end -->'));
+    assert.equal((still.match(/<li class="copy /g) || []).length, 3, 'the three proven copies, before any script runs');
+    assert.doesNotMatch(still, /No network copy yet/, 'never a stale "no copy yet" beside a proven list');
+    assert.equal(html.replace(still, ''), readFileSync(join(ROOT, 'site', 'index.html'), 'utf8').replace(/<!-- ohana:copies:start -->[\s\S]*?(?=<!-- ohana:copies:end -->)/, ''), 'nothing else on the page changed');
+    assert.equal(run(...args, '--check', join(d, 'c.json'), '--html', page).status, 0);
+    writeFileSync(page, html.replace('<li class="copy ', '<li class="copy x '));
+    assert.equal(run(...args, '--check', join(d, 'c.json'), '--html', page).status, 1, 'a static block that differs is STALE');
+    writeFileSync(page, '<html><body>no block</body></html>');
+    const r = run(...args, '--out', join(d, 'c2.json'), '--html', page);
+    assert.equal(r.status, 3); assert.match(r.stderr, /no single <!-- ohana:copies:start -->/);
   });
 
   test('a mainnet anchor wins over a testnet one for the same copy; anchors may come as an array in one file', () => {
@@ -86,7 +109,8 @@ describe('refusals — nothing unproven, unknown or stray reaches the shelf', ()
     assert.throws(() => copyFromIndex(file('a.json', filecoinCapsuleIndex({ chain: undefined, chain_id: 1 })), 'filecoin', { capsuleLayer: 'synthetic' }), /unknown Filecoin chain id/);
     assert.equal(copyFromIndex(file('a.json', filecoinCapsuleIndex({ chain: undefined, chain_id: 314 })), 'filecoin', { capsuleLayer: 'synthetic' }).entry.chain, 'mainnet');
     assert.equal(copyFromIndex(file('a.json', filecoinCapsuleIndex({ chain: undefined, chain_id: 314159 })), 'filecoin', { capsuleLayer: 'synthetic' }).entry.chain, 'calibration');
-    assert.throws(() => copyFromIndex(file('a.json', filecoinCapsuleIndex({ chain: undefined })), 'filecoin', { capsuleLayer: 'synthetic' }), /does not name its chain/);
+    assert.throws(() => copyFromIndex(file('a.json', filecoinCapsuleIndex({ chain: undefined, chain_id: undefined })), 'filecoin', { capsuleLayer: 'synthetic' }), /does not name its chain/);
+    assert.throws(() => copyFromIndex(file('a.json', filecoinCapsuleIndex({ chain: 'calibration' })), 'filecoin', { capsuleLayer: 'synthetic' }), /disagrees with itself/, 'chain and chain_id must agree');
     assert.throws(() => copyFromIndex(file('a.json', filecoinCapsuleIndex({ chain: 'mainnet' })), 'filecoin', { capsuleLayer: 'synthetic', filecoinChain: 'calibration' }), /disagrees with itself/);
     const badPiece = filecoinCapsuleIndex(); badPiece.copies[0].pieceCid = 'bafkzcibnotapiececid';
     assert.throws(() => copyFromIndex(file('a.json', badPiece), 'filecoin', { capsuleLayer: 'synthetic' }), /not a PieceCID v2/);
@@ -171,6 +195,109 @@ describe('contracts with the real tools', () => {
   });
 });
 
+// ── PAʻA round 2, L-H1: the REAL `sanctuary-copy filecoin` index (written by the driver's own main(), the fake Synapse as the owner's SDK, fake providers that
+//    serve the fake's pieces at each copy's retrievalUrl — exactly as packages/reserve/test/sanctuary-copy-filecoin.test.mjs drives it) ──
+const KEY = '0x' + 'a1'.repeat(32); // obviously synthetic, generated here: the "wallet key" the fake never uses
+function providersOf(f, { down = [] } = {}) {
+  return async (url) => {
+    const u = new URL(url); const m = /^provider-(\d+)\.invalid$/.exec(u.hostname);
+    if (!m) return new Response('no such host', { status: 502 });
+    if (down.includes(Number(m[1]))) return new Response('down', { status: 503 });
+    const p = f.pieces.get(u.pathname.replace(/^\/piece\//, ''));
+    return p ? new Response(Buffer.from(p.bytes), { status: 200 }) : new Response('not found', { status: 404 });
+  };
+}
+const fakeSdk = (f) => async () => ({ Synapse: { create: () => f.client }, chains: { calibration: { id: 314159 }, mainnet: { id: 314 } }, toAccount: () => ({ address: '0x' + 'ab'.repeat(20) }), version: 'fake-3.2.0' });
+async function realFilecoin({ what = 'capsule', down = [] } = {}) {
+  const d = tmp(); const a = await makeSyntheticAgent({ out: join(d, 'agent') });
+  writeFileSync(join(d, 'owner.pub'), a.ownerPub + '\n');
+  writeFileSync(join(d, 'wallet.key'), KEY + '\n', { mode: 0o600 }); chmodSync(join(d, 'wallet.key'), 0o600);
+  const k = { secretKey: a.owner.secretKey, publicKey: a.owner.publicKey };
+  let args;
+  if (what === 'capsule') {
+    writeFileSync(join(d, 'consent.json'), JSON.stringify(signFilecoinConsent({ agentRef: a.agent_ref, chain: 'calibration', ownerKeys: k })));
+    args = ['--capsule', a.dir];
+  } else {
+    const pub = join(d, 'pub'); mkdirSync(join(pub, 'kb'), { recursive: true }); writeFileSync(join(pub, 'kb', 'facts.md'), '# synthetic public facts\nOpen Source Orchestra\n'); writeFileSync(join(pub, LAYER_MARKER), 'LAYER=public\n');
+    const { tar } = await buildBundle(pub); writeFileSync(join(d, 'b.tar'), tar); const vb = verifyBundleTar(tar);
+    writeFileSync(join(d, 'consent.json'), JSON.stringify(signBundleConsent({ tarSha256: sha(tar), tarBytes: tar.length, manifestSha256: vb.manifest_sha256, files: vb.manifest.files.length, network: 'filecoin', chain: 'calibration', ownerKeys: k })));
+    args = ['--bundle', join(d, 'b.tar')];
+  }
+  const f = startFakeSynapse(); const index = join(d, 'fc.index.json'); const lines = [];
+  let exit = 0;
+  try {
+    await driverMain(['filecoin', ...args, '--network', 'calibration', '--consent-file', join(d, 'consent.json'), '--owner-pub-file', join(d, 'owner.pub'), '--index-out', index, '--confirm-timeout-s', '0'],
+      { env: { OHANA_LIVE: '1', OHANA_FILECOIN_KEY_FILE: join(d, 'wallet.key') }, load: fakeSdk(f), fetchImpl: providersOf(f, { down }), out: (t) => lines.push(t), err: (t) => lines.push(t) });
+  } catch (e) { exit = e.exit ?? 1; lines.push(e.message); }
+  return { d, a, index, partial: `${index}.partial.json`, exit, text: lines.join('') };
+}
+const mutated = (path, fn) => { const j = JSON.parse(readFileSync(path, 'utf8')); fn(j); return file('fc.index.json', j); };
+
+describe('the REAL filecoin driver index (PAʻA round 2, L-H1) — every piece must carry the driver\'s own success proof', () => {
+  test('a capsule index written by `sanctuary-copy filecoin --capsule` is read: every piece proven, the header\'s PieceCID shown, calibration labelled as such', async () => {
+    const r = await realFilecoin();
+    assert.equal(r.exit, 0, r.text); assert.ok(existsSync(r.index)); assert.equal(existsSync(r.partial), false);
+    const idx = JSON.parse(readFileSync(r.index, 'utf8'));
+    assert.ok(Array.isArray(idx.proofs) && idx.proofs.length === r.a.objects, 'the driver LISTS its proofs (the first version of this tool compared that list with a number)');
+    const e = copyFromIndex(file('fc.index.json', readFileSync(r.index, 'utf8')), 'filecoin', { capsuleLayer: 'synthetic' }).entry;
+    assert.deepEqual([e.network, e.chain, e.layer, e.objects, e.bytes, e.read_via], ['filecoin', 'calibration', 'synthetic', r.a.objects, idx.bytes, null]);
+    assert.equal(e.ref, idx.copies.find((c) => c.path.endsWith('/capsule.json')).pieceCid);
+    const v = copiesView({ spec: 'ohana-copies/0.1', copies: [e] });
+    assert.equal(v.items.length, 1); assert.equal(v.items[0].chainLabel, 'calibration');
+    // the fixture the page tests and the browser runner use has the driver's shape, key for key
+    const fx = filecoinCapsuleIndex();
+    assert.deepEqual(Object.keys(fx).sort(), Object.keys(idx).sort(), 'top-level keys');
+    assert.deepEqual(Object.keys(fx.proofs[0]).sort(), Object.keys(idx.proofs[0]).sort(), 'proof keys');
+    assert.deepEqual(Object.keys(fx.proofs[0].copies[0]).sort(), Object.keys(idx.proofs[0].copies[0]).sort(), 'provider-copy keys');
+    assert.deepEqual(Object.keys(fx.copies[0]).sort(), Object.keys(idx.copies[0]).sort(), 'copy keys');
+  });
+
+  test('missing, empty, short or weakened proofs are REFUSED (the backwards check accepted "no proofs" as proven)', async () => {
+    const r = await realFilecoin(); assert.equal(r.exit, 0, r.text);
+    const L = { capsuleLayer: 'synthetic' };
+    const cases = [
+      [(j) => { delete j.proofs; }, /piece proofs for/],
+      [(j) => { j.proofs = []; }, /0 piece proofs for/],
+      [(j) => { j.proofs.pop(); }, /piece proofs for/],
+      [(j) => { j.pieces_proven = j.objects - 1; }, /piece proofs for/],
+      [(j) => { delete j.min_copies; }, /no min_copies/],
+      [(j) => { j.proofs[0].sdk_download = 'other bytes'; }, /no exact download by PieceCID/],
+      [(j) => { j.proofs[0].piece_cid_recomputed = false; }, /not recomputed/],
+      [(j) => { j.proofs[0].proven_copies = 0; }, /provider copies served our bytes/],
+      [(j) => { for (const c of j.proofs[0].copies) c.served = false; }, /provider copies served our bytes/],
+      [(j) => { for (const c of j.proofs[0].copies) c.retrievalUrl = String(c.retrievalUrl).replace('https:', 'http:'); }, /provider copies served our bytes/],
+      [(j) => { j.proofs[0].min_copies = 3; }, /min_copies not understood/],
+      [(j) => { j.proofs[1].pieceCid = j.proofs[0].pieceCid; }, /another PieceCID/],
+      [(j) => { j.proofs[1].path = j.proofs[0].path; }, /not exactly one proof/],
+      [(j) => { delete j.what; }, /not a capsule index/],
+    ];
+    for (const [fn, why] of cases) assert.throws(() => copyFromIndex(mutated(r.index, fn), 'filecoin', L), why, String(fn));
+    assert.ok(copyFromIndex(mutated(r.index, () => {}), 'filecoin', L).entry, 'the untouched index still passes');
+  });
+
+  test('a bundle index written by `sanctuary-copy filecoin --bundle` is read (the public layer); its proof must be there and name the tar\'s own bytes', async () => {
+    const r = await realFilecoin({ what: 'bundle' });
+    assert.equal(r.exit, 0, r.text);
+    const e = copyFromIndex(file('fc.index.json', readFileSync(r.index, 'utf8')), 'filecoin').entry;
+    const idx = JSON.parse(readFileSync(r.index, 'utf8'));
+    assert.deepEqual([e.layer, e.chain, e.ref, e.files, e.bytes], ['public', 'calibration', idx.pieceCid, idx.files, idx.bytes]);
+    assert.throws(() => copyFromIndex(mutated(r.index, (j) => { delete j.proof; }), 'filecoin'), /no proof for this piece/);
+    assert.throws(() => copyFromIndex(mutated(r.index, (j) => { j.proof.sha256 = sha('other'); }), 'filecoin'), /other bytes than the tar/);
+    assert.throws(() => copyFromIndex(mutated(r.index, (j) => { j.proof.sdk_download = 'failed'; }), 'filecoin'), /no exact download/);
+  });
+
+  test('a failed run (every provider down) writes NO index and a .partial.json marked UNPROVEN — refused by name, and by content when renamed', async () => {
+    const r = await realFilecoin({ down: [1, 2] });
+    assert.equal(r.exit, 1, r.text); assert.equal(existsSync(r.index), false); assert.ok(existsSync(r.partial));
+    const part = readFileSync(r.partial, 'utf8');
+    assert.throws(() => copyFromIndex(file('fc.index.json.partial.json', part), 'filecoin', { capsuleLayer: 'synthetic' }), /\.partial\.json — the driver's UNPROVEN leftovers/);
+    assert.throws(() => copyFromIndex(file('fc.index.json.partial.2026-12-06T03-12-00-000Z.json', part), 'filecoin', { capsuleLayer: 'synthetic' }), /UNPROVEN leftovers/, 'a partial kept aside by the driver');
+    assert.throws(() => copyFromIndex(file('renamed.json', part), 'filecoin', { capsuleLayer: 'synthetic' }), /marked UNPROVEN/);
+    const inProgress = JSON.parse(part); inProgress.status = 'IN PROGRESS — UNPROVEN: written while the run was going';
+    assert.throws(() => copyFromIndex(file('renamed.json', JSON.stringify(inProgress)), 'filecoin', { capsuleLayer: 'synthetic' }), /marked UNPROVEN/);
+  });
+});
+
 describe('mutation twins — break one line in a throw-away copy, the same check goes red', () => {
   async function twin(from, to) {
     const src = await readFile(TOOL, 'utf8');
@@ -180,8 +307,8 @@ describe('mutation twins — break one line in a throw-away copy, the same check
     return import(pathToFileURL(p).href);
   }
   test('twin 1: drop the partial refusal → an UNPROVEN leftover would reach the shelf (red)', async () => {
-    const m = await twin("  if (/\\.partial\\.json$/i.test(file.name)) throw new Refusal(", "  if (false) throw new Refusal(");
-    const m2 = await twin("  if (/UNPROVEN/i.test(String(idx.status ?? '')) || Object.hasOwn(idx, 'pushed_references') || Object.hasOwn(idx, 'error')) throw", '  if (false) throw');
+    const m = await twin("  if (/\\.partial(?:\\.[^/]*)?\\.json$/i.test(file.name)) throw new Refusal(", "  if (false) throw new Refusal(");
+    const m2 = await twin("  if (/UNPROVEN|IN PROGRESS/i.test(String(idx.status ?? '')) || Object.hasOwn(idx, 'pushed_references') || Object.hasOwn(idx, 'pushed_pieces') || Object.hasOwn(idx, 'error')) throw", '  if (false) throw');
     const partial = file('x.index.json.partial.json', { ...swarmBundleIndex(), status: 'UNPROVEN — the run failed' });
     assert.throws(() => copyFromIndex(partial, 'swarm'), /partial/);
     assert.throws(() => m.copyFromIndex(partial, 'swarm'), /UNPROVEN/, 'twin 1a still refuses by content');
@@ -199,6 +326,24 @@ describe('mutation twins — break one line in a throw-away copy, the same check
     const idx = file('a.json', { ...swarmCapsuleIndex(), verified_from: 'https://127.0.0.1:1633' });
     assert.equal(m.copyFromIndex(idx, 'swarm', { capsuleLayer: 'synthetic', swarmChain: 'mainnet' }).entry.checked_from, 'https://127.0.0.1:1633', 'the twin (red)');
     assert.throws(() => copyFromIndex(idx, 'swarm', { capsuleLayer: 'synthetic', swarmChain: 'mainnet' }), /not a public https node/);
+  });
+  test('twin 5 (L-H1): skip the Filecoin proof list → an index with NO proofs would be "proven" (red — the bug PAʻA found)', async () => {
+    const m = await twin('    } else {\n      // the filecoin driver lists them: one proof record per piece', '    } else if (false) {\n      // the filecoin driver lists them: one proof record per piece');
+    const bare = filecoinCapsuleIndex(); delete bare.proofs;
+    assert.equal(m.copyFromIndex(file('a.json', bare), 'filecoin', { capsuleLayer: 'synthetic' }).entry.state, 'proven', 'the twin takes it (red)');
+    assert.throws(() => copyFromIndex(file('a.json', bare), 'filecoin', { capsuleLayer: 'synthetic' }), /piece proofs for/);
+  });
+  test('twin 6 (L-H1): forget the SDK download → a piece read back as OTHER bytes would pass (red)', async () => {
+    const m = await twin("if (p.sdk_download !== 'exact' || !HEX64.test(String(p.sha256)))", 'if (!HEX64.test(String(p.sha256)))');
+    const bad = filecoinCapsuleIndex(); bad.proofs[0].sdk_download = 'other bytes';
+    assert.equal(m.copyFromIndex(file('a.json', bad), 'filecoin', { capsuleLayer: 'synthetic' }).entry.state, 'proven', 'the twin (red)');
+    assert.throws(() => copyFromIndex(file('a.json', bad), 'filecoin', { capsuleLayer: 'synthetic' }), /no exact download/);
+  });
+  test('twin 7 (L-H1): forget the provider copies → a piece no provider served would pass (red)', async () => {
+    const m = await twin('if (!posInt(p.proven_copies) || p.proven_copies < p.min_copies || served.length !== p.proven_copies) throw', 'if (false) throw');
+    const bad = filecoinCapsuleIndex(); bad.proofs[0].proven_copies = 0; for (const c of bad.proofs[0].copies) c.served = false;
+    assert.equal(m.copyFromIndex(file('a.json', bad), 'filecoin', { capsuleLayer: 'synthetic' }).entry.state, 'proven', 'the twin (red)');
+    assert.throws(() => copyFromIndex(file('a.json', bad), 'filecoin', { capsuleLayer: 'synthetic' }), /provider copies served our bytes/);
   });
   test('twin 4: drop the sort → the same inputs in another order give other bytes (red)', async () => {
     const m = await twin('  const copies = made.map((m) => m.entry).sort(', '  const copies = made.map((m) => m.entry); [].sort(');

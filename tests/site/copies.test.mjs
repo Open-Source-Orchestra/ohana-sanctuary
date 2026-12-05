@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SPEC, LIMITS, EMPTY_LINE, MACHINE_LINE, SWARM_GATEWAY, copiesView, renderCopies, checkCopy, utcLabel, swarmReadUrl, hashscanUrl } from '../../site/js/copies.mjs';
+import { SPEC, LIMITS, EMPTY_LINE, MACHINE_LINE, SWARM_GATEWAY, HTML_START, HTML_END, INK, copiesView, renderCopies, copiesHtml, checkCopy, utcLabel, swarmReadUrl, hashscanUrl } from '../../site/js/copies.mjs';
 import { HONEST_RE } from '../lib/lint-honest.mjs';
 import { mutant } from './helpers/mutant.mjs';
 import { SITE } from './helpers/paths.mjs';
@@ -146,14 +146,19 @@ test('the strip lives on the shelf (in flow, inside the library room, before the
   const section = main.slice(0, main.indexOf('</section>'));
   const at = section.indexOf('<div class="lib-copies" id="lib-copies" data-ohana-copies');
   assert.ok(at > section.indexOf('data-ohana-shelves') && at < section.indexOf('id="lib-caption"'), 'between the shelves and the caption');
-  assert.match(section, /<h3 class="copies-title" id="lib-copies-h"><span aria-hidden="true">🌊<\/span> Network copies<\/h3>/);
-  assert.match(section, /<div class="copies-body" id="lib-copies-body"><p class="copies-empty">🌊 Looking for proven network copies/, 'the static words claim no copy');
+  assert.match(section, /<h3 class="copies-title" id="lib-copies-h" style="color:#1f7a70"><span aria-hidden="true">🌊<\/span> Network copies<\/h3>/, 'the heading wears its ink inline (never the global near-white h3 on cream)');
+  // the first paint and the no-script fallback ARE the list: the static block is copiesHtml() of the committed data file (round 2, 6 Dec 2026)
+  const still = section.slice(section.indexOf(HTML_START) + HTML_START.length, section.indexOf(HTML_END));
+  assert.ok(section.indexOf(HTML_START) > at && section.split(HTML_START).length === 2 && section.split(HTML_END).length === 2, 'one static block, inside the strip');
+  assert.equal(still, copiesHtml(copiesView(readFileSync(join(SITE, 'data/copies.json'), 'utf8'))), 'the static block says what data/copies.json says (write both with tools/copies-from-index.mjs --out … --html site/index.html)');
+  if (JSON.parse(readFileSync(join(SITE, 'data/copies.json'), 'utf8')).copies.length === 0) assert.ok(still.includes(`🌊 ${EMPTY_LINE}`), 'empty: the no-script fallback is the honest empty line');
+  assert.doesNotMatch(still, /<script|<button|\son[a-z]+=/, 'static: no script, no button, no handler');
   assert.match(section, /machines of the ʻohana have read it back/);
   const block = css.slice(css.indexOf('/* 🌊 network copies'));
   assert.ok(block.length > 100, 'the strip has its own CSS block');
   assert.doesNotMatch(block, /position:(?:fixed|sticky)/, 'nothing floats: no piece to fold (L9)');
   assert.doesNotMatch(block, /var\(\s*--/, 'literal colours only');
-  for (const sel of ['html[data-stage] .copies-title{font-size:1.8rem}', 'html[data-stage] .copy{font-size:1.2rem;', '@media (prefers-reduced-motion:reduce){.lib-copies::before{animation:none!important}}']) assert.ok(block.includes(sel), sel);
+  for (const sel of ['html[data-stage] .lib-copies .copies-title{font-size:1.8rem}', 'html[data-stage] .copy{font-size:1.2rem;', '@media (prefers-reduced-motion:reduce){.lib-copies::before{animation:none!important}}']) assert.ok(block.includes(sel), sel);
   assert.ok(block.includes('.copy.chain-testnet,.copy.chain-calibration{border:2px dashed #e08a2a}') && block.includes('.copy-chain.chain-mainnet{background:#1f7a70;'), 'mainnet solid teal · testnet dashed mango');
   for (const f of block.matchAll(/@keyframes ([a-z-]+)\{([\s\S]*?)\}\s*\n/g)) assert.ok([...f[2].matchAll(/([a-z-]+):/g)].every((m) => m[1] === 'opacity' || m[1] === 'transform'), f[1]);
 });
@@ -165,10 +170,39 @@ test('the stage tour stops on the strip right after the shelves — only when at
   assert.match(guard[1], /state\.order\.push\('copies'\);/);
   assert.doesNotMatch(lib, /state\.order\.unshift\(/, 'never the first stop: the projector does not jump half a page down at load');
   assert.ok(lib.indexOf("state.order.push('copies')") < lib.indexOf('// ── the grid (#family)') && lib.indexOf("state.order.push('copies')") > lib.indexOf('state.order.push(id);'), 'after the shelves, before the grid cards join the tour');
-  assert.match(lib, /e\.shelf === 'copies'\) caption\.replaceChildren\(h\('strong', \{ text: `\$\{e\.f\.name\} ` \}\), `— \$\{e\.f\.personality\}`\)/, 'the caption reads the view\'s own line');
+  assert.match(lib, /e\.shelf === 'copies'\) caption\.replaceChildren\(h\('strong', \{ text: `\$\{e\.f\.name\} `, style: INK \}\), `— \$\{e\.f\.personality\}`\)/, 'the caption reads the view\'s own line');
   const block = css.slice(css.indexOf('/* 🌊 network copies'));
   const tour = /html\[data-stage\] \.lib-copies\.tour\{([^}]*)\}/.exec(block);
   assert.ok(tour && /^box-shadow:/.test(tour[1]) && !/transform|top|left|margin/.test(tour[1]), 'the toured strip glows in place');
+});
+
+test('inks that hold on cream even with an older stylesheet: the caption\'s names, the strip\'s strong/links/code carry their colour inline; site.css says it too', () => {
+  assert.match(lib, /const INK = 'color:#2a1f1a';/);
+  const names = [...lib.matchAll(/caption\.replaceChildren\(h\('strong', \{ text: `\$\{e\.f\.name\} `(, style: INK)? \}\)/g)].map((m) => m[1] || 'NO INK');
+  assert.deepEqual(names, [', style: INK', ', style: INK', ', style: INK'], 'every caption name wears the ink');
+  assert.ok(css.includes('.lib-caption strong{color:#2a1f1a}') && css.includes('.lib-copies .copies-title{'), 'the stylesheet rules (the global strong/h3 are #fbf7ff for the dark page)');
+  const tree = draw(doc(swarmPublic({ anchor: { network: 'testnet', topic: '0.0.9000002', sequence: 7 } }), swarmSynthetic()));
+  for (const n of all(tree, (x) => ['strong', 'a', 'code'].includes(x.tag))) assert.match(String(n.attrs.style || ''), /^color:#(1b7a3a|0b5d55|8a4b00|2a1f1a)/, `${n.tag} carries its ink inline`);
+  assert.equal(all(tree, cls('anchor-testnet')).map((n) => all(n, (x) => x.tag === 'a')[0].attrs.style)[0], INK.test, 'testnet keeps its own (mango-brown) ink');
+});
+
+test('copiesHtml: the static strip — the same items, whole references, every text escaped, no button, no handler', () => {
+  const html = copiesHtml(copiesView(doc(swarmPublic(), swarmSynthetic(), filecoinSynthetic())));
+  assert.equal((html.match(/<li class="copy /g) || []).length, 3);
+  assert.ok(html.includes(`>${REF}</code>`) && html.includes(`href="https://api.gateway.ethswarm.org/bytes/${REF}"`) && html.includes('href="https://hashscan.io/mainnet/topic/0.0.9000001"'));
+  assert.doesNotMatch(html, /<button|<script|\son[a-z]+=/);
+  const evil = { items: [{ ...copiesView(doc(swarmPublic())).items[0], what: '<script>alert(1)</script>', refShort: '"><img src=x onerror=alert(1)>' }], hidden: 0, clipped: 0, refused: null, line: 'x' };
+  const out = copiesHtml(evil);
+  assert.ok(!out.includes('<script>') && out.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), 'text escaped');
+  assert.doesNotMatch(out, /<img/, 'nothing breaks out of an attribute or a text');
+  assert.match(copiesHtml(copiesView('{"spec":"ohana-copies/0.1","copies":[]}')), new RegExp(`^<p class="copies-empty">🌊 ${EMPTY_LINE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</p>`));
+});
+
+test('MUTANT: a static strip that forgot to escape would let a crafted text run as markup — the real one escapes', async (t) => {
+  const m = await mutant(t, 'js/copies.mjs', [["const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');", 'const esc = (v) => String(v);']]);
+  const evil = { items: [{ ...m.copiesView(doc(swarmPublic())).items[0], what: '<script>alert(1)</script>' }], hidden: 0, clipped: 0, refused: null, line: 'x' };
+  assert.ok(m.copiesHtml(evil).includes('<script>alert(1)</script>'), 'the twin (red)');
+  assert.ok(!copiesHtml({ ...evil, items: [{ ...copiesView(doc(swarmPublic())).items[0], what: '<script>alert(1)</script>' }] }).includes('<script>'));
 });
 
 test('honest words: no claim we cannot prove in the strip\'s strings; it says a copy is kept only while paid; machines say they are machines', () => {
