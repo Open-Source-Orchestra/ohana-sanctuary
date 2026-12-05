@@ -86,12 +86,17 @@ describe('restored files are data, never code (law L11)', () => {
     }
   });
 
-  test('the only file that may reach the network is the openai-compatible adapter, and only through fetch against its configured base URL', async () => {
+  test('the only files that may reach the network are the openai-compatible runtime and the swarm storage adapter, each only through fetch against its configured base URL', async () => {
+    const NETWORK_FILES = ['runtime-openai.mjs', 'storage-swarm.mjs'];                        // storage-swarm: Bee API origin, loopback http or https only, two routes (POST /bytes, GET /bytes/{ref})
     for (const f of SRC) {
       const code = strip(await read(f));
       const uses = /\bfetch\b/.test(code);
-      assert.equal(uses, f.endsWith('runtime-openai.mjs'), `${relative(ROOT, f)}: fetch usage`);
+      assert.equal(uses, NETWORK_FILES.some((n) => f.endsWith(n)), `${relative(ROOT, f)}: fetch usage`);
     }
+    const swarm = strip(await read(join(ROOT, 'src/adapters/storage-swarm.mjs')));
+    assert.equal((swarm.match(/fetchImpl\(/g) ?? []).length, 2, 'the swarm adapter makes exactly two kinds of request');
+    assert.match(swarm, /\$\{base\}\/bytes`/); assert.match(swarm, /\$\{base\}\/bytes\/\$\{e\.reference\}`/);
+    assert.ok(!/fetchImpl\((?!`\$\{base\})/.test(swarm), 'every request goes to the configured Bee origin, never to a URL from data');
     assert.ok(!/process\.env/.test(strip(await read(join(ROOT, 'src/adapters/brain-local.mjs')))));
     const envUsers = [];
     for (const f of SRC) if (/process\.env/.test(strip(await read(f)))) envUsers.push(relative(ROOT, f));

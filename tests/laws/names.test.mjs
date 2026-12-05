@@ -25,6 +25,8 @@ import { CREDIT_LINE as KIT_CREDIT_LINE } from '../../packages/door-kit/src/kit/
 const ALLOW = makeAllow([
   { paths: ['packages/door-kit/vendor/frames/frames.js', 'packages/door-kit/vendor/frames/frames/universe.json', 'packages/door-kit/src/kit/frames-data.mjs', 'door:public/vendor/frames/frames.js', 'door:public/vendor/frames/frames/universe.json'], rule: 'L20', re: /\bOSO\b/,
     why: 'the vendored Open Source Orchestra Frames, byte for byte (hash-pinned, AGPL-3.0-or-later §7(b)): its own chat desk is labelled with the abbreviation in the frame\'s UI strings and the kit may not change those bytes (frames-data.mjs is generated from them) — revisit with frames v0.2' },
+  { path: 'docs/FEEDBACK-OHANA-REVIEW-2026-12-05.md', rule: 'L20', re: /^### OSO$|hand them off to OSO/,
+    why: 'the ʻohana review of 5 Dec 2026, copied verbatim (docs/CREDITS.md says so): "OSO" there is the signing name of one reviewing agent (a heading and one hand-off sentence), not the orchestra abbreviated; the kit\'s own words in that file are none' },
 ]);
 
 after(() => reportStale('L20', ALLOW));

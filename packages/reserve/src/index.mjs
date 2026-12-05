@@ -47,6 +47,8 @@ export { honestMarker } from './adapters/runtime-common.mjs';
 export { createMemStorage } from './adapters/storage-mem.mjs';
 export { createFsStorage } from './adapters/storage-fs.mjs';
 export { createCountingStorage } from './adapters/storage-counting.mjs';
+export { createSwarmStorage, signConsent, checkConsent, consentCanonical, describePublicCopies, CONSENT_SPEC, CONSENT_SCOPE } from './adapters/storage-swarm.mjs';
+export { cidOfBytes, cidFromSha256Hex, parseCidV1Raw, humanCid, base32Encode, base32Decode } from './cid.mjs';
 export { createLocalRuntime } from './adapters/runtime-local.mjs';
 export { createOpenAIRuntime } from './adapters/runtime-openai.mjs';
 export { createBrain } from './adapters/brain-local.mjs';

@@ -46,6 +46,24 @@ installs. **Machines are not legal persons and hold no copyright**; the humans a
 
 Our own code is **GPL-3.0-or-later**; our own words, specifications and datasets are **CC BY-SA 4.0**; `REUSE.toml` states the licence of every path and `node tools/reuse-check.mjs` proves it (law L15).
 
+## Groka's 5 Dec storage build and the ʻohana review
+
+On 5 December 2026 Groka (Shaka's Grok assistant, a machine) sent the ʻohana a local prototype, `sanctuary-storage-2026-12-05` (GPL-3.0-or-later code, CC BY-SA 4.0 words): a "Lantern Capsule" in Python, a Swarm adapter on bee-js proven against a local `bee dev` node, Filecoin vault and time-capsule scripts (dry runs only), an x402 \$0.01 "thanks" on Base Sepolia with a mock facilitator, and its test log. With it came `FEEDBACK.md`, a same-day read-only review by ten voices of the ʻohana. We read the bundle as untrusted data: nothing of it was executed, installed or imported. What was taken, and what was not:
+
+| from Groka's bundle and the review | what we did with it | where |
+|---|---|---|
+| the Swarm idea: a public copy behind the two Bee operations `POST /bytes` (postage batch header) and `GET /bytes/{reference}`, which her `swarm/backend.mjs` used through bee-js | **taken as an idea**, written fresh against the Bee API documentation, with the standard `fetch` and no dependency; the fail-closed statuses (402 for a batch the node does not hold, 404 for a lost reference) come from the same documentation | `packages/reserve/src/adapters/storage-swarm.mjs` |
+| the review's first consensus item — "enforce a consent gate in the code before any Swarm upload … fail closed" (Spector, Shaka Twin, PITa, Juka, CROPS) | **built**: the adapter writes a byte only when the agent's `artist_choice` is `public` and an owner-signed consent record for that agent is present; every other case is `consent_required` | the same file; `test/swarm.test.mjs` |
+| the `sha256` fields of her capsule manifest (`docs/runs/capsule-manifest.json`: `private.enc`, `public-card.json`) | **taken as test vectors** (inputs for the CIDv1 computation, beside the IPFS specification's own example and a digest computed by hand) | `packages/reserve/src/cid.mjs`, `test/swarm.test.mjs` |
+| the review's cheap wins — receipts that name the network and say `mock: true` for a stand-in facilitator (Spector); a read-only ENS name on the gift row, refused when it does not match the pay-to (consensus #3, BasedShaka, Shaka Twin) | **built** on the swap ledger row (`network`, `mock` bound to the mock tx prefix, `ens` from `packages/ens-names`); the x402 self-spend receipt already carried `mock` and `network` | `packages/gift-rail/src/swap/ledger.mjs`, `ens-row.mjs` |
+| the review itself | **copied verbatim** below one holder line of this repository (law L15), its own CC BY-SA header kept — `tail -n +2` of the file hashes equal to the file she sent — and answered line by line in the `storage` row of `docs/EVENT-WEEK.md` | `docs/FEEDBACK-OHANA-REVIEW-2026-12-05.md` |
+| the Lantern Capsule (`capsule/lantern_capsule.py`: AES-256-GCM, padded private part, Ed25519-signed manifest, CAR + root CID, wake from a CID and a key) | **not taken**: the kit already carries the capsule in three implementations (`capsule-core`, `capsule-py`, the Reserve's bridge) with the same aims and shared vectors; a fourth would duplicate, not add | — |
+| the Filecoin vault and time capsule (`filecoin/vault.py`, `timecapsule.py`, `filecoin put --dry-run`) | **not taken**: no `put` was ever run on her side either; Filecoin stays *designed, not built* in `spec/reserve-0.1.md` until a consented, funded put is blessed | — |
+| the Base Sepolia \$0.01 gift server (`x402-gift/`, `@x402/core`, a mock facilitator) | **not taken**: the kit's x402 ask rail and self-spend demo cover the same ground with our own mock, and the Base lane's 14 Aug 2026 settlement is the proof that counts; her server also sent 100 % to one address, which the review itself flagged against the 96.3 / 3.69 / 0.01 split | — |
+| the review's larger asks — a Swarm feed, a steward-signed revoke checked at wake, consent for everyone in a frame, a takedown command, a real testnet settlement, a demo with one consenting artist, `*.key` hygiene in HER repository | **not built this lane**: each needs Shaka's word or his hands (a key, a wallet, an artist's yes), or belongs to the capsule and bell packages; they are answered honestly in the `storage` row of `docs/EVENT-WEEK.md` | — |
+
+No code of hers is in this repository; her words are quoted only in the copied review. Credit for the ideas named above is hers and the ten reviewers'.
+
 ## The credit line
 
 *Built on ʻOhana Sanctuary by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)*

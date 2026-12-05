@@ -7,4 +7,5 @@ export { BIPS, SPLIT, NOMINAL, routerSplit, splitProblems } from './split.mjs';
 export { QuoteRefused, USER_AGENT, READ_ONLY_METHODS, FEE_TIERS, quoteCalldata, rpcSource, providerSource, agree, quoteExactInputSingle, defaultSources } from './quote.mjs';
 export { DEFAULT_SLIPPAGE_BIPS, DEFAULT_DEADLINE_S, payeesProblems, buildNativeGiftSwap, previewLines } from './build.mjs';
 export { ENVELOPE_PREFIX, canonical, ledgerRow, parseEnvelope } from './ledger.mjs';
+export { ensForRow, ensRowProblems } from './ens-row.mjs';
 export { pickWallet, discoverWallets, LEGACY_RDNS } from './pick-wallet.mjs';
