@@ -37,7 +37,7 @@ PROOF = os.path.join(HERE, "proof")
 PERIOD_ENFORCER = "0x474e3ae7e169e940607cc624da8a15eb120139ab"
 FROM_BLOCK, TO_BLOCK = 65_603_521, 65_633_521      # the drill window (fixed, reproducible)
 DRILL_DELEGATOR = "0x3ced050f10f4568a005acf36cc7fc0ae80c7bc50"
-DRILL_TOKEN_CONTRACT = "0x45589d40f193a175b60d7ae40835a5046f2a9bf0"
+DRILL_ASSET_ON_BASE = "0x45589d40f193a175b60d7ae40835a5046f2a9bf0"
 
 
 def get(rpc, method, params):
@@ -93,9 +93,9 @@ def main() -> int:
 
     # transfers of the drill token out of the drill delegator
     topic_from = "0x" + "00" * 12 + DRILL_DELEGATOR[2:]
-    tlogs = chain.get_logs(DRILL_TOKEN_CONTRACT, [TRANSFER_TOPIC, topic_from], FROM_BLOCK, TO_BLOCK)
+    tlogs = chain.get_logs(DRILL_ASSET_ON_BASE, [TRANSFER_TOPIC, topic_from], FROM_BLOCK, TO_BLOCK)
     with open(os.path.join(FIX, "transfers_drill.json"), "w", encoding="utf-8") as fh:
-        json.dump({"chain": "base", "token": DRILL_TOKEN_CONTRACT, "delegator": DRILL_DELEGATOR,
+        json.dump({"chain": "base", "token": DRILL_ASSET_ON_BASE, "delegator": DRILL_DELEGATOR,
                    "from_block": FROM_BLOCK, "to_block": TO_BLOCK,
                    "logs": tlogs}, fh, indent=1, sort_keys=True)
     print(f"{len(tlogs)} Transfer logs for the drill token/delegator")
@@ -148,7 +148,7 @@ def main() -> int:
     meta = {}
     for name, sig in (("decimals", "decimals()"), ("symbol", "symbol()")):
         try:
-            raw = chain.eth_call(DRILL_TOKEN_CONTRACT, selector(sig))
+            raw = chain.eth_call(DRILL_ASSET_ON_BASE, selector(sig))
             meta[name] = int(raw[:66], 16) if name == "decimals" else bytes.fromhex(
                 raw[130:130 + int(raw[66:130], 16) * 2]).decode()
         except Exception as exc:                       # noqa: BLE001 - metadata is a nicety

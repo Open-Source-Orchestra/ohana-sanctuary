@@ -69,7 +69,7 @@ eg = _load_module(os.path.join(ROOT, "even-gift.py"), "even_gift")
 
 # The golden hash. Regenerate deliberately (and only deliberately) with:
 #     python3 tests/test_even_gift.py --write-golden
-GOLDEN_SHA256 = "b26114ee7c82f69720b61e3e872a6ceaf8e9b907758453d07575e12b2a6de299"
+GOLDEN_SHA256 = "3401246ebddbed5f531cabb0b29cf0b7c5f2a82d0a1f9310be94b137dc555ce4"
 
 
 # --------------------------------------------------------------------------- #

@@ -23,9 +23,9 @@
   "rounding": "largest_remainder",
   "rotation": 0,
   "parent_ens": "artists.example.eth",
-  "notes": "0.01 % of every flow, to every artist holding <slug>.<parent_ens>, evenly; 70 % of the slice to the artist's own wallet, 30 % to the compute meter of their first two agents. Shaka's order 2026-12-03."
+  "notes": "0.01 % of every flow, to every artist holding <slug>.<parent_ens>, evenly; 70 % of the slice to the artist's own wallet, 30 % to the compute meter of both agent slots. Shaka's order 2026-12-03."
  },
- "policy_sha256": "0770f8b9c7d0229a403ea471c1fc78d6dc64ac410de9a2781d6d0b6eada0d9b2",
+ "policy_sha256": "6c4cfb0b65584e7bea98a66da3158784cc5a92a1f8e9f18a23bd39b0ef101ad3",
  "round": {
   "seq": 1,
   "label": "2026-12",
@@ -283,11 +283,11 @@
   },
   {
    "name": "policy.json",
-   "sha256": "89ee19655b70340996f26c41cef94372a14b5b99b30387dae30359a9f05ec19e",
-   "bytes": 756
+   "sha256": "ac1bf126018665fd9734d692477186b1069a39babd0cd90e187e2842b49ae073",
+   "bytes": 750
   }
  ],
  "credit": "Built by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)",
  "license": "GPL-3.0-or-later",
- "ledger_sha256": "b26114ee7c82f69720b61e3e872a6ceaf8e9b907758453d07575e12b2a6de299"
+ "ledger_sha256": "3401246ebddbed5f531cabb0b29cf0b7c5f2a82d0a1f9310be94b137dc555ce4"
 }
