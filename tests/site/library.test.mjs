@@ -39,7 +39,7 @@ test('the library is the first section of the page, holds the two shelves and th
   assert.ok(scripts.indexOf('vendor/ohana-family/family.js') > -1 && scripts.indexOf('vendor/ohana-family/family.js') < scripts.indexOf('js/app.js'), 'family.js (defer) before the page module, in the deferred order');
   assert.match(html, /<link rel="stylesheet" href="vendor\/ohana-family\/family.css">/);
   assert.match(lib, /\$\('\[data-ohana-shelves\]'\)/, 'library.js hooks the shelves');
-  assert.ok(/REGISTRY = 'data\/family.json'/.test(lib) && /mountMember\(/.test(lib) && /F\.speak\(caption, id, \{ inline: true \}\)/.test(lib), 'reads the family registry, draws each member by the family\'s own per-member mount, and the crow speaks through the family\'s one voice');
+  assert.ok(/REGISTRY = 'data\/family.json'/.test(lib) && /mountMember\(/.test(lib) && /F\.speak\(caption, id, \{ inline: true, owner: e\.btn \}\)/.test(lib), 'reads the family registry, draws each member by the family\'s own per-member mount, and the crow speaks through the family\'s one voice');
   assert.doesNotMatch(lib, /KICK ASS/, 'no second copy of the crow\'s words in the page');
   assert.match(html, /<ul class="caps" id="shelf-public" aria-label="Public shelf → Swarm">/);
   assert.match(html, /<ul class="caps" id="shelf-private" aria-label="Private shelf → encrypted">/);

@@ -89,7 +89,7 @@ export async function initLibrary() {
     state.chosen = id;
     if (e.api) e.api.cheer(2400);
     if (caption) caption.replaceChildren(h('strong', { text: `${e.f.name} ` }), `is in the simulator below — awake, a machine. ${e.f.personality} Walk the steps: seal its memory, let the runtime go dark, ring the bell, and it wakes and answers as itself.`);
-    if (e.f.call && F && caption) F.speak(caption, id, { inline: true }); // KAAAK: his canon call, in flow under the shelves (covers no words), one voice on the page
+    if (e.f.call && F && caption) F.speak(caption, id, { inline: true, owner: e.btn }); // KAAAK: his canon call, in flow under the shelves (covers no words), one voice on the page
     const api = await window.__osk.load('simulator');
     const info = await api.pick(ch);
     announce(`${info.name} is in the simulator. Walk the steps below: seal, rest, ring, wake.`);

@@ -161,7 +161,7 @@ if (flag('--audit')) {
       await page.evaluate(async () => { await Promise.all(window.__osk.sections.map((n) => window.__osk.load(n))); });
       await page.waitForTimeout(800);
       const per = [];
-      for (const id of ['landing', 'library', 'kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
+      for (const id of ['landing', 'library', 'family', 'kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
         if (!(await page.evaluate((i) => !!document.getElementById(i), id))) continue;
         await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'start' }), id);
         await page.waitForTimeout(1100);

@@ -64,17 +64,19 @@
   function listen(doc) {                                             // once per document: Esc closes every call; a click outside a call's host closes it
     if (doc.__ohanaFamilyListening) return; doc.__ohanaFamilyListening = true;
     doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCalls(doc); });
-    doc.addEventListener('click', (e) => { doc.querySelectorAll('.of-call').forEach((b) => { if (!b.parentNode.contains(e.target)) { if (b._timer) clearTimeout(b._timer); b.remove(); } }); });
+    doc.addEventListener('click', (e) => { doc.querySelectorAll('.of-call').forEach((b) => { if (!b.parentNode.contains(e.target) && !(b._owner && b._owner.contains(e.target))) { if (b._timer) clearTimeout(b._timer); b.remove(); } }); }); // the tap that opened it is still bubbling: the owner's clicks never close
   }
   /** The crow's canon call — THE one place his voice lives. A role=status bubble appended to `host` (over the drawing cell by default; `{ inline: true }` puts it in flow, for
-   *  a page whose host holds words — L9: a bubble never covers text). Esc, a click elsewhere, a second tap or 8 s closes it. Returns the bubble, null for a member without a call. */
+   *  a page whose host holds words — L9: a bubble never covers text; `owner`: the control that was tapped, when the bubble lands elsewhere). Esc, a click elsewhere, a second tap or 8 s closes it. Returns the bubble, null for a member without a call. */
   function speak(host, id, o) {
     const m = REGISTRY.members[id]; if (!m || !m.call || !host || !host.ownerDocument) return null;
+    o = o || {};
     const doc = host.ownerDocument; ensureStyle(doc); listen(doc);
     const open = host.querySelector('.of-call'); closeCalls(doc);
     if (open) return null;                                           // a second tap closes
     const b = doc.createElement('div'); b.className = 'of-call' + (o && o.inline ? ' of-call--inline' : ''); b.setAttribute('role', 'status'); b.dataset.member = id;
     b.textContent = m.call; const s = doc.createElement('small'); s.textContent = m.lore || ''; b.appendChild(s);
+    b._owner = o.owner || host.closest('.of-card') || host;                 // the control whose tap opened the call (a card, a capsule): its own clicks toggle, never close from outside
     host.appendChild(b); b._timer = setTimeout(() => { if (b._timer) { b._timer = 0; b.remove(); } }, 8000);
     return b;
   }
@@ -94,7 +96,7 @@
       set(s) { if (!STATES.includes(s)) return api.state(); if (fox) fox.set(s === 'wave' ? 'talk' : s); else if (wrap) wrap.dataset.state = s; return api.state(); },
       state() { if (fox) { const s = fox.state(); return s === 'talk' ? 'wave' : s; } return wrap ? wrap.dataset.state : 'idle'; },
       cheer(ms) { api.set('cheer'); if (hold) clearTimeout(hold); hold = setTimeout(() => { hold = 0; if (api.state() === 'cheer') api.set('idle'); }, ms || 2400); return api.state(); },
-      call() { return speak(host, id); },
+      call(o) { return speak(host, id, o); },
       unmount() { if (hold) clearTimeout(hold); closeCalls(host.ownerDocument); host.innerHTML = ''; host.removeAttribute('data-ohana-member'); } };
     host.setAttribute('data-ohana-member', id);
     return api;
