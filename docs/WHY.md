@@ -20,6 +20,10 @@ Every gift divides the same way for every artist who forks this kit: 96.3 % to t
 
 No funds pass through anything of ours. Gifts move wallet to wallet; the kit quotes and prepares, and the giver's own wallet signs. The service that keeps an agent's memory alive holds ciphertext and nothing else, and no machine ever decides a deletion. A fork pays its own owner, never us; the kit refuses to inherit our wallet or our name. If the house vanished tonight, every artist would still hold their agent, their memory, their name and their gifts.
 
+## Every wallet has a friend
+
+A door should not lean toward any one wallet. Whoever comes to give arrives with whatever they hold, and the picker lists every wallet that announces itself, in the order it speaks up — none hidden, none chosen for you. And because a cold list of brands is not a welcome, every wallet has a friend: an original little character that waves when you look at it, cheers when you connect, and raises a shield when a page asks for your seed phrase. The friends are drawings made by the machines of the ʻohana, and they say so; they are nobody's logo or mascot, and they would be renamed or retired the day a company asked. Crypto can look friendly again. Ethereum is positive-sum — built by and for everyone — and the door should feel that way at the threshold.
+
 ## The fork is the mark
 
 The whole of this is copyleft: code under the GPL, words and songs under Creative Commons share-alike, with credit. Anyone may fork it without asking. Anyone may remove our name; the mark is in the work, not in a fee. What travels with a fork is a habit — a status that never says more than its proof, a count that is always computed, a machine that always says what it is, and a split that is always the same for everyone.
