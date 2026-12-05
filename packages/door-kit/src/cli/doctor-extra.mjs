@@ -7,6 +7,8 @@
 //   lanes.packages   the sibling packages this project's files rely on are present (so `ohana bell|sanctuary|dev|failover` can run here)
 //   private.layout   (DOOR-1) sanctuary/, bell/ and every pack folder are REAL folders — a checkout can ship `sanctuary -> assets`, and git keeps links —
 //                    and no key material (*.pkcs8, ref.key, .hub-key …) lies anywhere but inside them (exit 3: names only, contents are never read)
+//   ens.names        every pack with an `ens:` field names exactly <slug>.<owner.ens> (offline); with OHANA_LIVE=1 (or OHANA_ENS_FIXTURES=<recorded answers>) the name is READ through
+//                    packages/ens-names on two RPCs that must agree — keyless, never a write; a name that holds nothing yet is a warning, RPCs that disagree are a failure
 // Results have the same shape as the pure checks: { id, title, status: pass|fail|warn|skip, exit, message, details[] }. Nothing here prints or reads a secret.
 import { existsSync, statSync, readdirSync, lstatSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -15,6 +17,7 @@ import { packageDir, assertPrivateLayout } from './io.mjs';
 import { validateConfig } from '../kit/config.mjs';
 import { normalizeRel } from '../kit/path.mjs';
 import { PUBLIC_STATES } from '../kit/doctor.mjs';
+import { readFileSync } from 'node:fs';
 
 const R = (id, title, status, message, extra = {}) => ({ id, title, status, exit: status === 'fail' ? (extra.exit || 1) : 0, message, details: extra.details || [] });
 const sib = (pkg, ...p) => join(packageDir(), '..', pkg, ...p);
@@ -115,7 +118,43 @@ export async function cliDoctorChecks(root, snap, opts = {}) {
       ? R('lanes.packages', 'the packages behind your lanes are here', 'warn', 'not built here: ' + missing.join(', ') + ' — `ohana ' + (missing.includes('bell') ? 'bell|dev' : 'sanctuary|failover') + '` will say so and exit 2')
       : R('lanes.packages', 'the packages behind your lanes are here', 'pass', needs.map(([p]) => 'packages/' + p).join(' + ') + ' found'));
   }
+  // ── ENS: the pack's name ↔ the configuration, and (read-only, on request) ↔ the chain ──
+  out.push(...await ensNameChecks(root, snap, cfg, opts.env || {}));
   return out;
+}
+
+/** `ens: "<name>"` of an agent.yaml (double-quoted, single-quoted or plain), or null. */
+export function packEnsName(agentYaml) {
+  const m = /^ens:[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^\s#]+))[ \t]*$/m.exec(typeof agentYaml === 'string' ? agentYaml : '');
+  return m ? (m[1] ?? m[2] ?? m[3]) : null;
+}
+
+/** The ENS doctor check (see the header). Never writes, never signs; touches the network only when env.OHANA_LIVE === '1'. */
+export async function ensNameChecks(root, snap, cfg, env) {
+  const packs = cfg.agents.map((a) => ({ slug: a.slug, name: packEnsName(snap.files.get((normalizeRel(a.pack) || 'agents/' + a.slug) + '/agent.yaml')) })).filter((p) => p.name !== null);
+  if (!packs.length) return [];
+  const bad = packs.filter((p) => !cfg.owner.ens || p.name !== p.slug + '.' + cfg.owner.ens);
+  if (bad.length) return [R('ens.names', 'steward names follow the owner', 'fail', bad.length + ' pack(s) carry an ens field that is not <slug>.<owner.ens>' + (cfg.owner.ens ? '' : ' (owner.ens is not set in ohana.config.json)'), { details: bad.map((p) => 'agents/' + p.slug + ': ' + p.name) })];
+  const live = env.OHANA_LIVE === '1'; const fixture = env.OHANA_ENS_FIXTURES;
+  if (!live && !fixture) return [R('ens.names', 'steward names follow the owner', 'pass', packs.length + ' pack(s) name <slug>.' + cfg.owner.ens + '; the chain was not read (offline) — OHANA_LIVE=1 reads each name through two public RPCs that must agree, keyless')];
+  if (!have('ens-names', 'src/index.mjs')) return [R('ens.names', 'steward names follow the owner', 'skip', 'package ens-names is not built here, so the names were checked against the configuration only')];
+  try {
+    const E = await import(pathToFileURL(sib('ens-names', 'src', 'index.mjs')).href);
+    const transport = live ? E.liveTransport() : E.fixtureTransport(JSON.parse(readFileSync(fixture, 'utf8')));
+    const details = []; let fails = 0; let empties = 0;
+    for (const p of packs) {
+      const r = await E.resolveSteward(p.name, { transport });
+      if (r.verdict !== 'agree') { fails++; details.push(p.name + ': ' + r.verdict + ' — ' + (r.refused || (r.errors || []).join(' · ')) + ' (refused: one answer is not a fact)'); continue; }
+      if (r.status !== 'resolved') { empties++; details.push(p.name + ': ' + r.status + ' at blocks ' + r.rpcs.map((x) => x.block).join('/') + ' — the owner\'s wallet has not written this name yet'); continue; }
+      details.push(p.name + ': addr ' + (r.addr || '(none)') + ' · agent-context ' + (r.texts['agent-context'] ? 'set' : 'not set') + ' · blocks ' + r.rpcs.map((x) => x.block).join('/'));
+    }
+    const src = live ? 'two public RPCs (live, keyless)' : 'recorded answers';
+    if (fails) return [R('ens.names', 'steward names follow the owner', 'fail', fails + ' name(s) could not be read with agreement from ' + src, { details })];
+    if (empties) return [R('ens.names', 'steward names follow the owner', 'warn', empties + ' of ' + packs.length + ' name(s) hold nothing on chain yet (' + src + ')', { details })];
+    return [R('ens.names', 'steward names follow the owner', 'pass', packs.length + ' name(s) resolve with agreement on ' + src, { details })];
+  } catch (e) {
+    return [R('ens.names', 'steward names follow the owner', 'fail', 'the chain read failed: ' + String((e && e.message) || e).split('\n')[0].slice(0, 200))];
+  }
 }
 
 /** File names that only the sanctuary's keys and the bell's hub key carry. */
