@@ -11,6 +11,8 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { keccak256Hex } from '../../gift-rail/src/keccak.mjs';
+import { hexToBytes } from '../../gift-rail/src/bytes.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const TOOL = join(REPO, 'tools/relay-to-bee.mjs');
@@ -42,20 +44,20 @@ function fakeViemDir(root) {
 const decodeSigned = (raw) => JSON.parse(Buffer.from(raw.slice(4), 'hex').toString('utf8'));
 
 /** one fake world: Relay + Base + 2 Gnosis RPCs on one loopback server; unknown paths/methods fail closed */
-async function world({ tamper = (r) => r, statusSeq = ['waiting', 'pending', 'success'], usdc = 10_000_000n, eth = 10n ** 15n, sendError = null } = {}) {
+async function world({ tamper = (r) => r, statusSeq = ['waiting', 'pending', 'success'], usdc = 10_000_000n, eth = 10n ** 15n, sendError = null, payer = PAYER, viemDirOver = null } = {}) {
   const st = { quotes: [], sent: [], statusIdx: 0, mined: new Map(), filled: false };
   const rpcResult = (where, m, p) => {
     if (where === 'base') {
       if (m === 'eth_call' && p[0].to.toLowerCase() === USDC && p[0].data.startsWith('0x70a08231')) {
         const who = '0x' + p[0].data.slice(-40);
-        return '0x' + (who === PAYER.toLowerCase() ? usdc : 0n).toString(16);
+        return '0x' + (who === payer.toLowerCase() ? usdc : 0n).toString(16);
       }
       if (m === 'eth_getBalance') return '0x' + eth.toString(16);
       if (m === 'eth_getTransactionCount') return '0x5';
       if (m === 'eth_estimateGas') return '0xc350'; // 50,000
       if (m === 'eth_getBlockByNumber') return { number: '0x10', baseFeePerGas: '0x989680' }; // 0.01 gwei
       if (m === 'eth_maxPriorityFeePerGas') return '0xf4240'; // 0.001 gwei
-      if (m === 'eth_sendRawTransaction') { if (sendError) throw new Error(sendError); st.sent.push(p[0]); const h = '0x' + sha(p[0]); st.mined.set(h, { status: '0x1', blockNumber: '0x11' }); return h; }
+      if (m === 'eth_sendRawTransaction') { if (sendError) throw new Error(sendError); st.sent.push(p[0]); const h = '0x' + sha(p[0]); const k = keccak256Hex(hexToBytes(p[0])); const kh = k.startsWith('0x') ? k : '0x' + k; st.mined.set(h, { status: '0x1', blockNumber: '0x11' }); st.mined.set(kh, { status: '0x1', blockNumber: '0x11' }); return h; }
       if (m === 'eth_getTransactionReceipt') return st.mined.get(p[0]) ?? null;
     }
     if (where === 'gnosis1' || where === 'gnosis2') {
@@ -96,7 +98,7 @@ async function world({ tamper = (r) => r, statusSeq = ['waiting', 'pending', 'su
   const endpoints = { relay: `${base}/relay`, base: `${base}/base`, gnosis: [`${base}/gnosis1`, `${base}/gnosis2`] };
   const dir = mkdtempSync(join(tmpdir(), 'ohana-relay-to-bee-'));
   const keyFile = join(dir, 'payer.key'); writeFileSync(keyFile, KEY + '\n', { mode: 0o600 }); chmodSync(keyFile, 0o600);
-  const viemDir = fakeViemDir(dir);
+  const viemDir = viemDirOver ?? fakeViemDir(dir);
   const clock = { ms: T0 };
   const outside = [];
   const fetchGuard = (url, init) => { if (!LOOP.test(String(url))) { outside.push(String(url)); return Promise.reject(new Error('the test refuses the network')); } return fetch(url, init); };
@@ -107,7 +109,7 @@ async function world({ tamper = (r) => r, statusSeq = ['waiting', 'pending', 'su
     return { code, text: lines.join('\n') };
   };
   const quoteFile = join(dir, 'quote.json');
-  const quote = (extra = [], refundTo = PAYER) => run(['quote', '--amount-usdc', '6', '--recipient', BEE, '--refund-to', refundTo, '--out', quoteFile, ...extra]);
+  const quote = (extra = [], refundTo = payer) => run(['quote', '--amount-usdc', '6', '--recipient', BEE, '--refund-to', refundTo, '--out', quoteFile, ...extra]);
   const sendArgs = (extra = []) => ['send', '--quote-file', quoteFile, '--recipient', BEE, '--max-usdc', '6', '--min-xbzz', '40', '--i-mean-mainnet', ...extra];
   const editQuote = (fn) => { const q = JSON.parse(readFileSync(quoteFile, 'utf8')); fn(q); writeFileSync(quoteFile, JSON.stringify(q)); };
   const done = async () => { server.closeAllConnections?.(); await new Promise((r) => server.close(r)); rmSync(dir, { recursive: true, force: true }); assert.deepEqual(outside, [], 'nothing left this machine'); };
@@ -265,6 +267,29 @@ describe('relay-to-bee · mutation twins (each rule, broken alone, lets its scen
     const mod = await twin('if (existsSync(marker)) refuse(', 'if (false) refuse(');
     await w.run(w.sendArgs(), { mod }); await w.run(w.sendArgs(), { mod });
     assert.equal(w.st.sent.length, 2);
+    await w.done();
+  });
+});
+
+// Optional, offline: the OWNER's real viem (e.g. the folder where `npm install viem` ran for the FOC SDK) signs the SYNTHETIC key against the same loopback fakes,
+// and viem's own parser reads the signed bytes back. Run: OHANA_TEST_REAL_VIEM_DIR=/abs/dir node --test packages/reserve/test/relay-to-bee.test.mjs
+const REAL = process.env.OHANA_TEST_REAL_VIEM_DIR;
+describe('relay-to-bee · the owner\'s real viem (offline, synthetic key)', { skip: !REAL && 'set OHANA_TEST_REAL_VIEM_DIR to an owner install of viem to run this' }, () => {
+  it('signs ONE EIP-1559 USDC transfer on chain 8453 that parses back byte-identical and recovers to the payer', async () => {
+    const v = await tool.loadViem({ OHANA_VIEM_DIR: REAL });
+    const payer = v.toAccount(KEY).address;
+    const manifest = JSON.parse(readFileSync(join(REAL, 'node_modules', 'viem', 'package.json'), 'utf8'));
+    const viemMain = await import(pathToFileURL(join(REAL, 'node_modules', 'viem', manifest.exports['.'].import)).href);
+    const w = await world({ payer, viemDirOver: REAL });
+    assert.equal((await w.quote()).code, 0);
+    const r = await w.run(w.sendArgs());
+    assert.equal(r.code, 0, r.text);
+    assert.equal(w.st.sent.length, 1);
+    const tx = viemMain.parseTransaction(w.st.sent[0]);
+    assert.equal(tx.type, 'eip1559'); assert.equal(tx.chainId, 8453); assert.equal(tx.to.toLowerCase(), USDC);
+    assert.equal(tx.data, transfer(DEP, 6_000_000)); assert.equal(tx.value ?? 0n, 0n); assert.equal(tx.nonce, 5); assert.equal(tx.gas, 62_500n);
+    assert.equal((await viemMain.recoverTransactionAddress({ serializedTransaction: w.st.sent[0] })).toLowerCase(), payer.toLowerCase());
+    assert.match(r.text, new RegExp(`basescan\\.org/tx/${viemMain.keccak256(w.st.sent[0])}`));
     await w.done();
   });
 });
