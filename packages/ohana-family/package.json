@@ -1,0 +1,14 @@
+{
+  "name": "@ohana/ohana-family",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The living family of the ʻohana — one registry (family.json), one drop-in script (family.js) and stylesheet (family.css): every character of the kit, inline SVG, alive by CSS alone, for the Bard's stage, the Sanctuary, the steward and its support page.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test --test-reporter=spec test/*.test.mjs",
+    "build": "node tools/build.mjs",
+    "demo": "node tools/serve-demo.mjs"
+  }
+}

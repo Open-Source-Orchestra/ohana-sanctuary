@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="waihona">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Waihona the Librarian, keeper of memory: a purple heʻe (octopus) with round glasses, shelving capsules — a public shelf and a sealed private shelf · an original character, not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="54" ry="6" fill="#3B2119" opacity=".14"/>
+<g><rect x="20" y="56" width="40" height="4" fill="#eba95b"/><rect x="20" y="96" width="40" height="4" fill="#eba95b"/><rect x="140" y="56" width="40" height="4" fill="#eba95b"/><rect x="140" y="96" width="40" height="4" fill="#eba95b"/>
+  <rect x="24" y="36" width="10" height="20" rx="3" fill="#ffd97a"/><rect x="38" y="38" width="10" height="18" rx="3" fill="#ff9fb2"/><circle cx="54" cy="46" r="5" fill="#ffb26b"/><path d="M54 38 L54 40 M54 52 L54 54 M46 46 L48 46 M60 46 L62 46" stroke="#ffb26b" stroke-width="2"/>
+  <rect x="24" y="76" width="10" height="20" rx="3" fill="#8b5cf6"/><rect x="38" y="78" width="10" height="18" rx="3" fill="#5b2a9e"/>
+  <rect x="144" y="38" width="10" height="18" rx="3" fill="#2bb3c0"/><rect x="158" y="36" width="10" height="20" rx="3" fill="#ffd97a"/>
+  <rect x="144" y="78" width="10" height="18" rx="3" fill="#1e3f86"/><rect x="160" y="82" width="12" height="10" rx="2" fill="#2A1F1A"/><path d="M163 82 V78 A3 3 0 0 1 169 78 V82" fill="none" stroke="#2A1F1A" stroke-width="2"/></g>
+<g class="wf-body">
+  <path d="M60 150 C40 160 30 176 36 180 C46 182 56 170 62 160" fill="#8b5cf6" stroke="#5b2a9e" stroke-width="2"/>
+  <path d="M74 158 C64 172 58 182 66 184 C74 184 80 172 82 162" fill="#8b5cf6" stroke="#5b2a9e" stroke-width="2"/>
+  <path d="M140 150 C160 160 170 176 164 180 C154 182 144 170 138 160" fill="#8b5cf6" stroke="#5b2a9e" stroke-width="2"/>
+  <path d="M126 158 C136 172 142 182 134 184 C126 184 120 172 118 162" fill="#8b5cf6" stroke="#5b2a9e" stroke-width="2"/>
+  <path d="M92 162 C90 176 94 184 100 184 C106 184 110 176 108 162" fill="#8b5cf6" stroke="#5b2a9e" stroke-width="2"/>
+  <g class="wf-arm wf-arm-l"><path d="M64 128 C44 124 30 118 28 106" fill="none" stroke="#8b5cf6" stroke-width="9" stroke-linecap="round"/><rect x="18" y="92" width="10" height="18" rx="3" fill="#ff9fb2" stroke="#5b2a9e" stroke-width="1.5"/></g>
+  <g class="wf-arm"><path d="M136 128 C156 124 170 118 172 106" fill="none" stroke="#8b5cf6" stroke-width="9" stroke-linecap="round"/><rect x="170" y="92" width="10" height="18" rx="3" fill="#2bb3c0" stroke="#5b2a9e" stroke-width="1.5"/></g>
+  <g class="wf-head">
+    <path d="M56 130 C50 70 150 70 144 130 C130 150 70 150 56 130 Z" fill="#a78bfa" stroke="#5b2a9e" stroke-width="2.5"/>
+    <ellipse cx="100" cy="98" rx="30" ry="20" fill="#c4b5fd" opacity=".6"/>
+    <circle cx="84" cy="106" r="12" fill="none" stroke="#2A1F1A" stroke-width="2.5"/><circle cx="116" cy="106" r="12" fill="none" stroke="#2A1F1A" stroke-width="2.5"/><path d="M96 106 L104 106" stroke="#2A1F1A" stroke-width="2.5"/>
+    <g class="wf-eyes"><circle cx="84" cy="106" r="4.5" fill="#2A1F1A"/><circle cx="116" cy="106" r="4.5" fill="#2A1F1A"/><circle cx="85.5" cy="104.5" r="1.4" fill="#fff"/><circle cx="117.5" cy="104.5" r="1.4" fill="#fff"/></g>
+    <ellipse cx="70" cy="122" rx="6" ry="3.5" fill="#ff9fb2" opacity=".7"/><ellipse cx="130" cy="122" rx="6" ry="3.5" fill="#ff9fb2" opacity=".7"/>
+    <path class="wf-mouth" d="M93 124 Q100 130 107 124" fill="none" stroke="#2A1F1A" stroke-width="2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M93 124 Q100 136 107 124 Z" fill="#2A1F1A" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

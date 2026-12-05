@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="mele">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Mele · BuskerBot, the stage steward: a teal robot with a hibiscus lei and an ukulele · an original character after MuShaKa's visual plan (5 Dec 2026), not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="50" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <rect x="62" y="108" width="76" height="60" rx="18" fill="#8fd3dc" stroke="#3a8ea0" stroke-width="2.5"/>
+  <rect x="78" y="124" width="44" height="26" rx="8" fill="#5fb7c4" opacity=".6"/>
+  <rect x="72" y="166" width="20" height="14" rx="6" fill="#5fb7c4" stroke="#3a8ea0" stroke-width="2"/>
+  <rect x="108" y="166" width="20" height="14" rx="6" fill="#5fb7c4" stroke="#3a8ea0" stroke-width="2"/>
+  <g class="wf-arm wf-arm-l"><path d="M66 120 C44 128 40 150 54 160" fill="none" stroke="#5fb7c4" stroke-width="9" stroke-linecap="round"/><g transform="translate(40 140) rotate(-30)"><ellipse cx="0" cy="12" rx="13" ry="16" fill="#eba95b" stroke="#8a4f1e" stroke-width="2"/><circle cx="0" cy="12" r="4" fill="#6b3a12"/><rect x="-3" y="-30" width="6" height="30" rx="2" fill="#8a4f1e"/><path d="M-6 -6 L6 -6 M-6 0 L6 0 M-6 8 L6 8" stroke="#fff" stroke-width=".8" opacity=".7"/></g></g>
+  <g class="wf-arm"><path d="M134 120 C156 126 164 110 158 92" fill="none" stroke="#5fb7c4" stroke-width="9" stroke-linecap="round"/><circle cx="158" cy="90" r="7" fill="#8fd3dc" stroke="#3a8ea0" stroke-width="2"/></g>
+  <g><circle cx="70" cy="110" r="7" fill="#ff5c8a"/><circle cx="82" cy="116" r="7" fill="#ffb26b"/><circle cx="94" cy="119" r="7" fill="#ffd97a"/><circle cx="106" cy="119" r="7" fill="#ff5c8a"/><circle cx="118" cy="116" r="7" fill="#ffb26b"/><circle cx="130" cy="110" r="7" fill="#ffd97a"/><circle cx="70" cy="110" r="2" fill="#fff"/><circle cx="94" cy="119" r="2" fill="#fff"/><circle cx="118" cy="116" r="2" fill="#fff"/></g>
+  <g class="wf-head">
+    <rect x="98" y="24" width="4" height="18" fill="#3a8ea0"/><circle cx="100" cy="22" r="6" fill="#ffd97a" stroke="#3a8ea0" stroke-width="2"/>
+    <rect x="58" y="40" width="84" height="66" rx="22" fill="#8fd3dc" stroke="#3a8ea0" stroke-width="2.5"/>
+    <rect x="48" y="62" width="10" height="22" rx="4" fill="#5fb7c4" stroke="#3a8ea0" stroke-width="2"/><rect x="142" y="62" width="10" height="22" rx="4" fill="#5fb7c4" stroke="#3a8ea0" stroke-width="2"/>
+    <rect x="66" y="48" width="68" height="50" rx="14" fill="#dff7fb"/>
+    <ellipse cx="78" cy="84" rx="7" ry="4" fill="#ff9fb2" opacity=".7"/><ellipse cx="122" cy="84" rx="7" ry="4" fill="#ff9fb2" opacity=".7"/>
+    <g class="wf-eyes"><circle cx="84" cy="70" r="5.5" fill="#1e3f86"/><circle cx="116" cy="70" r="5.5" fill="#1e3f86"/><circle cx="86" cy="68" r="1.8" fill="#fff"/><circle cx="118" cy="68" r="1.8" fill="#fff"/></g>
+    <path class="wf-mouth" d="M90 84 Q100 92 110 84" fill="none" stroke="#1e3f86" stroke-width="2.5" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M90 84 Q100 98 110 84 Z" fill="#1e3f86" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

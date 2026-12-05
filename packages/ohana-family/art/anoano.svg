@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="anoano">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- ʻAnoʻano the Seed: a capsule — memory that can rest and wake; a round seed with a sprout, eyes half asleep · an original character, not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="46" ry="6" fill="#3B2119" opacity=".14"/>
+<path d="M40 176 Q100 168 160 176" fill="none" stroke="#2e9e6a" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+<g class="wf-body">
+  <g class="wf-arm wf-arm-l"><path d="M66 140 C52 146 46 158 50 168" fill="none" stroke="#b8662a" stroke-width="7" stroke-linecap="round"/></g>
+  <g class="wf-arm"><path d="M134 140 C148 146 154 158 150 168" fill="none" stroke="#b8662a" stroke-width="7" stroke-linecap="round"/></g>
+  <g class="wf-head">
+    <g class="wf-plant"><path d="M100 80 C100 64 102 50 104 40" fill="none" stroke="#2e9e6a" stroke-width="4" stroke-linecap="round"/><path d="M103 50 C90 46 78 32 82 20 C96 22 106 36 103 50 Z" fill="#2e9e6a"/><path d="M104 44 C118 42 132 30 128 18 C114 18 104 32 104 44 Z" fill="#48b87f"/></g>
+    <path d="M100 82 C64 82 52 110 56 138 C60 166 80 176 100 176 C120 176 140 166 144 138 C148 110 136 82 100 82 Z" fill="#eba95b" stroke="#b8662a" stroke-width="2.5"/>
+    <path d="M72 100 C66 114 66 134 72 152" fill="none" stroke="#ffd890" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+    <ellipse cx="78" cy="138" rx="7" ry="4" fill="#ff9fb2" opacity=".7"/><ellipse cx="122" cy="138" rx="7" ry="4" fill="#ff9fb2" opacity=".7"/>
+    <g class="wf-eyes"><path d="M80 124 Q86 118 92 124" fill="none" stroke="#2A1F1A" stroke-width="3" stroke-linecap="round"/><path d="M108 124 Q114 118 120 124" fill="none" stroke="#2A1F1A" stroke-width="3" stroke-linecap="round"/></g>
+    <path class="wf-mouth" d="M94 144 Q100 149 106 144" fill="none" stroke="#2A1F1A" stroke-width="2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M94 144 Q100 155 106 144 Z" fill="#2A1F1A" opacity="0"/>
+    <path d="M118 108 q4 -4 8 0 M126 100 q3 -3 6 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

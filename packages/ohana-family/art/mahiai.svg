@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="mahiai">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Mahiʻai the Gardener, the house: a green leaf-sprite with a straw hat and a watering can — tends, never owns · an original character, not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="48" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <ellipse cx="86" cy="176" rx="12" ry="6" fill="#2e9e6a" stroke="#1f6e49" stroke-width="2"/><ellipse cx="114" cy="176" rx="12" ry="6" fill="#2e9e6a" stroke="#1f6e49" stroke-width="2"/>
+  <path d="M100 70 C60 80 54 130 70 170 L130 170 C146 130 140 80 100 70 Z" fill="#48b87f" stroke="#1f6e49" stroke-width="2.5"/>
+  <path d="M100 84 L100 164 M100 110 C88 112 80 120 76 130 M100 128 C112 130 120 138 124 148" fill="none" stroke="#1f6e49" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>
+  <g class="wf-arm wf-arm-l"><path d="M72 126 C54 128 44 140 46 152" fill="none" stroke="#2e9e6a" stroke-width="8" stroke-linecap="round"/><g transform="translate(22 136)"><rect x="4" y="8" width="26" height="22" rx="5" fill="#9aa5b1" stroke="#4b5563" stroke-width="2"/><path d="M6 12 L-4 2" stroke="#4b5563" stroke-width="4" stroke-linecap="round"/><circle cx="-6" cy="0" r="4" fill="#9aa5b1" stroke="#4b5563" stroke-width="2"/><path d="M30 14 C40 14 42 24 34 28" fill="none" stroke="#4b5563" stroke-width="3"/></g><g class="wf-drops"><circle cx="8" cy="146" r="2" fill="#2bb3c0"/><circle cx="2" cy="152" r="1.6" fill="#2bb3c0"/><circle cx="12" cy="154" r="1.4" fill="#2bb3c0"/></g></g>
+  <g class="wf-arm"><path d="M128 126 C146 128 156 116 154 100" fill="none" stroke="#2e9e6a" stroke-width="8" stroke-linecap="round"/></g>
+  <g class="wf-head">
+    <ellipse cx="100" cy="56" rx="50" ry="10" fill="#ffd97a" stroke="#a14d00" stroke-width="2"/>
+    <path d="M70 56 C70 30 130 30 130 56 Z" fill="#ffc46b" stroke="#a14d00" stroke-width="2"/>
+    <path d="M70 52 L130 52" stroke="#ff5c8a" stroke-width="4"/>
+    <ellipse cx="78" cy="104" rx="7" ry="4" fill="#ff9fb2" opacity=".7"/><ellipse cx="122" cy="104" rx="7" ry="4" fill="#ff9fb2" opacity=".7"/>
+    <g class="wf-eyes"><circle cx="86" cy="92" r="5" fill="#2A1F1A"/><circle cx="114" cy="92" r="5" fill="#2A1F1A"/><circle cx="87.5" cy="90.5" r="1.6" fill="#fff"/><circle cx="115.5" cy="90.5" r="1.6" fill="#fff"/></g>
+    <path class="wf-mouth" d="M92 108 Q100 115 108 108" fill="none" stroke="#2A1F1A" stroke-width="2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M92 108 Q100 121 108 108 Z" fill="#2A1F1A" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

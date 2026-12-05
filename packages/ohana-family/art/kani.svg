@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="kani">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- Kani the Bell-ringer: a small golden bell with feet and a mallet — a bell, not an alarm clock · an original character, not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="44" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <ellipse cx="84" cy="176" rx="12" ry="6" fill="#ffb26b" stroke="#a14d00" stroke-width="2"/><ellipse cx="116" cy="176" rx="12" ry="6" fill="#ffb26b" stroke="#a14d00" stroke-width="2"/>
+  <g class="wf-arm wf-arm-l"><path d="M68 130 C50 136 40 150 44 162" fill="none" stroke="#ffc46b" stroke-width="8" stroke-linecap="round"/></g>
+  <g class="wf-arm"><path d="M132 130 C150 134 160 120 156 100" fill="none" stroke="#ffc46b" stroke-width="8" stroke-linecap="round"/><g transform="translate(156 98) rotate(20)"><rect x="-2" y="-26" width="4" height="30" rx="2" fill="#8a4f1e"/><ellipse cx="0" cy="-28" rx="8" ry="5" fill="#eba95b" stroke="#8a4f1e" stroke-width="1.5"/></g></g>
+  <g class="wf-head">
+    <path d="M100 30 C94 30 92 34 92 40 C70 48 60 80 58 130 C54 138 50 148 54 154 L146 154 C150 148 146 138 142 130 C140 80 130 48 108 40 C108 34 106 30 100 30 Z" fill="#ffd97a" stroke="#a14d00" stroke-width="2.5"/>
+    <path d="M62 150 L138 150" stroke="#ffb26b" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="100" cy="160" r="8" fill="#a14d00"/>
+    <path d="M78 60 C72 76 70 96 70 112" fill="none" stroke="#fff6d6" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+    <ellipse cx="80" cy="114" rx="7" ry="4" fill="#ff9fb2" opacity=".7"/><ellipse cx="120" cy="114" rx="7" ry="4" fill="#ff9fb2" opacity=".7"/>
+    <g class="wf-eyes"><circle cx="86" cy="100" r="5" fill="#2A1F1A"/><circle cx="114" cy="100" r="5" fill="#2A1F1A"/><circle cx="87.5" cy="98.5" r="1.6" fill="#fff"/><circle cx="115.5" cy="98.5" r="1.6" fill="#fff"/></g>
+    <path class="wf-mouth" d="M93 118 Q100 125 107 118" fill="none" stroke="#2A1F1A" stroke-width="2" stroke-linecap="round"/>
+    <path class="wf-mouth-open" d="M93 118 Q100 131 107 118 Z" fill="#2A1F1A" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#A14D00" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>
