@@ -56,8 +56,9 @@ function privateKeyOf(S, operator) {
   }
 }
 
-function assertOperator(operator) {
+function assertOperator(operator, network) {
   if (!operator || !(typeof operator.accountId === 'string' || operator.accountId === null) || typeof operator.privateKey !== 'string' || typeof operator.keyType !== 'string') throw new AnchorError('no_operator', 'a write needs the operator from readOperator({ file | fd })');
+  if (operator.network && operator.network !== network) throw new AnchorError('network_mismatch', `the operator file says NETWORK=${operator.network}; this write is on ${network} — refused`);
 }
 
 /** The fee cap of one write, in tinybars (or null = the SDK default, testnet/previewnet only). A MAINNET write without a cap is refused (laws L16/L19). */
@@ -101,7 +102,7 @@ export async function resolvePayer({ network, operator, key, maxFeeTinybars = nu
 /** A client whose operator pays. Always `close()` it. */
 export async function makeClient({ network, operator, iMeanMainnet, env, sdk, maxFeeTinybars = null, mirrorBase = null, fetchImpl }) {
   assertWriteAllowed({ network, iMeanMainnet, env });
-  assertOperator(operator);
+  assertOperator(operator, network);
   const S = await loadSdk(sdk);
   const key = privateKeyOf(S, operator);
   const payer = await resolvePayer({ network, operator, key, maxFeeTinybars, mirrorBase, fetchImpl });

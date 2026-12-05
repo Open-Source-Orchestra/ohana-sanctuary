@@ -82,6 +82,10 @@ describe('mainnet day: an ECDSA operator file may leave ACCOUNT_ID out (resolved
     assert.equal(op.keyType, 'ecdsa');
     assert.equal(op.evmAddress, `0x${'ab'.repeat(20)}`);
     assert.equal(op.privateKey, HEX);
+    const steward = readOperator({ file: file(`ACCOUNT_ID=\nPRIVATE_KEY=0x${HEX}\nKEY_TYPE=ecdsa\nEVM_ALIAS=0x${'Cd'.repeat(20)}\nNETWORK=mainnet\n`) }); // the vault's schema, 5 Dec 2026
+    assert.equal(steward.accountId, null); assert.equal(steward.evmAddress, `0x${'cd'.repeat(20)}`); assert.equal(steward.network, 'mainnet');
+    assert.throws(() => readOperator({ file: file(`PRIVATE_KEY=${HEX}\nEVM_ALIAS=0x${'cd'.repeat(20)}\nEVM_ADDRESS=0x${'ce'.repeat(20)}\n`) }), (e) => e.code === 'bad_operator_file' && /disagree/.test(e.message));
+    assert.throws(() => readOperator({ file: file(`PRIVATE_KEY=${HEX}\nNETWORK=mainet\n`) }), (e) => e.code === 'bad_operator_file');
     const j = readOperator({ file: file(JSON.stringify({ private_key: HEX, key_type: 'ecdsa' })) });
     assert.equal(j.accountId, null);
     assert.equal(j.evmAddress, null);

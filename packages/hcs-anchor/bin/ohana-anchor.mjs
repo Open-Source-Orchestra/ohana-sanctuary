@@ -14,7 +14,7 @@
 //                              KEYLESS: the account on the public mirror (not created yet · hollow · ECDSA · other key), the network's exchange rate, and what each write
 //                              of the plan costs, in order, with the recommended --max-fee for each. Nothing is signed or sent. Default network here: mainnet.
 //   mainnet: --network mainnet --i-mean-mainnet AND OHANA_MAINNET=1 in the environment, else refused (laws L16/L19), AND every mainnet write needs --max-fee <HBAR>.
-//   operator file (mode 0600): ACCOUNT_ID=0.0.1234 / PRIVATE_KEY=<hex or DER> [/ KEY_TYPE=ecdsa|ed25519|der] [/ EVM_ADDRESS=0x…]. ACCOUNT_ID may be left out for an
+//   operator file (mode 0600): ACCOUNT_ID=0.0.1234 / PRIVATE_KEY=<hex or DER> [/ KEY_TYPE=ecdsa|ed25519|der] [/ EVM_ADDRESS=0x… or EVM_ALIAS=0x…] [/ NETWORK=mainnet]. ACCOUNT_ID may be empty or left out for an
 //   ECDSA key: the account is then resolved from the mirror by the EVM address the key derives to. Keys never travel in argv (law L2).
 // Exit codes: 0 ok · 1 failed · 2 usage · 3 refused by a law (a key in argv, a loose key file, mainnet without the flags or without --max-fee) · verify/compare: 0 anchored ·
 // 10 not found (in the window) · 20 ambiguous · 30 honest failure · preflight: 0 READY · 11 NOT_CREATED (no HBAR sent to the address yet) · 12 UNDERFUNDED · 13 REFUSED · 30 mirror failure
@@ -36,7 +36,7 @@ const FLAGS = {
 };
 const BOOL = new Set(['json', 'dry-run', 'no-submit-key', 'i-mean-mainnet', 'allow-untrusted']);
 const USAGE = 'usage: ohana-anchor <dry-run|topic-create|anchor|verify|compare|preflight> [flags] — see the header of this file or README.md';
-const LAW_EXIT = new Set(['key_in_argv', 'key_perms', 'mainnet_refused', 'max_fee_required']);
+const LAW_EXIT = new Set(['key_in_argv', 'key_perms', 'mainnet_refused', 'max_fee_required', 'network_mismatch']);
 
 class Usage extends Error {}
 

@@ -167,6 +167,11 @@ describe('a mainnet write: capped, and its payer resolved + checked on the mirro
       assert.equal(sdk.calls.txs.length, 0, `${want}: no transaction was even built`);
     }
   });
+  test('NETWORK=mainnet in the operator file + a testnet write → refused before the SDK loads (and the other way round)', async () => {
+    const k = synthKey();
+    await assert.rejects(createTopic({ network: 'testnet', env: {}, operator: opOf(k, { accountId: '0.0.1', network: 'mainnet' }), sdk: NO_SDK }), code('network_mismatch'));
+    await assert.rejects(createTopic({ ...MAINNET, maxFee: '0.67', operator: opOf(k, { network: 'testnet' }), sdk: NO_SDK }), code('network_mismatch'));
+  });
   test('a matching complete ECDSA account passes; testnet with ACCOUNT_ID never asks the mirror (the 5 Dec path is unchanged)', async () => {
     const k = synthKey();
     const m = await mirror([accountBody({ account: '0.0.8201', evm: k.evm, key: { _type: 'ECDSA_SECP256K1', key: k.compressed }, balance: 900_000_000 })]);

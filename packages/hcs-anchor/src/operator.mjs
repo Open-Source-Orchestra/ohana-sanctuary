@@ -7,7 +7,10 @@
 //     ACCOUNT_ID=0.0.1234
 //     PRIVATE_KEY=<hex: 64 raw bytes for ECDSA/Ed25519, or a DER string starting with 30…; a 0x prefix is tolerated>
 //     KEY_TYPE=ecdsa            (optional: ecdsa | ed25519 | der; default ecdsa — the ʻohana's testnet accounts are ECDSA; DER is auto-detected from the 30… prefix)
-//     EVM_ADDRESS=0x…(40 hex)   (optional: the address the ECDSA key derives to; when given, the key MUST derive to it — checked before any write)
+//     EVM_ADDRESS=0x…(40 hex)   (optional: the address the ECDSA key derives to; when given, the key MUST derive to it — checked before any write; EVM_ALIAS= is the same field)
+//     NETWORK=mainnet           (optional: testnet | previewnet | mainnet — the network this key is FOR; a write on another network is refused)
+// The steward's mainnet file, as written in the vault on 5 Dec 2026: `ACCOUNT_ID=` (empty until the account is auto-created) · PRIVATE_KEY=0x<64 hex> · KEY_TYPE=ecdsa ·
+// EVM_ALIAS=0x… · NETWORK=mainnet — parsed as accountId null, resolved from the mirror at write time.
 // ACCOUNT_ID may be LEFT OUT for an ECDSA key (raw or DER): a mainnet account auto-created by sending HBAR to the key's EVM address gets its number only when the
 // HBAR arrives, so the write half resolves the number from the public mirror by the address the key derives to (src/mainnet.mjs, lookupAccount). An Ed25519 key has
 // no EVM address and always needs ACCOUNT_ID (https://docs.hedera.com/learn/core-concepts/accounts/auto-account-creation).
@@ -19,6 +22,7 @@ import { AnchorError } from './envelope.mjs';
 
 export const ACCOUNT_RE = /^\d+\.\d+\.\d+$/;
 export const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
+const FILE_NETWORKS = Object.freeze(['testnet', 'previewnet', 'mainnet']); // the same three as readback.mjs NETWORKS
 export const KEY_TYPES = Object.freeze(['ecdsa', 'ed25519', 'der']);
 const HEX_RE = /^[0-9a-fA-F]+$/;
 
@@ -35,7 +39,7 @@ function parseText(text) {
     let j;
     try { j = JSON.parse(t); } catch { throw new AnchorError('bad_operator_file', 'operator file is not valid JSON'); }
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new AnchorError('bad_operator_file', 'operator file JSON must be an object');
-    fields = { ACCOUNT_ID: j.account_id, PRIVATE_KEY: j.private_key, KEY_TYPE: j.key_type, EVM_ADDRESS: j.evm_address };
+    fields = { ACCOUNT_ID: j.account_id, PRIVATE_KEY: j.private_key, KEY_TYPE: j.key_type, EVM_ADDRESS: j.evm_address, EVM_ALIAS: j.evm_alias, NETWORK: j.network };
   } else {
     for (const raw of t.split('\n')) {
       const line = raw.trim();
@@ -43,15 +47,21 @@ function parseText(text) {
       const eq = line.indexOf('=');
       if (eq < 1) throw new AnchorError('bad_operator_file', 'operator file lines are KEY=value');
       const k = line.slice(0, eq).trim().toUpperCase();
-      if (!['ACCOUNT_ID', 'PRIVATE_KEY', 'KEY_TYPE', 'EVM_ADDRESS'].includes(k)) throw new AnchorError('bad_operator_file', `unknown operator field ${k}`);
+      if (!['ACCOUNT_ID', 'PRIVATE_KEY', 'KEY_TYPE', 'EVM_ADDRESS', 'EVM_ALIAS', 'NETWORK'].includes(k)) throw new AnchorError('bad_operator_file', `unknown operator field ${k}`);
       if (k in fields) throw new AnchorError('bad_operator_file', `duplicate operator field ${k}`);
       fields[k] = line.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
     }
   }
   const accountId = fields.ACCOUNT_ID === undefined || fields.ACCOUNT_ID === null || fields.ACCOUNT_ID === '' ? null : fields.ACCOUNT_ID;
   if (accountId !== null && (typeof accountId !== 'string' || !ACCOUNT_RE.test(accountId))) throw new AnchorError('bad_operator_file', 'ACCOUNT_ID must look like 0.0.1234');
-  const evmAddress = fields.EVM_ADDRESS === undefined || fields.EVM_ADDRESS === null || fields.EVM_ADDRESS === '' ? null : String(fields.EVM_ADDRESS);
-  if (evmAddress !== null && !EVM_RE.test(evmAddress)) throw new AnchorError('bad_operator_file', 'EVM_ADDRESS must be 0x followed by 40 hex characters');
+  const blank = (v) => v === undefined || v === null || v === '';
+  const evmA = blank(fields.EVM_ADDRESS) ? null : String(fields.EVM_ADDRESS);
+  const evmB = blank(fields.EVM_ALIAS) ? null : String(fields.EVM_ALIAS);
+  for (const v of [evmA, evmB]) if (v !== null && !EVM_RE.test(v)) throw new AnchorError('bad_operator_file', 'EVM_ADDRESS / EVM_ALIAS must be 0x followed by 40 hex characters');
+  if (evmA !== null && evmB !== null && evmA.toLowerCase() !== evmB.toLowerCase()) throw new AnchorError('bad_operator_file', 'EVM_ADDRESS and EVM_ALIAS disagree');
+  const evmAddress = evmA ?? evmB;
+  const network = blank(fields.NETWORK) ? null : String(fields.NETWORK).toLowerCase();
+  if (network !== null && !FILE_NETWORKS.includes(network)) throw new AnchorError('bad_operator_file', `NETWORK must be one of ${FILE_NETWORKS.join(' | ')}`);
   let privateKey = fields.PRIVATE_KEY;
   if (typeof privateKey !== 'string' || !privateKey) throw new AnchorError('bad_operator_file', 'PRIVATE_KEY is missing');
   if (privateKey.startsWith('0x') || privateKey.startsWith('0X')) privateKey = privateKey.slice(2);
@@ -63,7 +73,7 @@ function parseText(text) {
   if (keyType !== 'der' && privateKey.length !== 64) throw new AnchorError('bad_operator_file', `a raw ${keyType} key is 32 bytes (64 hex characters); a DER key says KEY_TYPE=der or starts with 30`);
   if (keyType === 'der' && !looksDer) throw new AnchorError('bad_operator_file', 'a DER key starts with 30 and is longer than 64 hex characters');
   if (accountId === null && keyType === 'ed25519') throw new AnchorError('bad_operator_file', 'ACCOUNT_ID is required for an Ed25519 key (only an ECDSA key has an EVM address to resolve the account by)');
-  return { accountId, privateKey: privateKey.toLowerCase(), keyType, evmAddress: evmAddress === null ? null : evmAddress.toLowerCase() };
+  return { accountId, privateKey: privateKey.toLowerCase(), keyType, evmAddress: evmAddress === null ? null : evmAddress.toLowerCase(), network };
 }
 
 function assertPrivateMode(st, what) {
