@@ -437,8 +437,8 @@
       "source": "packages/gift-rail/src/rail-core.mjs"
     },
     "vendor/gift-rail/rail.js": {
-      "sha256": "164ebb7b2ea6d0b893aeceaf2dfa2226a8afe9a9d989bf6fd728d82973798a81",
-      "bytes": 57046,
+      "sha256": "2abc4cf198b7f0fd6e09deaea6ef21acde3e7ec3a745ec4b5ca5c0e5c7c908c9",
+      "bytes": 57044,
       "source": "packages/gift-rail/src/rail.js"
     },
     "vendor/gift-rail/registry.mjs": {
