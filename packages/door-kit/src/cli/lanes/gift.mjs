@@ -9,6 +9,7 @@
 //   verify  re-checks all of it offline: the registry slice, the owner's signature, accepts[] ⊆ registry, payTo = the signer, no originator rail.
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseFlags, usage, refuse, CliError } from '../args.mjs';
 import { loadProject, packageDir } from '../io.mjs';
@@ -50,7 +51,8 @@ export function railBundle() {
     if (out.has(name)) return;
     const text = readFileSync(join(SRC(), name), 'utf8');
     out.set(name, text);
-    for (const m of text.matchAll(/(?:from\s+|import\s*\(\s*)['"]\.\/([A-Za-z0-9_.-]+\.(?:mjs|js))['"]/g)) visit(m[1]);
+    // relative imports may sit in a subfolder (src/swap/*.mjs since 5 Dec 2026) and point back up (`../address.mjs`): resolve each one against the importing file
+    for (const m of text.matchAll(/(?:from\s+|import\s*\(\s*)['"](\.\.?\/[A-Za-z0-9_./-]+\.(?:mjs|js))['"]/g)) visit(posix.normalize(posix.join(posix.dirname(name), m[1])));
   };
   visit('rail.js');
   return out;
