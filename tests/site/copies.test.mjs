@@ -33,10 +33,12 @@ const swarmSynthetic = (x = {}) => ({ ...swarmPublic(), layer: 'synthetic', ref:
 const filecoinSynthetic = (x = {}) => ({ network: 'filecoin', chain: 'mainnet', layer: 'synthetic', ref: PIECE, read_via: null, objects: 5, files: null, bytes: 26876, state: 'proven', proven_at: '2026-12-06T03:20:12.250Z', checked_from: null, anchor: null, ...x });
 const doc = (...copies) => ({ spec: SPEC, copies });
 
-test('the committed default is the empty list, and it says so honestly: no network copy yet — the shelf is synthetic', () => {
+test('the committed data/copies.json is a list the page shows WHOLE (nothing hidden, nothing refused); the empty default says honestly: no network copy yet — the shelf is synthetic', () => {
   const text = readFileSync(join(SITE, 'data/copies.json'), 'utf8');
-  assert.equal(text, '{"spec":"ohana-copies/0.1","copies":[]}\n', 'the committed default (the brief, 5 Dec 2026)');
-  const v = copiesView(text);
+  const live = copiesView(text);
+  assert.deepEqual([live.hidden, live.clipped, live.refused], [0, 0, null], 'every committed entry is proven and understood (write it with tools/copies-from-index.mjs, never by hand)');
+  if (live.items.length === 0) assert.equal(text, '{"spec":"ohana-copies/0.1","copies":[]}\n', 'the committed default (the brief, 5 Dec 2026)');
+  const v = copiesView('{"spec":"ohana-copies/0.1","copies":[]}\n');
   assert.deepEqual([v.items.length, v.hidden, v.clipped, v.refused], [0, 0, 0, null]);
   const tree = renderCopies(v, { h });
   assert.equal(all(tree, cls('copies-empty')).length, 1);
