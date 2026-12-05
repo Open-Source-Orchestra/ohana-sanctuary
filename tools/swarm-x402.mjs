@@ -89,7 +89,7 @@ const COMMANDS = {
   upload: ['--stamp', '--file', '--type', '--max-usd', '--i-mean-mainnet', '--gateway', '--rpc'],
 };
 const BOOL = new Set(['--i-mean-mainnet', '--help']);
-const SECRET_FLAG = /^--?(?:key|private-key|privatekey|secret|seed|mnemonic|passphrase|password|token|wallet-key|payer-key)(?:=|$)/i;
+const SECRET_FLAG = /^--?(?:key|private-key|privatekey|api-key|apikey|secret|seed|mnemonic|passphrase|password|token|wallet-key|payer-key)(?:=|$)/i;
 const KEY_SHAPE = /^(?:0x)?[0-9a-fA-F]{64}$/;
 const HEX_VALUE_FLAGS = new Set(['--stamp', '--ref', '--sha256', '--nonce']); // public identifiers that are 64 hex by nature
 

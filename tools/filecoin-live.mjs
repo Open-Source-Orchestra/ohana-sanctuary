@@ -40,7 +40,7 @@ import { generateOwnerKeys } from '../packages/reserve/src/capsule-bridge.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FLAGS = new Set(['--network', '--check-only', '--prepare', '--i-mean-mainnet', '--fixtures', '--help', '--pieces', '--copies', '--runway-days', '--deposit']);
-const SECRET_FLAG = /^--?(?:key|private-key|privatekey|secret|seed|mnemonic|passphrase|password|token|wallet-key)(?:=|$)/i;
+const SECRET_FLAG = /^--?(?:key|private-key|privatekey|api-key|apikey|secret|seed|mnemonic|passphrase|password|token|wallet-key)(?:=|$)/i;
 const KEY_SHAPE = /^(?:0x)?[0-9a-fA-F]{64}$/;
 const SMALL_PIECE = 1024; // the synthetic object: 1 KiB (above the 127-byte floor; https://docs.filecoin.cloud/developer-guides/synapse/ "Size Constraints")
 const MIN_PIECE = 127; const MAX_PIECE = 68_182_605_824; // the same page: minimum 127 bytes, maximum 68,182,605,824 bytes
