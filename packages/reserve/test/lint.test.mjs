@@ -86,8 +86,8 @@ describe('restored files are data, never code (law L11)', () => {
     }
   });
 
-  test('the only files that may reach the network are the openai-compatible runtime and the swarm storage adapter, each only through fetch against its configured base URL', async () => {
-    const NETWORK_FILES = ['runtime-openai.mjs', 'storage-swarm.mjs'];                        // storage-swarm: Bee API origin, loopback http or https only, two routes (POST /bytes, GET /bytes/{ref})
+  test('the only files that may reach the network are the openai-compatible runtime, the taurus runtime and the swarm storage adapter, each only through fetch against its configured base URL', async () => {
+    const NETWORK_FILES = ['runtime-openai.mjs', 'runtimes/taurus.mjs', 'storage-swarm.mjs'];  // storage-swarm: Bee API origin, loopback http or https only, two routes (POST /bytes, GET /bytes/{ref}) · taurus: one route (POST /api/agents/<id>/ask)
     for (const f of SRC) {
       const code = strip(await read(f));
       const uses = /\bfetch\b/.test(code);

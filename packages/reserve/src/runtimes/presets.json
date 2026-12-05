@@ -1,0 +1,31 @@
+{
+  "spec": "ohana-runtime-presets/0.1",
+  "about": "Presets for the `openai-compatible` runtime adapter: a NAME the owner picks (`preset: 'gemini'`) that fills in base_url, model and headers of a server that speaks Chat Completions. A preset is configuration, not a dependency: the adapter has no default preset and runs without this file; none of these is chosen for the owner; the owner still says allowNonLoopback, prices (or allowUnpriced) and the 0600 key file themselves (laws L2, L13, L19). Each entry names the public document it was read from and the day it was read; a vendor's endpoint or model id can change — re-read before relying on it.",
+  "checked": "2026-12-05",
+  "presets": {
+    "gemini": {
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "model": "gemini-4-hydrogen",
+      "label": "Gemini (Google) through its OpenAI-compatible endpoint",
+      "headers": {},
+      "source": "https://ai.google.dev/gemini-api/docs/openai (canonical: https://aistudio.google.com/docs/openai) — base_url `https://generativelanguage.googleapis.com/v1beta/openai/`, the page's chat examples use `model: \"gemini-4-hydrogen\"`; read 2026-12-05",
+      "needs": ["apiKeyFile (0600) — a Gemini API key from the owner's own Google AI Studio account", "allowNonLoopback: true", "prices {in_per_mtok_cents, out_per_mtok_cents} or allowUnpriced: true"]
+    },
+    "xai": {
+      "base_url": "https://api.x.ai/v1",
+      "model": "grok-4.7",
+      "label": "Grok (xAI) through its OpenAI-compatible endpoint",
+      "headers": {},
+      "source": "https://docs.x.ai/docs/overview — `base_url=\"https://api.x.ai/v1\"` with the OpenAI SDK, flagship `grok-4.7`; the docs list Chat Completions under Migration Guides as \"Chat Completions (Legacy)\" beside the newer Responses API, so this preset works while xAI still serves `/v1/chat/completions`; read 2026-12-05",
+      "needs": ["apiKeyFile (0600) — an xAI API key from the owner's own console", "allowNonLoopback: true", "prices {in_per_mtok_cents, out_per_mtok_cents} or allowUnpriced: true"]
+    },
+    "ollama": {
+      "base_url": "http://127.0.0.1:11434/v1",
+      "model": null,
+      "label": "a local model served by Ollama on this machine",
+      "headers": {},
+      "source": "https://docs.ollama.com/openai — Ollama serves an OpenAI-compatible Chat Completions API at `http://localhost:11434/v1`; the model id is whatever the owner pulled, so the owner names it; read 2026-12-05",
+      "needs": ["model — the id of a model the owner pulled (`ollama pull …`)", "auth: 'none' (no key; loopback)"]
+    }
+  }
+}

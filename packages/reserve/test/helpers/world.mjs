@@ -5,12 +5,16 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { createReserve, createCountingStorage, createFsStorage, createLocalRuntime, createOpenAIRuntime, initKeys, OwnerKeys } from '../../src/index.mjs';
+import { createReserve, createCountingStorage, createFsStorage, createLocalRuntime, createOpenAIRuntime, createTaurusRuntime, initKeys, OwnerKeys } from '../../src/index.mjs';
 import { scanForSecrets, realCapsule, refKeyFor } from '../../src/capsule-bridge.mjs';
 import { generateOwnerKeys, generateX25519 } from '../../../capsule-core/src/index.mjs';
 import { randomBytes } from 'node:crypto';
 import { makeTmp } from './tmp.mjs';
 import { startMock } from './mock-openai.mjs';
+import { startFakeTaurus } from './fake-taurus.mjs';
+
+/** The token the fake Taurus demands — obviously synthetic, generated here, never a real credential. */
+export const FAKE_TAURUS_TOKEN = `fake-taurus-token-${'q'.repeat(28)}`;
 
 export const sha = (s) => createHash('sha256').update(s).digest('hex');
 export const START = Date.parse('2026-11-28T04:00:00Z');
@@ -63,7 +67,7 @@ export async function standardProbes(packDir) {
  * Build a world. Options: copies (default 2), counting (wrap copy #0 in a counting adapter), capsule (engine override),
  * policy (agent policy), register (default true), packOptions, runtimeOptions, hooks.
  */
-export async function makeWorld({ copies = 2, counting = false, capsule, policy, register = true, packOptions, runtimeOptions = {}, hooks, agent = {}, keyOpts, probes, plainKeys = false, openai = false, mockOptions, storageOverride, wrapKeys, openaiOptions = {}, realClock = false, anchors } = {}) {
+export async function makeWorld({ copies = 2, counting = false, capsule, policy, register = true, packOptions, runtimeOptions = {}, hooks, agent = {}, keyOpts, probes, plainKeys = false, openai = false, mockOptions, storageOverride, wrapKeys, openaiOptions = {}, realClock = false, anchors, taurus = false, fakeOptions = {}, taurusOptions = {} } = {}) {
   const dir = await makeTmp('reserve-world-');
   const clock = realClock ? Object.assign(() => Date.now(), { now: () => Date.now(), advance: () => {}, set: () => {} }) : testClock();
   let ownerKeys; let refKey; let bundle = null;
@@ -92,12 +96,20 @@ export async function makeWorld({ copies = 2, counting = false, capsule, policy,
     mock = await startMock(mockOptions);
     runtimes.openai = createOpenAIRuntime({ sandboxRoot, baseUrl: mock.url, model: 'mock-model', auth: 'none', clock, publicLabel: 'a mock open model', ...openaiOptions });
   }
+  // the taurus runtime: a fake Taurus agent API on loopback that demands a bearer token; the token lives in a 0600 file under the world's dir (law L2)
+  let fake = null; let tokenFile = null;
+  if (taurus) {
+    fake = await startFakeTaurus({ token: FAKE_TAURUS_TOKEN, ...fakeOptions });
+    tokenFile = join(dir, 'taurus.token');
+    await writeFile(tokenFile, FAKE_TAURUS_TOKEN + '\n', { mode: 0o600 });
+    runtimes.taurus = createTaurusRuntime({ sandboxRoot, baseUrl: fake.url, agentId: fake.agentId, tokenFile, agentName: 'Aria', clock, ...taurusOptions });
+  }
   const tmpDir = join(dir, 'tmp');
   await mkdir(tmpDir, { recursive: true });
   const reserve = createReserve({ dir, ownerKeys, refKey, runtimes, storage, clock, tmpDir, capsule, hooks, anchors });
   const packDir = join(dir, 'pack-aria');
   await writePack(packDir, packOptions);
-  const world = { dir, clock, ownerKeys, refKey, bundle, storage, storageRoots, sandboxRoot, local, runtimes, mock, reserve, packDir, tmpDir, ref: refKeyFor('aria', refKey) };
+  const world = { dir, clock, ownerKeys, refKey, bundle, storage, storageRoots, sandboxRoot, local, runtimes, mock, fake, tokenFile, reserve, packDir, tmpDir, ref: refKeyFor('aria', refKey) };
   if (register) {
     world.entry = await reserve.register({
       slug: 'aria', name: 'Aria', emoji: '🌺', role: 'door steward', srcDir: packDir, faces: ['aria'], doors: ['a.example', 'b.example'],
@@ -124,6 +136,7 @@ export function wrapEngine(over = {}) {
 export async function closeWorld(w) {
   try { await w.reserve.close(); } catch { /* best effort */ }
   if (w.mock) await w.mock.close();
+  if (w.fake) await w.fake.close();
 }
 
 /** A standard bell-style wake request for door A (project hydration unless told otherwise). */

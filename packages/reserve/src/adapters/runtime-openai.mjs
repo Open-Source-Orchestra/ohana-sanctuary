@@ -13,6 +13,7 @@ import { loadScope } from '../scope.mjs';
 import { assertPrivate } from '../fsutil.mjs';
 import { neutralise } from '../untrusted.mjs';
 import { ReserveError, isoSecond, makeClock } from '../util.mjs';
+import { normalisePreset, resolvePreset } from '../runtimes/presets.mjs';
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '[::1]', 'localhost']);
 const OUT_CHARS = 4000;
@@ -102,11 +103,30 @@ async function readLimited(res, limit) {
   }
   return Buffer.concat(parts).toString('utf8');
 }
+export { strip as stripText, readLimited };
 
+/**
+ * `preset` (optional): a NAME from `src/runtimes/presets.json` (gemini · xai · ollama) or a preset object. A preset fills in ONLY the base URL, the model id
+ * (unless the owner names one) and static headers; it grants no network (allowNonLoopback stays the owner's word), prices nothing and carries no key.
+ */
 export function createOpenAIRuntime({
   sandboxRoot, baseUrl, model, auth = 'bearer', apiKeyFile = null, apiKeyEnv = null, timeoutMs = 30000, maxTokens = 400,
   prices = null, allowUnpriced = false, allowNonLoopback = false, allowPrivateNetwork = false, fetchImpl, clock, publicLabel, env = process.env,
+  preset = null, headers = null,
 } = {}) {
+  let presetName = null;
+  let extraHeaders = {};
+  if (preset !== null) {
+    const p = resolvePreset(preset);
+    if (baseUrl !== undefined && baseUrl !== p.baseUrl) throw new ReserveError('bad_config', `preset "${p.name}" names its own base URL; do not also pass baseUrl`);
+    baseUrl = p.baseUrl;
+    if (model === undefined || model === null) model = p.model ?? undefined;
+    if (model === undefined) throw new ReserveError('bad_config', `preset "${p.name}" names no model; pass the id of the model you use`);
+    extraHeaders = { ...p.headers };
+    presetName = p.name;
+    if (publicLabel === undefined && p.label) publicLabel = p.label;
+  }
+  if (headers !== null) extraHeaders = { ...extraHeaders, ...normalisePreset('custom', { base_url: 'http://127.0.0.1/', headers }).headers };
   const ops = createSandboxOps({ sandboxRoot });
   const now = makeClock(clock);
   let url;
@@ -138,6 +158,7 @@ export function createOpenAIRuntime({
   const rt = {
     name: 'openai',
     kind: 'openai-compatible',
+    preset: presetName,
     publicLabel: publicLabel ?? 'an open model on an OpenAI-compatible server',
     sandboxRoot: ops.root,
     provision: (a) => ops.provision(a),
@@ -183,7 +204,7 @@ export function createOpenAIRuntime({
       try {
         res = await doFetch(endpoint, {
           method: 'POST', signal: ac.signal, redirect: 'error',
-          headers: { 'content-type': 'application/json', 'user-agent': 'ohana-reserve/0.1', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+          headers: { 'content-type': 'application/json', 'user-agent': 'ohana-reserve/0.1', ...extraHeaders, ...(key ? { authorization: `Bearer ${key}` } : {}) },
           body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: outCap, temperature: 0, stream: false }),
         });
       } catch (e) {

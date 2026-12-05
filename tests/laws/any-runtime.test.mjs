@@ -172,6 +172,11 @@ export const VENDOR_SDK_RE = /^(?:openai|anthropic|@anthropic-ai\/[a-z0-9-]+|@go
 /** Explicit, documented exceptions: { path, re, why } (exact repo-relative path, a regex of the line, ONE sentence). */
 const ALLOW = makeAllow([
   { path: 'packages/door-kit/src/kit/frames-data.mjs', re: /Qwen3-TTS/, why: 'the vendored frames dataset\'s own prose names the originator\'s open-source voice twin — a description inside upstream data, not a runtime, an endpoint or a dependency of the kit' },
+  // event week, lane `runtimes` (5 Dec 2026): presets for the openai-compatible adapter are the owner's CONFIGURATION shipped as data — a name the owner picks (`preset: "gemini"`), none a default,
+  // the adapter runs without the file, and the owner still says network, prices and the key (packages/reserve/test/presets.test.mjs proves a preset changes only URL · model · headers)
+  { path: 'packages/reserve/src/runtimes/presets.json', re: /^\s*"base_url": "https:\/\/(?:generativelanguage\.googleapis\.com\/v1beta\/openai|api\.x\.ai\/v1)",?$/, why: 'a preset base_url is a server the owner may pick BY NAME; the adapter has no default preset, runs without this file, and the owner still grants the network' },
+  { path: 'packages/reserve/src/runtimes/presets.json', re: /^\s*"model": "(?:gemini-4-hydrogen|grok-4\.7)",?$/, why: 'a preset model id is a recorded reading of the vendor\'s own page on a named day; the owner\'s own model overrides it and no code names it' },
+  { path: 'packages/reserve/src/runtimes/presets.json', re: /^\s*"source": "https:\/\/.* read 2026-\d\d-\d\d",?$/, why: 'a preset names the public document its values were read from and the day, so a reviewer can re-read it — a citation, not an endpoint the kit calls' },
 ]);
 
 export function lintVendors(rel, text, { py } = {}) {
