@@ -4,8 +4,7 @@
 // Not a test file. Everything here is a PURE judge or a small runner, so the law test can hand the SAME judge a deliberately bad command line (its mutation twin).
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO, OHANA_BIN, RESERVE_BIN, BELL_BIN, CAPSULE_BIN, OHCAP_BIN, PITKIT_BIN, ENS_BIN, tmp, frag } from './env.mjs';
-import { REPO, OHANA_BIN, RESERVE_BIN, BELL_BIN, CAPSULE_BIN, OHCAP_BIN, PITKIT_BIN, ANCHOR_BIN, tmp, frag } from './env.mjs';
+import { REPO, OHANA_BIN, RESERVE_BIN, BELL_BIN, CAPSULE_BIN, OHCAP_BIN, PITKIT_BIN, ENS_BIN, ANCHOR_BIN, tmp, frag } from './env.mjs';
 import { run } from './proc.mjs';
 
 /** The canary: a fake secret assembled from fragments, so no secret-lookalike is typed into this file. */
