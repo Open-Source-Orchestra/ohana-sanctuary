@@ -28,6 +28,10 @@ npm run reuse:lint     # the same, judged by the official `reuse` tool when it i
 New here? Read [`docs/QUICKSTART.md`](docs/QUICKSTART.md) (ten commands, executed by a test), then [`docs/FORKER-GUIDE.md`](docs/FORKER-GUIDE.md) (what you hold, what to do first, how to leave).
 The browser tests run one at a time across the machine (`flock /tmp/ohana-pw.lock`) and skip themselves with `OHANA_NO_BROWSER=1`; everything else is offline and uses loopback ports 18400–18449 only.
 
+## Event week (ETHGlobal Agentic Markets, 3–10 Dec 2026)
+
+Everything up to the tag `pre-event-baseline` (every commit dated 28 Nov 2026) is pre-existing work and is not claimed as event work; everything after it was built inside the event window, in parallel lanes, with nothing date-shifted. The honesty page is [`docs/EVENT-WEEK.md`](docs/EVENT-WEEK.md): the tag, the commit ranges per area computed by `node tools/event-week-ranges.mjs` (never typed), the lane table with designed / built / proven filled at merge, and who wrote this repository. The plan the lanes worked from is [`docs/EVENT-WEEK-SPRINT.md`](docs/EVENT-WEEK-SPRINT.md); why we build it this way is [`docs/WHY.md`](docs/WHY.md); what we met while building is [`docs/FEEDBACK.md`](docs/FEEDBACK.md). Nothing is submitted, published or deployed by anything in this repository.
+
 ## License
 
 Code **GPL-3.0-or-later** · words, specs, datasets **CC BY-SA 4.0** · see [`NOTICE`](NOTICE). Credit travels:
