@@ -127,7 +127,7 @@ produced it.
 Two honest notes on that table.
 
 **`UNEXPECTED_REDEEMER` needs the consent list, or it lies.** On Base in our window only
-85 of 297 redemptions (29 %) had `redeemer == delegate`. The first implementation flagged
+85 of 297 redemptions (29 %) had `redeemer == delegate`. The earliest implementation flagged
 all 212 of the rest — and 184 of those 212 had been redeemed by an address the human had
 **explicitly named in a `RedeemerEnforcer` caveat**: a consent, signed, sitting in the very
 delegation we had just decoded. So the monitor now reads those names (the caveat's `terms`

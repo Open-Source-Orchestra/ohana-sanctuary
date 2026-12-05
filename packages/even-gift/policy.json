@@ -16,5 +16,5 @@
  "rail": "base_usdc_transfer",
  "rounding": "largest_remainder",
  "rotation": 0,
- "notes": "0.01 % of every flow, to every artist holding <slug>.<parent_ens>, evenly; 70 % of the slice to the artist's own wallet, 30 % to the compute meter of their first two agents. Shaka's order 2026-12-03."
+ "notes": "0.01 % of every flow, to every artist holding <slug>.<parent_ens>, evenly; 70 % of the slice to the artist's own wallet, 30 % to the compute meter of both agent slots. Shaka's order 2026-12-03."
 }

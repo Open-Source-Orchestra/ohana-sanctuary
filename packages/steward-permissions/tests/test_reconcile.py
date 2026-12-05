@@ -21,7 +21,7 @@ from monitor.watch import Window
 HUMAN = "0x" + "11" * 20
 AGENT = "0x" + "22" * 20
 OTHER = "0x" + "33" * 20
-TOKEN = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+TOKEN_CONTRACT = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
 HASH = "0x" + "ab" * 32
 START = 1_000_000
 DUR = 3600
@@ -33,13 +33,13 @@ def make_grant(**over):
     base = parse_grant(grant_record())
     fields = dict(label="g", cap=1_000_000, period_seconds=DUR, start=START,
                   delegation_hash=HASH, delegate=AGENT, delegator=HUMAN,
-                  token=TOKEN, expiry=None, permission_type="erc20-token-periodic",
+                  token=TOKEN_CONTRACT, expiry=None, permission_type="erc20-token-periodic",
                   measurable=True, decimals=6, start_source="grant.startTime")
     fields.update(over)
     return replace(base, **fields)
 
 
-def transfer(tx="0xaa", block=150, ts=None, value=1, frm=HUMAN, to=OTHER, token=TOKEN):
+def transfer(tx="0xaa", block=150, ts=None, value=1, frm=HUMAN, to=OTHER, token=TOKEN_CONTRACT):
     return {"token": token, "from": frm, "to": to, "value": value, "tx_hash": tx,
             "block": block, "log_index": 0,
             "block_ts": START + 10 if ts is None else ts}

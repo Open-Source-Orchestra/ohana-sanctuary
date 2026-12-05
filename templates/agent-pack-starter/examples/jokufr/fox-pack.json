@@ -89,7 +89,7 @@
     "default_ask": "up to 1 USDC per day for 30 days, only to artists the human has chosen",
     "cap_line_must_be_visible_before_signing": true,
     "revocable": "in one tap, by the human, at any time",
-    "split": "96.3% to the artist · 3.69% to the steward · 0.01% to the even gift, which goes to every artist holding a subdomain of the circle's parent ENS name (the owner's input — law L21), evenly, and funds their first two agents' compute for each of them",
+    "split": "96.3% to the artist · 3.69% to the steward · 0.01% to the even gift, which goes to every artist holding a subdomain of the circle's parent ENS name (the owner's input — law L21), evenly, and funds the compute of each artist's earliest two agent slots",
     "never": [
       "a tax claim",
       "an APY or a promised return",

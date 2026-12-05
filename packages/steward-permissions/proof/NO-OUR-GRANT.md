@@ -10,7 +10,7 @@ the enforcer contract's own accounting, and produce a receipt whose hash still c
 afterwards. What it cannot prove is the part that matters most to a human being asked to
 sign: that `grants.json` as produced by a wallet's `getGrantedExecutionPermissions()` is
 parsed the same way as our hand-built stand-in, that a permission granted *for us* is
-watched from the first block rather than discovered late, that a real revocation shows up
+watched from the opening block rather than discovered late, that a real revocation shows up
 as a clean stop rather than a gap, and that an agent we actually run behaves the way the
 first thousand lines of its logs suggest. Those four things need one person with MetaMask
 on Base to grant one small permission — a daily allowance to a session account with a
