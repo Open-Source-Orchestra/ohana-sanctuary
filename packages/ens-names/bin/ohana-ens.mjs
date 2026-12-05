@@ -26,7 +26,9 @@ const HELP = `ohana-ens — every steward has a name (ENS), read on two RPCs tha
 function hygiene(argv) {
   for (let i = 0; i < argv.length; i++) {
     const m = /^--?([A-Za-z][A-Za-z0-9-]*)(?:=(.*))?$/.exec(argv[i]);
-    if (m && SECRETISH.test(m[1]) && !/-(?:file|fd|path)$/.test(m[1])) return '--' + m[1];
+    // `--keys` is the documented list of TEXT-RECORD names for `resolve` (e.g. agent-context,description), not a secret: it was refused here until 5 Dec 2026 (bug found
+    // while writing the mainnet-day verify command). Its VALUE is still checked below like every other value.
+    if (m && m[1] !== 'keys' && SECRETISH.test(m[1]) && !/-(?:file|fd|path)$/.test(m[1])) return '--' + m[1];
     const v = m ? m[2] : argv[i];
     if (v !== undefined && KEYLIKE.test(v)) return m ? '--' + m[1] : '(argument ' + (i + 1) + ')';
   }
