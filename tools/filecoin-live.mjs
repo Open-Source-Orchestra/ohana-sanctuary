@@ -13,6 +13,10 @@
 //   ONE SIGNATURE PER RUN (PAʻA round 2, HIGH F2): `--prepare` (with or without `--deposit`) stops after its one transaction's receipt and prints the account after;
 //   the synthetic test piece (step 3 — two more signatures by the wallet key and two data sets that are paid while they live) runs only with `--test-piece`,
 //   in a run of its own; `--deposit` refuses when the Filecoin Pay account already holds at least that amount (a re-run never deposits twice) unless `--top-up`.
+//   PAʻA round 3 (MEDs): F4 — on mainnet `--prepare` needs an explicit, capped `--deposit` (no uncapped signature path exists on mainnet); F3 — every signature is
+//   written to a 0600 ledger next to the key file (`<key file>.filecoin-deposits.jsonl`: at, network, amount, tx; a `pending` line BEFORE the signature, the
+//   `signed` line after it), and a second `--deposit` on the same network within 24 h is refused unless `--top-up` — whatever the account holds by then
+//   (rent may already have been paid out of it). An unreadable, loose or linked ledger refuses too.
 //
 //   1. checks, printed first, all read-only: the chain, the wallet's FIL (gas) and USDFC, the Filecoin Pay account (funds, available, debt, runway in days),
 //      the storage service approval, and what ONE small upload would need (`getUploadCosts`); `--check-only` stops here;
@@ -37,7 +41,7 @@
 // viem's `privateKeyToAccount`; `synapse.payments.walletBalance()` (FIL) and `walletBalance({ token: TOKENS.USDFC })`, `accountSummary()`, `serviceApproval()`;
 // `synapse.storage.getUploadCosts({ pieceSizes })` → { ready, depositNeeded, needsFwssMaxApproval, … }; `synapse.storage.prepare({ pieceSizes })` → { costs, transaction | null },
 // `transaction.execute()` → { hash }. Exit codes: 0 ok · 1 failed · 2 usage · 3 refused by a law · 4 the account is not ready.
-import { readFileSync, lstatSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, lstatSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -81,6 +85,32 @@ export function checkPins(network, chain, version) {
     if (typeof got[k] !== 'string' || got[k].toLowerCase() !== want.toLowerCase()) throw new LiveError(3, `refused: the SDK names another ${PIN_NAMES[k]} contract than the pinned mainnet address ${want}; nothing was signed`);
   }
 }
+// PAʻA round 3, F3: the deposit ledger — a 0600 JSON-lines file next to the key file, one line per signature (pending before, signed after).
+export const LEDGER_SUFFIX = '.filecoin-deposits.jsonl';
+const DAY_MS = 24 * 3600 * 1000;
+/** → the ledger's entries ([] when there is none). A link, a loose mode or an unreadable line refuses (exit 3): the guard must not be silently blind. */
+export function readLedger(path, { parse = true } = {}) {
+  let st;
+  try { st = lstatSync(path); } catch { return []; }
+  if (!st.isFile()) throw new LiveError(3, 'refused: the deposit ledger next to the key file is not a regular file (a link or a folder); nothing was signed');
+  if (st.mode & 0o077) throw new LiveError(3, `refused: the deposit ledger is readable by others (mode ${(st.mode & 0o777).toString(8)}); chmod 600 it; nothing was signed`);
+  const out = [];
+  if (!parse) return out;
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    if (line.trim() === '') continue;
+    let e = null; try { e = JSON.parse(line); } catch { e = null; }
+    if (!e || typeof e.at !== 'string' || !Number.isFinite(Date.parse(e.at)) || typeof e.network !== 'string') throw new LiveError(3, 'refused: the deposit ledger has a line this tool cannot read — inspect it; add --top-up only if you mean to deposit anyway; nothing was signed');
+    out.push(e);
+  }
+  return out;
+}
+/** the 24-hour guard: the last signature on this network, if it is younger than a day → a refusal naming it */
+export function recentDeposit(entries, network, nowMs) {
+  const mine = entries.filter((e) => e.network === network && nowMs - Date.parse(e.at) < DAY_MS && nowMs - Date.parse(e.at) >= -DAY_MS);
+  return mine.length ? mine[mine.length - 1] : null;
+}
+function ledgerLine(path, entry) { appendFileSync(path, JSON.stringify(entry) + '\n', { mode: 0o600 }); }
+
 const UNLIMITED = 'by the SDK\'s design the storage service (FWSS) holds an UNLIMITED rate and lockup approval on the owner\'s Filecoin Pay account: the exposure is the Filecoin Pay balance only (never the wallet\'s other funds), so the deposit is kept small on purpose';
 
 /** "5" | "5.5" | "0.25" → USDFC base units (18 decimals). Anything else is a usage error; 0 or above the cap is refused (exit 3). */
@@ -127,6 +157,7 @@ export function parseArgs(argv) {
   }
   if (o.deposit !== null && !o.prepare) throw new LiveError(2, '--deposit signs, so it needs --prepare');
   if (o.deposit !== null && o.checkOnly) throw new LiveError(2, '--deposit and --check-only exclude each other');
+  if (o.network === 'mainnet' && o.prepare && o.deposit === null) throw new LiveError(3, 'refused: on mainnet --prepare needs an explicit, capped --deposit USDFC — no uncapped signature path exists on mainnet (PAʻA F4); nothing was read or signed');
   if (o.topUp && o.deposit === null) throw new LiveError(2, '--top-up only adds to an explicit --deposit');
   if (o.testPiece && (o.prepare || o.checkOnly)) throw new LiveError(2, '--test-piece runs on its own: one signature per run (--prepare stops after its transaction; --check-only signs nothing)');
   return o;
@@ -192,6 +223,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env, lo
     if (o.help) { out(USAGE); return 0; }
     liveGates(o, env);
     const keyHex = readKeyFile(env);
+    const ledgerPath = `${env.OHANA_FILECOIN_KEY_FILE}${LEDGER_SUFFIX}`;     // next to the key file: the owner's machine, never the repository
     const sdk = await load(env);
     const chain = sdk.chains[o.network];
     if (!chain || chain.id !== FILECOIN_NETWORKS[o.network]) throw new LiveError(1, `the SDK's ${o.network} chain is not chain ${FILECOIN_NETWORKS[o.network]}`);
@@ -232,7 +264,11 @@ export async function main({ argv = process.argv.slice(2), env = process.env, lo
       const need = typeof costs?.depositNeeded === 'bigint' ? costs.depositNeeded : null;
       if (need === null) throw new LiveError(1, 'the SDK gave no deposit figure for these pieces; nothing was signed');
       if (o.deposit < need) throw new LiveError(3, `refused: --deposit ${units(o.deposit)} USDFC is below what the SDK says these pieces need (${units(need)} USDFC); nothing was signed`);
-      if (!o.topUp) {                                                    // a re-run never deposits twice (PAʻA round 2, F2)
+      if (!o.topUp) {                                                    // a re-run never deposits twice (PAʻA round 3, F3): the ledger, whatever the balance
+        const last = recentDeposit(readLedger(ledgerPath), o.network, now().getTime());
+        if (last) throw new LiveError(3, `refused: a deposit of ${units(BigInt(String(last.amount ?? '0').replace(/[^0-9]/g, '') || '0'))} USDFC was ${last.status === 'signed' ? 'signed' : 'started'} on ${o.network} at ${last.at}${last.tx ? ` (tx ${last.tx})` : ''} — less than 24 h ago (ledger ${LEDGER_SUFFIX} next to the key file); a re-run never deposits twice; add --top-up only to put in more; nothing was signed`);
+      }
+      if (!o.topUp) {                                                    // … and the account itself (PAʻA round 2, F2)
         const held = acct?.funds;
         if (typeof held !== 'bigint') throw new LiveError(3, 'refused: the Filecoin Pay account\'s funds cannot be read, so a second deposit cannot be ruled out; add --top-up only if you mean to add more; nothing was signed');
         if (held >= o.deposit) throw new LiveError(3, `refused: the Filecoin Pay account already holds ${units(held)} USDFC, at least the requested ${units(o.deposit)} — a re-run never deposits twice; add --top-up only to put in ${units(o.deposit)} MORE; nothing was signed`);
@@ -249,7 +285,11 @@ export async function main({ argv = process.argv.slice(2), env = process.env, lo
       checkPins(o.network, synapse.chain ?? chain, sdk.version);       // once more, right before the signature, on the chain the client itself carries
       out(`note: ${UNLIMITED}`);
       out(`signing ${o.deposit !== null ? `the owner's explicit deposit of ${units(o.deposit)} USDFC into the owner's own Filecoin Pay account${tx.includesApproval ? ' + the storage service approval' : ''}` : 'the prepared transaction'}: ${json({ ...tx, execute: undefined })}`);
+      const amount = String(typeof tx.depositAmount === 'bigint' ? tx.depositAmount : 0n);
+      readLedger(ledgerPath, { parse: !o.topUp });                       // a loose or linked ledger refuses before anything is signed (--top-up: lines not judged)
+      try { ledgerLine(ledgerPath, { at: now().toISOString(), network: o.network, amount, tx: null, status: 'pending' }); } catch { throw new LiveError(3, 'refused: the deposit ledger next to the key file cannot be written; nothing was signed'); }
       const signed = await tx.execute();
+      try { ledgerLine(ledgerPath, { at: now().toISOString(), network: o.network, amount, tx: signed?.hash ?? null, status: 'signed' }); } catch { out('warning: the deposit ledger could not record the signed transaction — its pending line stays and still guards the next 24 h'); }
       out(`prepared: tx ${signed?.hash}`);
     }
     if (o.prepare) {                                                     // one signature per run: stop after the receipt, say what the account holds now
