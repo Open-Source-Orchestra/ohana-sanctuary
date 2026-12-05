@@ -57,6 +57,9 @@ if ('IntersectionObserver' in window) {
 const fromHash = () => { const k = Object.keys(SECTIONS).find((n) => location.hash === SECTIONS[n].section); if (k) load(k).catch(() => {}); };
 addEventListener('hashchange', fromHash);
 fromHash();
+// `?stage=1` is the projector asking for the library's stage mode by name (mainnet day, 6 Dec 2026): on a build with a landing page the library
+// sits more than a screen down, so it would only wake when someone scrolls — the projector asked for it, so it loads now (still nothing before it is asked for, L10)
+if (new URLSearchParams(location.search).get('stage') === '1') load('library').catch(() => {});
 
 // a small, documented hook for the test suite and for curious builders: window.__osk.load('wizard') resolves when that demo is ready
 window.__osk = { load, ready: { kit: kitReady }, sections: Object.keys(SECTIONS), version: '0.1.0-alpha.0' };
