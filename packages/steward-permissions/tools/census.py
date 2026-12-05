@@ -95,7 +95,7 @@ def main() -> int:
             "redeemer_was_a_contract": len(odd) - len(odd_eoa),
             "redeemer_was_an_eoa": len(odd_eoa),
             "note": "redeemer=an EOA which is not the delegate is the case worth a human "
-                    "look; a contract redeemer is usually a bundler doing its job.",
+                    "look; a redeemer that is a contract is usually a bundler doing its job.",
         },
         "note": ("Counted from the chain, not from documentation. `transactions_where_"
                  "money_is_invisible...` are redemptions whose value moved as native ETH, "
