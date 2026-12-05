@@ -22,7 +22,7 @@ export async function cmdDoctor(argv, ctx) {
   const snap = loadProject(root);
   const results = buildDoctorChecks(snap.files, { today: today(ctx), chains: registryChains(), allPaths: snap.allPaths });
   // the checks that need the disk or the sibling packages: the bell's own parser, the Reserve's own labels, key-file modes, the packages themselves
-  results.push(...await cliDoctorChecks(root, snap, { chains: registryChains() }));
+  results.push(...await cliDoctorChecks(root, snap, { chains: registryChains(), env: ctx.env }));
 
   if (flags.audit) {
     const { runAudit } = await import('../../audit/frame-audit.mjs').catch(() => ({ runAudit: null }));
@@ -51,6 +51,7 @@ export const DOCTOR_HELP = `ohana doctor [-C dir] [--json] [--audit]
   Offline checks: configuration · secrets · frame dataset (schema, merged) · law L21 (forks pay themselves) · the tag once per page ·
   vendored frame intact · second run changes nothing · links · notices and credit · agent lineage · agent surfaces · honest wording ·
   the Reserve's public view (spec §2: only public fields, nothing private) · the bell's configuration read by the bell's OWN parser ·
-  key files are owner-only (modes only) · the sibling packages behind your lanes are present.
+  key files are owner-only (modes only) · the sibling packages behind your lanes are present · every pack's ENS field is <slug>.<owner.ens> (the chain
+  is read only with OHANA_LIVE=1: two public RPCs that must agree, keyless, through packages/ens-names).
   exit 0 all clear · 1 a check failed · 2 not an ohana project · 3 refused by a law (secrets, wallet checksum, L21, lineage …)
   --audit  also run the frame audit in a headless browser (desktop + 390 px: no covered text, no overlap, one ✕); needs Playwright.`;

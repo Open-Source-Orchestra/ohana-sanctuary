@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// ohana agent adopt <pack-dir|slug> | new <slug> — put an agent on the door without ever breaking its lineage (law L14).
+// ohana agent adopt <pack-dir|slug> | new <slug> | name <slug> — put an agent on the door without ever breaking its lineage (law L14);
+// `name` gives the pack its ENS field (<slug>.<owner.ens>) and prints the UNSIGNED calldata the owner's wallet would sign (packages/ens-names; always a dry run of the chain part).
 import { existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseFlags, usage, refuse, CliError } from '../args.mjs';
@@ -10,6 +11,7 @@ import { adoptAgentPack, newAgentPack, readIdentity, SLUG_RE, slugify } from '..
 import { deriveSandbox } from '../../kit/sandbox.mjs';
 import { validateConfig, hostOf } from '../../kit/config.mjs';
 import { EXIT } from '../../kit/constants.mjs';
+import { cmdAgentName, AGENT_NAME_HELP } from './agent-name.mjs';
 
 const SPEC = { bool: ['dry-run', 'check', 'help', 'exclude-flagged'], string: ['dir', 'as', 'slug', 'name', 'emoji'], alias: { '-h': 'help', '-C': 'dir' } };
 
@@ -24,7 +26,8 @@ function addAgentToConfig(raw, agent) {
 export async function cmdAgent(argv, ctx) {
   const [sub, ...rest] = argv;
   if (!sub || sub === '--help' || sub === '-h') { ctx.line(AGENT_HELP); return EXIT.OK; }
-  if (sub !== 'adopt' && sub !== 'new') throw usage('unknown agent command "' + sub + '" (try: adopt, new)');
+  if (sub === 'name') return cmdAgentName(rest, ctx);
+  if (sub !== 'adopt' && sub !== 'new') throw usage('unknown agent command "' + sub + '" (try: adopt, new, name)');
   const { flags, positional } = parseFlags(rest, SPEC);
   if (flags.help) { ctx.line(AGENT_HELP); return EXIT.OK; }
   if (positional.length !== 1) throw usage('agent ' + sub + ' takes exactly one argument (' + (sub === 'new' ? '<slug>' : '<pack-dir|slug>') + ')');
@@ -100,4 +103,5 @@ ohana agent adopt <pack-dir|slug> [--as NEW-SLUG] [--exclude-flagged] [-C dir]
   history is never rewritten) — adopt it under a new slug with --as <new-slug>. (--slug is the same flag, kept for older scripts.)
   The adopt report says how the Reserve will see the pack: SOUL.md agent.yaml fork.json BOOT.md NOTICE → core/…; project-packs/<door>/ derived when the pack has none.
   Secret-lookalikes make the adoption fail by default (reasons only, never the text); --exclude-flagged leaves those files out and says so.
-  <slug> alone registers a pack that is already under agents/.   --dry-run prints the diff · --check exits 1 when anything would change`;
+  <slug> alone registers a pack that is already under agents/.   --dry-run prints the diff · --check exits 1 when anything would change
+${AGENT_NAME_HELP}`;

@@ -6,6 +6,8 @@
 // packages/gift-rail/tools/verify-chains.mjs (the kit's other read-only RPC client).
 export const USER_AGENT = 'Mozilla/5.0 (compatible; ohana-sanctuary-ens-names/0.1; read-only eth_call; Open Source Orchestra; https://opensourceorchestra.org)';
 export const REQUEST_TIMEOUT_MS = 12000;
+/** ≥ 1 request/s per RPC (the gift rail's verifier keeps the same pace: packages/gift-rail/tools/verify-chains.mjs MIN_GAP_MS). */
+export const MIN_GAP_MS = 1100;
 export const FIXTURE_SPEC = 'ohana-ens-rpc-fixture/0.1';
 export const READ_ONLY_METHODS = Object.freeze(['eth_call', 'eth_blockNumber', 'eth_chainId']);
 
@@ -16,10 +18,14 @@ export class RpcError extends Error {
 const key = (method, params) => method + '|' + JSON.stringify(params);
 
 /** The live transport: `(url, method, params) → result` (throws RpcError on a JSON-RPC error — `data` keeps the revert bytes — or on transport trouble). */
-export function liveTransport({ fetchImpl = globalThis.fetch, timeoutMs = REQUEST_TIMEOUT_MS, userAgent = USER_AGENT } = {}) {
+export function liveTransport({ fetchImpl = globalThis.fetch, timeoutMs = REQUEST_TIMEOUT_MS, userAgent = USER_AGENT, gapMs = MIN_GAP_MS } = {}) {
+  const lastAt = new Map();                                    // per-URL pacing: public endpoints rate-limit bursts (drpc answered "error 15" to four quick calls, 5 Dec 2026)
   return async function call(url, method, params) {
     if (!READ_ONLY_METHODS.includes(method)) throw new RpcError('ens-names: method not on the read-only allowlist: ' + method, { url, method });
     if (!/^https:\/\//.test(url)) throw new RpcError('ens-names: an RPC must be https://', { url, method });
+    const wait = (lastAt.get(url) || 0) + gapMs - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastAt.set(url, Date.now());
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
     try {
