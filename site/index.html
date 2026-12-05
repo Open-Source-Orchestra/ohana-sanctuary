@@ -52,11 +52,13 @@
   </div>
   <div class="wrap">
     <div class="cta" role="group" aria-label="Ways in">
-      <a class="btn primary" href="#wizard">🍴 Give my door a frame</a>
+      <a class="btn primary" href="#library">📚 Visit the library</a>
+      <a class="btn" href="#wizard">🍴 Give my door a frame</a>
       <a class="btn" href="#simulator">🌙 Watch an agent rest &amp; wake</a>
       <a class="btn" href="blueprint/">📖 Read the blueprint</a>
     </div>
     <ul class="jump" aria-label="On this page">
+      <li><a href="#library">The library</a></li>
       <li><a href="#blackout">The blackout</a></li>
       <li><a href="#kit">The kit</a></li>
       <li><a href="#wizard">Frame wizard</a></li>
@@ -73,6 +75,55 @@
 </header>
 
 <main id="main">
+
+<!-- 1 · the library ─────────────────────────────────────────────────────────────────────────────── -->
+<section class="sec library" id="library" aria-labelledby="library-h" data-stage="0">
+  <div class="wide">
+    <div class="sec-head wrap">
+      <p class="kicker">The library · where memory lives on</p>
+      <h2 id="library-h">The library — where memory lives on</h2>
+      <p class="lede">Every agent of the family rests here as a sealed capsule. The public shelf is what a Swarm copy would hold — ciphertext anyone may fetch. The private shelf is a capsule only its owner’s key opens. Tap a character and the rest-and-wake simulator below runs with <em>that</em> character’s synthetic memory: seal it, let the runtime go dark, ring the bell — and it wakes and answers as itself, a machine.</p>
+      <div class="row lib-tools"><button type="button" class="btn quiet sm" id="lib-stage" aria-pressed="false">⚙ Stage mode</button><span class="help" style="margin:0">Stage mode: big type, bigger characters, a slow tour of the shelves. Nothing is sealed by the tour — people tap.</span></div>
+    </div>
+    <div class="lib-room" id="lib-room">
+      <svg class="lib-scene" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="lamp-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffa94d" stop-opacity=".6"/><stop offset="1" stop-color="#ffa94d" stop-opacity="0"/></radialGradient>
+          <linearGradient id="window-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3f4"/><stop offset="1" stop-color="#ffd9a8"/></linearGradient>
+        </defs>
+        <rect y="286" width="1200" height="14" fill="#f2c49b"/>
+        <g class="lib-window"><rect x="500" y="40" width="200" height="150" rx="100" fill="url(#window-sky)" stroke="#2a9d8f" stroke-width="8"/><path d="M600 40v150M500 115h200" stroke="#2a9d8f" stroke-width="6"/><rect x="480" y="188" width="240" height="12" rx="4" fill="#1f7a70"/></g>
+        <g class="lib-crow"><path d="M-30 0q10-8 20 0q10-8 20 0l-20 10z" fill="#2a1f1a"/><path d="M-30 0q10 8 20 0q10 8 20 0" fill="none" stroke="#2a1f1a" stroke-width="3"/></g>
+        <g class="lib-lamp"><path d="M1040 286V110" stroke="#1f7a70" stroke-width="8"/><path d="M980 110h120l-30-60h-60z" fill="#ffa94d" stroke="#e08a2a" stroke-width="4" stroke-linejoin="round"/><circle class="lib-bulb" cx="1040" cy="120" r="80" fill="url(#lamp-glow)"/><circle cx="1040" cy="288" r="22" fill="#1f7a70"/></g>
+        <g class="lib-plant"><path d="M140 286c0-60 20-100 60-130" fill="none" stroke="#2a9d8f" stroke-width="7" stroke-linecap="round"/><path d="M140 286c0-40-30-70-70-80" fill="none" stroke="#2a9d8f" stroke-width="7" stroke-linecap="round"/><ellipse cx="200" cy="152" rx="26" ry="12" fill="#7bd389" transform="rotate(-50 200 152)"/><ellipse cx="70" cy="204" rx="24" ry="11" fill="#7bd389" transform="rotate(30 70 204)"/><path d="M106 258h68l-8 34h-52z" fill="#ff5e5b"/></g>
+        <g class="lib-book"><rect x="300" y="268" width="130" height="18" rx="4" fill="#ff5e5b"/><rect x="306" y="248" width="118" height="18" rx="4" fill="#2a9d8f"/><path d="M290 236h150v12H290z" fill="#ffa94d"/><g class="lib-page"><path d="M365 236c-20-10-50-12-75-6v6h75z" fill="#fffdf8" stroke="#e8c476" stroke-width="2"/></g><path d="M365 236c20-10 50-12 75-6v6h-75z" fill="#fffdf8" stroke="#e8c476" stroke-width="2"/></g>
+        <g class="lib-motes" fill="#ffa94d"><circle class="lib-mote m1" cx="840" cy="120" r="3"/><circle class="lib-mote m2" cx="900" cy="200" r="2.5"/><circle class="lib-mote m3" cx="760" cy="240" r="2"/><circle class="lib-mote m4" cx="1140" cy="150" r="2.5"/><circle class="lib-mote m5" cx="240" cy="110" r="2"/><circle class="lib-mote m6" cx="400" cy="90" r="3"/></g>
+      </svg>
+      <div class="lib-shelves" data-ohana-family>
+        <div class="shelf" id="shelf-wrap-public">
+          <h3 class="shelf-title"><span aria-hidden="true">🌐</span> Public shelf → Swarm</h3>
+          <p class="shelf-sub">Sealed capsules anyone may read — ciphertext on a public store. The kit’s Swarm adapter exists; this page writes nothing anywhere.</p>
+          <ul class="caps" id="shelf-public" aria-label="Public shelf → Swarm"><li class="hint">Loading the family…</li></ul>
+        </div>
+        <div class="shelf" id="shelf-wrap-private">
+          <h3 class="shelf-title"><span aria-hidden="true">🔒</span> Private shelf → encrypted</h3>
+          <p class="shelf-sub">Sealed capsules only the owner’s key opens — the same real format the simulator seals below.</p>
+          <ul class="caps" id="shelf-private" aria-label="Private shelf → encrypted"><li class="hint">Loading the family…</li></ul>
+        </div>
+      </div>
+      <p class="lib-caption" id="lib-caption" role="status" aria-live="polite"></p>
+      <svg class="lib-floor" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <rect width="1200" height="70" fill="#f2c49b"/>
+        <path d="M0 58q100-22 200 0t200 0t200 0t200 0t200 0t200 0v12H0z" fill="#2a9d8f" opacity=".55"/>
+        <g class="lib-surf"><path d="M-70 50q40-24 80 0t80 0" fill="none" stroke="#1f7a70" stroke-width="6" stroke-linecap="round"/><path d="M-26 36l52-8" stroke="#ffa94d" stroke-width="6" stroke-linecap="round"/><circle cx="0" cy="4" r="7" fill="#2a1f1a"/><path d="M0 11v14l-9 7M0 25l9 7M0 15l-10-5M0 15l11-3" stroke="#2a1f1a" stroke-width="4" stroke-linecap="round" fill="none"/></g>
+      </svg>
+      <div class="lib-night" aria-hidden="true"></div>
+    </div>
+    <p class="hint wrap lib-honest" id="lib-machine" style="margin:1rem auto 0">The family on the shelves are drawings made by machines of the ʻohana. Every capsule is synthetic; every character is a machine and says so.</p>
+    <p class="hint wrap" style="margin:.5rem auto 0">Nothing leaves this page: the keys are made here with your browser’s own cryptography, the capsules are sealed here, and no store — public or private — is written. The library is the picture; the simulator below is the proof.</p>
+    <noscript><p class="note warn wrap">The library needs JavaScript to place the family on the shelves. Nothing is sent anywhere.</p></noscript>
+  </div>
+</section>
 
 <!-- 2 · the blackout ─────────────────────────────────────────────────────────────────────────── -->
 <section class="sec" id="blackout" aria-labelledby="blackout-h">
@@ -272,7 +323,7 @@
     <div class="sec-head wrap">
       <p class="kicker">Try · rest and wake</p>
       <h2 id="sim-h">Watch an agent rest and wake</h2>
-      <p class="lede">Aria is a synthetic agent. The encryption is real — AES-256-GCM, Ed25519 signatures and your browser’s own cryptography — and everything stays in this page. About two minutes, step by step.</p>
+      <p class="lede">Aria — or the character you tapped in the library — is a synthetic agent. The encryption is real — AES-256-GCM, Ed25519 signatures and your browser’s own cryptography — and everything stays in this page. About two minutes, step by step.</p>
     </div>
     <div id="sim-root" class="sim" aria-live="off"><p class="hint">Loading the simulator…</p></div>
     <noscript><p class="note warn">The simulator needs JavaScript: it runs real encryption in your browser.</p></noscript>

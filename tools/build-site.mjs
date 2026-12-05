@@ -16,7 +16,7 @@
 //   … --landing FILE.json                                    render the landing strip (renderLanding below) at <!-- ohana:landing --> of index.html — --out only;
 //                                                            the strip's words and links come from FILE, never from this repository, so a fork's door says its own
 //
-// Managed (regenerated, never hand-edited): site/vendor/**  site/previews/**  site/data/vectors/**  site/data/chains.json  site/licenses/**
+// Managed (regenerated, never hand-edited): site/vendor/**  site/previews/**  site/data/vectors/**  site/data/chains.json  site/data/friends.json  site/data/lessons.json  site/licenses/**
 //   site/blueprint/**  site/spec/**  site/frames/**  site/ohana.config.json  site/NOTICE-ohana-sanctuary  and the <!-- ohana:frame --> block of every page.
 // Everything else under site/ is hand-written source. site/vendor/MANIFEST.json records, for every copied file, its source path and sha-256.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync, existsSync, cpSync, lstatSync } from 'node:fs';
@@ -38,7 +38,7 @@ const posixRel = (p) => p.split(sep).join('/');
 
 // ── what is managed ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export const MANAGED_DIRS = ['vendor', 'previews', 'data/vectors', 'licenses', 'blueprint', 'spec', 'frames'];
-export const MANAGED_FILES = ['data/chains.json', 'ohana.config.json', 'NOTICE-ohana-sanctuary', 'js/cw/scan.mjs'];
+export const MANAGED_FILES = ['data/chains.json', 'data/friends.json', 'data/lessons.json', 'ohana.config.json', 'NOTICE-ohana-sanctuary', 'js/cw/scan.mjs'];
 const SKIP_COPY = new Set(['qa', '.git', 'node_modules']);
 const IGNORE_FOR_FRAME = ['previews', 'qa', 'tests'];
 
@@ -193,7 +193,7 @@ export function renderLanding(spec) {
     <p class="kicker">${esca(spec.kicker)}</p>
     <h2 id="landing-h">${esca(spec.title)}</h2>
     <p class="lede">${esca(spec.lede)}</p>
-    <ol class="landing-try" aria-label="Three things to try">
+    <ol class="landing-try" aria-label="Things to try">
 ${tries}
     </ol>
     <ul class="landing-links" aria-label="Around this build">
@@ -240,6 +240,13 @@ async function collect(targetDir, origin, { base = '/', indexable = false, landi
 
   // 3b · capsule-web's secret scanner IS capsule-core's rule code (PAʻA SITE-4: hand-copied rules left every Node false negative in the browser too) — generated, with a browser decoder
   out.put('js/cw/scan.mjs', portScan(rdt(join(REPO, 'packages/capsule-core/src/scan.mjs'))), 'packages/capsule-core/src/scan.mjs (tools/lib/cw-scan-port.mjs: the browser decoder + entry point)');
+
+  // 3c · the wallet friends (the library's placeholder family until packages/ohana-family lands): art inline, the fox as drawn, the manifest as data.
+  //      Copied byte for byte — the module's `../art/kujo/fox.js` import keeps its shape, so the folder layout is the package's own.
+  const wf = join(REPO, 'packages/wallet-friends');
+  for (const f of ['src/friends.mjs', 'src/art.mjs', 'art/kujo/fox.js']) out.copy(`vendor/wallet-friends/${f}`, join(wf, f));
+  out.copy('data/friends.json', join(wf, 'friends.json'));
+  out.copy('data/lessons.json', join(wf, 'src/lessons.json'));
 
   // 4 · conformance vectors (the page can run them in the visitor's browser)
   out.copy('data/vectors/capsule-v1.json', join(REPO, 'spec/vectors/capsule-v1.json'));

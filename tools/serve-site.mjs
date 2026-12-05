@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const pi = argv.indexOf('--prefix');
 const prefix = pi >= 0 ? argv[pi + 1] : '/';
-const args = argv.filter((a, i) => !a.startsWith('--') && i !== pi + 1);
+const args = argv.filter((a, i) => !a.startsWith('--') && (pi < 0 || i !== pi + 1)); // pi < 0: without --prefix the first positional (the dir) must not be dropped
 const dir = resolve(args[0] || join(here, '..', 'site'));
 const s = await startServer(dir, { port: Number(args[1] || 18440), headers: process.argv.includes('--hosted') ? HOSTED_HEADERS : {}, prefix });
 console.log(`serving ${dir} at ${s.url}${prefix}  (Ctrl-C to stop)`);

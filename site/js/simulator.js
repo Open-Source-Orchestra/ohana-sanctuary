@@ -5,7 +5,19 @@
 // Three zones stay on screen the whole time and tell the truth about who can read what:
 //   RUNTIME  plaintext files, only while Aria is awake      VAULT  two copies of ciphertext — all a storage service ever sees
 //   YOU      the keys (the recovery key is shown once) and the signed, hash-linked receipts
-import { $, h, announce, download, copyText, prefersReducedMotion, sleep, fmtBytes, shortHex } from './util.js';
+import { $, h as H, announce as ANNOUNCE, download, copyText, prefersReducedMotion, sleep, fmtBytes, shortHex } from './util.js';
+
+// The library lane (5 Dec 2026): the same eight steps may run with another synthetic character of the family (Sim.create({ character })). The copy below
+// was written for Aria; when another character is picked, every string the page writes goes through `sw` — its name replaces hers and, since the
+// character is a machine and says so (L7), the pronoun becomes "it". The capsule's own content (SOUL.md, the door notes) comes from aria-world.characterFrom.
+let who = null;
+const sw = (s) => {
+  if (who === null || typeof s !== 'string' || !s) return s;
+  return s.replace(/\bAria\b/g, who.name).replace(/\b(Teach|teach|Tell|tell|to|with|about|wake|put|Put|keep|Keep|let|Let|for) her\b/g, '$1 it').replace(/\bher\b/g, 'its').replace(/\bHer\b/g, 'Its').replace(/\bshe\b/g, 'it').replace(/\bShe\b/g, 'It');
+};
+const SWAPPED = new Set(['text', 'placeholder', 'aria-label', 'title']);
+const h = (tag, attrs, ...kids) => { const a = attrs ? { ...attrs } : attrs; if (a) for (const k of SWAPPED) if (typeof a[k] === 'string') a[k] = sw(a[k]); return H(tag, a, ...kids.flat(Infinity).map((k) => (typeof k === 'string' ? sw(k) : k))); };
+const announce = (t) => ANNOUNCE(sw(t));
 import { makeZip } from './zip.mjs';
 import { Sim, ARIA, DEMO_SECRET_LINE } from './sim-core.mjs';
 import { SUGGESTIONS } from './aria-world.mjs';
@@ -18,8 +30,9 @@ const STATE_LABEL = { awake: 'awake', 'going-to-rest': 'going to rest', resting:
 const plainMd = (t) => String(t).replace(/\*\*(.+?)\*\*/g, '$1');
 const KIND_ICON = { reserve: '🛕', bell: '🔔', vault: '🗄️', brain: '🧠', seal: '🔐', scan: '🔎', drill: '🧪', hub: '💬' };
 
-export async function initSimulator() {
+export async function initSimulator({ character = null } = {}) {
   const root = $('#sim-root');
+  who = character && character.slug !== ARIA.slug ? character : null;
   // does this browser have the crypto the capsule needs? (crypto.subtle exists only in a secure context: https or localhost)
   const cap = await import('./capsule-web.mjs');
   const check = await cap.platformCheck();
@@ -29,7 +42,7 @@ export async function initSimulator() {
     return;
   }
 
-  let sim = await Sim.create();
+  let sim = await Sim.create({ character: who });
   const ui = { step: 1, reached: 1, busy: false, sealBlocked: null, lastBreak: null, chain: null, saved: false, sealed: null, replicated: null, drilled: null, ownerManifest: null, chat: [], broke: {}, keyShown: true, ownerView: false, lastWake: null, rested2: null, fetchedNames: new Set(), tamper: null };
   const pace = () => (prefersReducedMotion() ? 0 : 150);
 
@@ -151,7 +164,7 @@ export async function initSimulator() {
   function step1() {
     const soulLine = new TextDecoder().decode(sim.sandbox ? sim.sandbox.get('core/SOUL.md') : new Uint8Array()).split('\n').find((l) => l.startsWith('I am')) || '';
     return [...head(1, 'Meet Aria', 'Aria is an AI agent — a machine, and her soul says so in its first line. She keeps the door of a pretend site, example.org, for a pretend owner. Everything about her is made up. Her memory is plain files: you can see them in the runtime below.'),
-      h('div', { class: 'who' }, h('div', { class: 'av', 'aria-hidden': 'true', text: ARIA.emoji }), h('div', {}, h('div', { class: 'nm', text: `${ARIA.name} · ${ARIA.role}` }), h('div', { class: 'st', text: 'lineage: alex → aria · a machine, and she says so' }))),
+      h('div', { class: 'who' }, h('div', { class: 'av', 'aria-hidden': 'true', text: sim.agent.emoji }), h('div', {}, h('div', { class: 'nm', text: `${sim.agent.name} · ${sim.agent.role}` }), h('div', { class: 'st', text: `lineage: alex → ${sim.agent.slug} · a machine, and she says so` }))),
       h('blockquote', { class: 'soul-quote' }, plainMd(soulLine)),
       h('p', { class: 'hint', text: 'Her project pack for example.org holds the door’s notes, one skill and two tasks. Another door, other.org, has its own pack — you will see it stay sealed.' }),
       h('div', { class: 'row' }, nextBtn('Next: teach her something →', 2))];
@@ -180,7 +193,7 @@ export async function initSimulator() {
     if (m.who === 'owner') return h('div', { class: 'bubble visitor', text: m.text.includes(DEMO_SECRET_LINE) ? m.text.replace(DEMO_SECRET_LINE, '█████ (a made-up secret)') : m.text });
     return h('div', { class: 'bubble agent' }, h('span', { text: plainMd(m.text) }),
       m.findings && m.findings.length ? h('div', { class: 'mini', text: `Scanner: rule “${m.findings[0].rule}”, line ${m.findings[0].line} — never the text.` }) : null,
-      h('div', { class: 'mini', text: `— ${ARIA.name} · a machine (AI agent), answering from restored memory`.replace('answering from restored memory', m.step === 2 ? 'awake' : 'answering from restored memory') }));
+      h('div', { class: 'mini', text: `— ${sim.agent.name} · a machine (AI agent), answering from restored memory`.replace('answering from restored memory', m.step === 2 ? 'awake' : 'answering from restored memory') }));
   }
 
   // step 3 ---------------------------------------------------------------------------------------------------------------------
@@ -199,7 +212,7 @@ export async function initSimulator() {
       tip,
       shown
         ? [h('code', { class: 'rk', 'data-testid': 'recovery-text', text: sim.recovery.text }),
-          h('div', { class: 'row', style: 'margin:.6rem 0' }, btn('Copy', async () => { const ok = await copyText(sim.recovery.text); announce(ok ? 'Recovery key copied.' : 'Could not copy.'); }, 'btn quiet sm'), btn('Download (.txt)', () => download('aria-recovery-key.txt', sim.recoveryKeyFile(), 'text/plain'), 'btn quiet sm', { 'data-testid': 'rk-download' })),
+          h('div', { class: 'row', style: 'margin:.6rem 0' }, btn('Copy', async () => { const ok = await copyText(sim.recovery.text); announce(ok ? 'Recovery key copied.' : 'Could not copy.'); }, 'btn quiet sm'), btn('Download (.txt)', () => download(`${sim.agent.slug}-recovery-key.txt`, sim.recoveryKeyFile(), 'text/plain'), 'btn quiet sm', { 'data-testid': 'rk-download' })),
           h('p', { class: 'help', text: 'Shown once. Write it on paper or save it in a password manager — somewhere only you can reach. If you lose every key, the memory is gone: no one, including us, can recover it.' }),
           h('label', { class: 'check', style: 'margin:.5rem 0' }, h('input', { type: 'checkbox', id: 'rk-saved', checked: ui.saved, 'data-testid': 'rk-saved', onchange: (e) => { ui.saved = e.target.checked; const b = $('#seal-go'); if (b) b.disabled = !ui.saved; } }), h('span', {}, h('span', { class: 'ct', text: 'I have written it down or saved it' }), h('span', { class: 'cs', text: 'It is a raw 32-byte key — the one thing that always brings Aria home.' }))),
           h('details', { class: 'evidence' }, h('summary', { text: 'Check my copy (type it back)' }), h('div', { class: 'field', style: 'margin:.4rem 0' }, h('label', { class: 'vh', for: 'rk-check', text: 'Type your recovery key to check it' }), check, checkMsg, btn('Check', verify, 'btn quiet sm', { style: 'margin-top:.4rem' })))]
@@ -405,13 +418,22 @@ export async function initSimulator() {
     const dl = (name, entries) => { if (!entries) { announce('Nothing to download: that copy is gone.'); return; } download(name, makeZip(entries), 'application/zip'); };
     return [...head(8, 'Take it home', 'Everything you just watched is yours to keep: the capsule, both copies, and the key. They are ordinary files.'),
       h('div', { class: 'row' },
-        btn('⬇ Capsule (.zip)', () => dl('aria-capsule.zip', sim.exportCapsule()), 'btn primary', { 'data-testid': 'dl-capsule' }),
-        btn('⬇ Copy 1 (.zip)', () => dl('aria-copy-1.zip', sim.exportCapsule(0)), 'btn quiet', { 'data-testid': 'dl-copy-1', disabled: sim.copies[0].lost && !sim.copies[0].objects.size }),
-        btn('⬇ Copy 2 (.zip)', () => dl('aria-copy-2.zip', sim.exportCapsule(1)), 'btn quiet', { 'data-testid': 'dl-copy-2' }),
-        btn('⬇ Recovery key (.txt)', () => download('aria-recovery-key.txt', sim.recoveryKeyFile(), 'text/plain'), 'btn quiet', { 'data-testid': 'dl-key' })),
+        btn('⬇ Capsule (.zip)', () => dl(`${sim.agent.slug}-capsule.zip`, sim.exportCapsule()), 'btn primary', { 'data-testid': 'dl-capsule' }),
+        btn('⬇ Copy 1 (.zip)', () => dl(`${sim.agent.slug}-copy-1.zip`, sim.exportCapsule(0)), 'btn quiet', { 'data-testid': 'dl-copy-1', disabled: sim.copies[0].lost && !sim.copies[0].objects.size }),
+        btn('⬇ Copy 2 (.zip)', () => dl(`${sim.agent.slug}-copy-2.zip`, sim.exportCapsule(1)), 'btn quiet', { 'data-testid': 'dl-copy-2' }),
+        btn('⬇ Recovery key (.txt)', () => download(`${sim.agent.slug}-recovery-key.txt`, sim.recoveryKeyFile(), 'text/plain'), 'btn quiet', { 'data-testid': 'dl-key' })),
       note('warn', h('p', {}, h('strong', { text: 'Say it plainly: ' }), 'if you lose every key, the memory is gone. The service that holds a capsule cannot read it — which is exactly why it cannot get it back for you.')),
       h('p', { class: 'hint', text: 'Honest limits: this is a simulation with a synthetic agent and a tiny deterministic brain. It shows the shape of the real thing — the same capsule format, the same checks — not a deployment, and not a promise about any service.' }),
-      h('div', { class: 'row', style: 'margin-top:1rem' }, btn('↺ Start over', async () => { sim = await Sim.create(); bind(); Object.assign(ui, { step: 1, reached: 1, saved: false, sealed: null, sealBlocked: null, replicated: null, ownerManifest: null, chat: [], broke: {}, keyShown: true, ownerView: false, lastWake: null, rested2: null, fetchedNames: new Set(), tamper: null, lastBreak: null, chain: null }); groupMapFor = { id: null, map: null }; logEl.replaceChildren(); for (const e of sim.events) addLog(e); render(true); }, 'btn quiet', { 'data-testid': 'start-over' }))];
+      h('div', { class: 'row', style: 'margin-top:1rem' }, btn('↺ Start over', () => restart(who), 'btn quiet', { 'data-testid': 'start-over' }))];
+  }
+
+  /** Back to step 1 — with the same character, or another one of the family (the library's tap). Nothing is sealed by this: a human taps the steps. */
+  async function restart(character = who) {
+    who = character && character.slug !== ARIA.slug ? character : null;
+    sim = await Sim.create({ character: who }); bind();
+    Object.assign(ui, { step: 1, reached: 1, saved: false, sealed: null, sealBlocked: null, replicated: null, ownerManifest: null, chat: [], broke: {}, keyShown: true, ownerView: false, lastWake: null, rested2: null, fetchedNames: new Set(), tamper: null, lastBreak: null, chain: null });
+    groupMapFor = { id: null, map: null }; logEl.replaceChildren(); for (const e of sim.events) addLog(e); render(true);
+    return sim.agentInfo();
   }
 
   const STAGES = { 1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8 };
@@ -439,5 +461,7 @@ export async function initSimulator() {
     window.__sim = { get step() { return ui.step; }, sim, ui };
   }
   render();
-  window.__osk && (window.__osk.simulator = { go, sim: () => sim });
+  const api = { go, sim: () => sim, pick: restart, agent: () => sim.agentInfo() };
+  window.__osk && (window.__osk.simulator = api);
+  return api;
 }

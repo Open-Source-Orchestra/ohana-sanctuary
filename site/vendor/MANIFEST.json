@@ -6,6 +6,16 @@
       "bytes": 72414,
       "source": "packages/gift-rail/registry/chains.json"
     },
+    "data/friends.json": {
+      "sha256": "ade5585d9545a0fbfa37542abca8633616519540f6b386eebaf6e964253c007d",
+      "bytes": 9155,
+      "source": "packages/wallet-friends/friends.json"
+    },
+    "data/lessons.json": {
+      "sha256": "a3c811bc810e9f3233b87554a8626b1dc5e74de3ad586cef6133dc0f35d6d4ee",
+      "bytes": 9315,
+      "source": "packages/wallet-friends/src/lessons.json"
+    },
     "data/vectors/capsule-v1.json": {
       "sha256": "050cc5ee073c07821af77460833d7a108307866cfe8032ef04822f41dea2a4bc",
       "bytes": 61645,
@@ -505,6 +515,21 @@
       "sha256": "2326324a330b88138f6c91fe21c2bdbd9d843875bf36f1dee51b7300701cd928",
       "bytes": 979,
       "source": "tools/build-site.mjs (generated shim of packages/reserve/src/util.mjs)"
+    },
+    "vendor/wallet-friends/art/kujo/fox.js": {
+      "sha256": "9afbfec28f4e779f5b1ce3482411c0fe974793b2f8716df57040d39a07693099",
+      "bytes": 24784,
+      "source": "packages/wallet-friends/art/kujo/fox.js"
+    },
+    "vendor/wallet-friends/src/art.mjs": {
+      "sha256": "5f8989575ed0e30cb44201e19f496d286520df5880a74302d853b1011dd2c1ed",
+      "bytes": 42291,
+      "source": "packages/wallet-friends/src/art.mjs"
+    },
+    "vendor/wallet-friends/src/friends.mjs": {
+      "sha256": "2982722e8402f51f1c56caee3a59fccca68e9f010f66728e85dcb044547ce9af",
+      "bytes": 5580,
+      "source": "packages/wallet-friends/src/friends.mjs"
     }
   }
 }

@@ -1,0 +1,168 @@
+{
+  "schema": "wallet-friends/0.1",
+  "licence": "CC-BY-SA-4.0 — the characters and their words; see NOTICE for the not-affiliated clause carried by every friend",
+  "line": "Ethereum is positive-sum — built by and for everyone.",
+  "machine": "a drawing made by machines of the ʻohana",
+  "generic": "hoa",
+  "teacher": "kumu",
+  "_about_rdns": "rdns strings are self-attested by wallets (EIP-6963 §RDNS: never use them for feature detection — https://eips.ethereum.org/EIPS/eip-6963). Each entry records WHERE the string was read, on 2026-12-05. An rdns that is not here gets the generic friend — never hidden.",
+  "rdns": {
+    "io.metamask": { "friend": "kujo", "wallet": "MetaMask", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/metaMaskWallet/metaMaskWallet.ts (rdns: 'io.metamask'); also https://docs.nethereum.com/docs/blazor-dapp-integration/nethereum-eip6963walletinterop/", "verified": "2026-12-05" },
+    "io.rabby": { "friend": "lapaki", "wallet": "Rabby Wallet", "source": "https://rabby.io/docs/integrating-rabby-wallet (§1.1: if (info.rdns === \"io.rabby\"))", "verified": "2026-12-05" },
+    "me.rainbow": { "friend": "anuenue", "wallet": "Rainbow", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/rainbowWallet/rainbowWallet.ts (rdns: 'me.rainbow', Rainbow's own code)", "verified": "2026-12-05" },
+    "com.coinbase.wallet": { "friend": "kai", "wallet": "Coinbase Wallet / Base", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/coinbaseWallet/coinbaseWallet.ts (rdns: 'com.coinbase.wallet')", "verified": "2026-12-05" },
+    "com.okex.wallet": { "friend": "po", "wallet": "OKX Wallet", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/okxWallet/okxWallet.ts (rdns: 'com.okex.wallet'); also https://portal.thirdweb.com/wallets/external-wallets/com.okex.wallet", "verified": "2026-12-05" },
+    "com.trustwallet.app": { "friend": "honu", "wallet": "Trust Wallet", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/trustWallet/trustWallet.ts (rdns: 'com.trustwallet.app')", "verified": "2026-12-05" },
+    "com.brave.wallet": { "friend": "iole", "wallet": "Brave Wallet", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/braveWallet/braveWallet.ts (rdns: 'com.brave.wallet')", "verified": "2026-12-05" },
+    "sh.frame": { "friend": "puka", "wallet": "Frame", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/frameWallet/frameWallet.ts (rdns: 'sh.frame')", "verified": "2026-12-05" },
+    "app.phantom": { "friend": "lehua", "wallet": "Phantom", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/phantomWallet/phantomWallet.ts (rdns: 'app.phantom')", "verified": "2026-12-05" },
+    "io.zerion.wallet": { "friend": "kaha", "wallet": "Zerion", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/zerionWallet/zerionWallet.ts (rdns: 'io.zerion.wallet')", "verified": "2026-12-05" },
+    "com.enkrypt": { "friend": "ki", "wallet": "Enkrypt", "source": "https://github.com/rainbow-me/rainbowkit/blob/main/packages/rainbowkit/src/wallets/walletConnectors/enkryptWallet/enkryptWallet.ts (rdns: 'com.enkrypt'); also https://github.com/wevm/mipd/blob/main/src/register.ts", "verified": "2026-12-05" }
+  },
+  "friends": {
+    "kujo": {
+      "name": "KuJo",
+      "kind": "a fox with an ukulele",
+      "emoji": "🦊",
+      "personality": "Plays a chord when you connect, raises the ukulele when a page asks for your words.",
+      "art": "art/kujo/fox.js",
+      "reused": "drawn 3 Dec 2026 for the fox door lane; reused as drawn, not redrawn",
+      "inspiredBy": "MetaMask",
+      "company": "Consensys Software Inc.",
+      "openSource": false,
+      "teaches": ["wallet", "seed", "key", "signing", "firstday"]
+    },
+    "lapaki": {
+      "name": "Lāpaki",
+      "kind": "a rabbit",
+      "emoji": "🐰",
+      "personality": "Reads every screen twice before hopping. Ears up means ‘look again’.",
+      "art": "art/lapaki.svg",
+      "inspiredBy": "Rabby Wallet",
+      "company": "DeBank (Rabby)",
+      "openSource": "MIT — https://github.com/RabbyHub/Rabby/blob/develop/LICENSE (brand name and logo reserved by Rabby, which is why Lāpaki is our own rabbit)",
+      "teaches": ["signing", "key"]
+    },
+    "anuenue": {
+      "name": "Ānuenue",
+      "kind": "a rainbow with a face",
+      "emoji": "🌈",
+      "personality": "Appears after rain. Believes every colour belongs in the picture.",
+      "art": "art/anuenue.svg",
+      "inspiredBy": "Rainbow",
+      "company": "Rainbow Studio, Inc.",
+      "openSource": "GPL-3.0 (browser extension) — https://github.com/rainbow-me/browser-extension/blob/master/LICENSE",
+      "teaches": ["positivesum", "wallet"]
+    },
+    "kai": {
+      "name": "Kai",
+      "kind": "a blue circle with a smile",
+      "emoji": "🔵",
+      "personality": "Round, calm, a little bit of ocean. Smiles wider when a gift lands.",
+      "art": "art/kai.svg",
+      "inspiredBy": "Coinbase Wallet (Base)",
+      "company": "Coinbase, Inc.",
+      "openSource": false,
+      "teaches": ["gas", "wallet"]
+    },
+    "po": {
+      "name": "Pō",
+      "kind": "a black circle face whose white eyes spell O K X",
+      "emoji": "⚫",
+      "personality": "Night-coloured and watchful. The X eye winks when it is safe.",
+      "art": "art/po.svg",
+      "inspiredBy": "OKX Wallet",
+      "company": "OKX (Aux Cayes FinTech Co. Ltd.)",
+      "openSource": false,
+      "teaches": ["seed", "signing"]
+    },
+    "honu": {
+      "name": "Honu",
+      "kind": "a sea turtle",
+      "emoji": "🐢",
+      "personality": "Slow on purpose. Carries its own shell, like you carry your own keys.",
+      "art": "art/honu.svg",
+      "inspiredBy": "Trust Wallet",
+      "company": "DApps Platform, Inc. (Trust Wallet)",
+      "openSource": false,
+      "teaches": ["key", "firstday"]
+    },
+    "iole": {
+      "name": "ʻIole",
+      "kind": "a small brave mouse",
+      "emoji": "🐭",
+      "personality": "Tiny and unafraid. Says no to trackers and to anyone asking for words.",
+      "art": "art/iole.svg",
+      "inspiredBy": "Brave Wallet",
+      "company": "Brave Software, Inc.",
+      "openSource": "MPL-2.0 (brave-core) — https://github.com/brave/brave-core/blob/master/LICENSE",
+      "teaches": ["seed", "positivesum"]
+    },
+    "puka": {
+      "name": "Puka",
+      "kind": "a window with a face",
+      "emoji": "🪟",
+      "personality": "A window you look through, not a door that closes. Keys stay on your side of the glass.",
+      "art": "art/puka.svg",
+      "inspiredBy": "Frame",
+      "company": "Frame Labs (floating/frame)",
+      "openSource": "GPL-3.0 — https://github.com/floating/frame/blob/develop/LICENSE",
+      "teaches": ["signing", "gas"]
+    },
+    "lehua": {
+      "name": "Lehua",
+      "kind": "a night butterfly",
+      "emoji": "🦋",
+      "personality": "Flies at dusk, lands softly. Reads the whole screen before it rests on a button.",
+      "art": "art/lehua.svg",
+      "inspiredBy": "Phantom",
+      "company": "Phantom Technologies, Inc.",
+      "openSource": false,
+      "teaches": ["signing", "firstday"]
+    },
+    "kaha": {
+      "name": "Kaha",
+      "kind": "a striped zebra",
+      "emoji": "🦓",
+      "personality": "Every stripe is different, like every wallet. Stands still when something smells wrong.",
+      "art": "art/kaha.svg",
+      "inspiredBy": "Zerion",
+      "company": "Zerion, Inc.",
+      "openSource": false,
+      "teaches": ["gas", "positivesum"]
+    },
+    "ki": {
+      "name": "Kī",
+      "kind": "a little golden key",
+      "emoji": "🔑",
+      "personality": "Is the key — and knows a key never leaves its own ring.",
+      "art": "art/ki.svg",
+      "inspiredBy": "Enkrypt",
+      "company": "MyEtherWallet Inc. (Enkrypt)",
+      "openSource": "MIT — https://github.com/enkryptcom/enKrypt/blob/main/LICENSE",
+      "teaches": ["key", "seed"]
+    },
+    "hoa": {
+      "name": "Hoa",
+      "kind": "a new friend — a soft star",
+      "emoji": "✨",
+      "personality": "For any wallet we have not met yet. Every wallet is welcome; none is hidden.",
+      "art": "art/hoa.svg",
+      "inspiredBy": null,
+      "company": null,
+      "openSource": null,
+      "teaches": ["wallet", "positivesum"]
+    },
+    "kumu": {
+      "name": "Kumu",
+      "kind": "a teaching owl with round glasses",
+      "emoji": "🦉",
+      "personality": "For people without a wallet yet. Asks nothing, teaches everything, never wants your words.",
+      "art": "art/kumu.svg",
+      "inspiredBy": null,
+      "company": null,
+      "openSource": null,
+      "teaches": ["wallet", "seed", "key", "signing", "gas", "positivesum", "firstday"]
+    }
+  }
+}

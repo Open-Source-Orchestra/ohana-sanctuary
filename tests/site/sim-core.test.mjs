@@ -163,7 +163,7 @@ test('wake: ONLY Core + this door’s Project are fetched (counted, each once); 
 });
 
 test('MUTANT: a wake that fetches everything is caught by the selective-fetch test', async (t) => {
-  const m = await mutant(t, 'js/sim-core.mjs', [["hydrate: 'project', project: ARIA.project,\n      expectedOwnerPub", "hydrate: 'full',\n      expectedOwnerPub"]]);
+  const m = await mutant(t, 'js/sim-core.mjs', [["hydrate: 'project', project: this.agent.project,\n      expectedOwnerPub", "hydrate: 'full',\n      expectedOwnerPub"]]);
   const ms = await m.Sim.create({ now: clock() });
   await ms.seal({ onSecret: 'exclude' }); await ms.replicate(); await ms.drill(); await ms.reclaim({ approved: true });
   const w = await ms.wake('hello');

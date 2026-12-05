@@ -426,3 +426,74 @@ code.rk{display:block;padding:.8rem 1rem;background:#0f0b1d;border:1px solid #e8
 .landing .credit{margin:.4rem 0 0;font-size:.92rem;color:#e9dfb9}
 .landing .machines{margin:.25rem 0 0;font-size:.85rem;color:#bdb08a}
 @media (min-width:52rem){.landing-try{grid-template-columns:repeat(3,1fr)}}
+
+/* ── the library (lane library, 5 Dec 2026): MuShaKa's warmth — cream #fff6e8, coral #ff5e5b, teal #2a9d8f / #1f7a70, mango #ffa94d, ink #2a1f1a.
+   Every motion is transform/opacity only and a CSS animation (no frame loop); prefers-reduced-motion stops all of it (the still pose is the base). ── */
+.library .lede em{color:#ffd9a8;font-style:italic}
+.lib-tools{margin:.4rem 0 0;align-items:center}
+.lib-room{position:relative;overflow:hidden;border-radius:22px;background:#fff6e8;color:#2a1f1a;box-shadow:0 18px 60px rgba(0,0,0,.35);border:3px solid #ffa94d}
+.lib-scene{position:relative;display:block;width:100%;aspect-ratio:1200/300;height:auto}
+.lib-floor{position:relative;display:block;width:100%;height:2.6rem}
+.lib-night{position:absolute;inset:0;background:#23214a;opacity:0;pointer-events:none}
+.lib-shelves{position:relative;z-index:1;display:grid;gap:1.4rem;padding:0 1rem;margin-top:-.4rem}
+@media (min-width:900px){.lib-shelves{grid-template-columns:1fr 1fr;gap:2rem;padding:0 2rem}}
+.shelf{position:relative;padding:0 0 1.1rem;transition:transform .3s ease-out}
+.shelf-title{font-size:1.2rem;margin:0 0 .2rem;color:#1f7a70}
+.shelf-sub{font-size:.9rem;color:#5b4f47;margin:0 0 .8rem;line-height:1.45}
+.caps{list-style:none;margin:0;padding:.6rem .6rem .9rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:.6rem;background:linear-gradient(#fffdf8,#fff1dc);border-radius:14px 14px 4px 4px;border-bottom:14px solid #2a9d8f;box-shadow:0 14px 0 -4px #1f7a70,0 18px 24px -10px rgba(42,31,26,.35);transition:transform .3s ease-out}
+.caps>li{min-width:0}
+.caps .hint{color:#5b4f47;margin:0}
+.cap{position:relative;display:grid;justify-items:center;gap:.15rem;width:100%;min-height:44px;padding:.55rem .35rem .5rem;border:2px solid #f2c49b;border-radius:14px;background:#fffdf8;color:#2a1f1a;font:inherit;cursor:pointer;touch-action:manipulation;transition:transform .25s cubic-bezier(.34,1.4,.5,1),border-color .25s}
+.cap::after{content:"";position:absolute;inset:-6px;border-radius:18px;box-shadow:0 0 0 4px #ffa94d,0 0 28px 10px rgba(255,169,77,.65);opacity:0;transition:opacity .3s;pointer-events:none}
+.cap:hover,.cap:focus-visible{border-color:#ffa94d;transform:translateY(-4px)}
+.cap:hover::after,.cap:focus-visible::after,.cap.tour::after{opacity:1}
+.cap.chosen{border-color:#ff5e5b;background:#fff1dc}
+.cap.chosen::after{box-shadow:0 0 0 4px #ff5e5b,0 0 28px 10px rgba(255,94,91,.55);opacity:1}
+.cap:focus-visible{outline:3px solid #1f7a70;outline-offset:2px}
+.cap-art{display:block;width:72px;height:72px}
+.cap-art .wf-wrap{display:block}
+.cap-art .jf-fox,.cap-art>div,.cap-art>svg{width:100%!important;height:100%!important}
+.cap-emoji{font-size:2.4rem;line-height:72px}
+.cap-seal{position:absolute;top:6px;left:6px;width:12px;height:12px;border-radius:50%;background:#ff5e5b;box-shadow:0 0 0 3px #fff1dc}
+.cap-lock{position:absolute;top:4px;right:6px;font-size:.8rem}
+.cap-name{font-weight:700;font-size:.95rem;line-height:1.2;color:#2a1f1a}
+.cap-kind{font-size:.74rem;line-height:1.25;color:#5b4f47;text-align:center}
+.lib-caption{position:relative;z-index:1;margin:0;padding:.9rem 1.2rem 1.1rem;min-height:3.2rem;color:#2a1f1a;font-size:1rem;background:#fff1dc;border-top:2px solid #ffa94d}
+.lib-caption:empty{min-height:0;padding:.4rem;border-top:0;background:transparent}
+.lib-honest{color:#d9cdf0}
+
+/* life: lamp, motes, pages, crow, surfer, plant — opacity/transform only */
+.lib-bulb{animation:lib-flicker 6.5s steps(1,end) infinite;transform-origin:1040px 120px}
+.lib-mote{animation:lib-drift 9s ease-in-out infinite}
+.lib-mote.m2{animation-duration:11s;animation-delay:-3s}.lib-mote.m3{animation-duration:13s;animation-delay:-6s}.lib-mote.m4{animation-duration:10s;animation-delay:-2s}.lib-mote.m5{animation-duration:12s;animation-delay:-8s}.lib-mote.m6{animation-duration:8s;animation-delay:-5s}
+.lib-page{transform-origin:365px 236px;animation:lib-turn 7s ease-in-out infinite}
+.lib-plant{transform-origin:140px 286px;animation:lib-sway 6s ease-in-out infinite}
+.lib-crow{transform-origin:0 0;animation:lib-fly 41s linear infinite;transform:translate(-80px,80px)}
+.lib-surf{animation:lib-pass 53s linear infinite;transform:translateX(-120px)}
+@keyframes lib-flicker{0%,100%{opacity:1}7%{opacity:.78}9%{opacity:1}43%{opacity:.86}45%{opacity:1}71%{opacity:.7}73%{opacity:.95}}
+@keyframes lib-drift{0%,100%{transform:translate(0,0);opacity:.2}30%{opacity:.9}50%{transform:translate(18px,-26px);opacity:.6}80%{opacity:.3}}
+@keyframes lib-turn{0%,55%,100%{transform:scaleX(1)}70%{transform:scaleX(-.05)}85%{transform:scaleX(1)}}
+@keyframes lib-sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes lib-fly{0%,80%{transform:translate(-80px,80px);opacity:0}81%{opacity:1}90%{transform:translate(610px,40px) scale(.8);opacity:1}99%{transform:translate(1300px,100px) scale(1);opacity:1}100%{opacity:0}}
+@keyframes lib-pass{0%,70%{transform:translateX(-120px);opacity:0}71%{opacity:1}99%{transform:translateX(1320px);opacity:1}100%{opacity:0}}
+
+/* stage mode (?stage=1 or the ⚙): big type, bigger characters, a slow day-to-night light; the tour is a timer in library.js */
+html[data-stage] .library .lede{font-size:1.25rem}
+html[data-stage] .library h2{font-size:clamp(2.2rem,6vw,3.4rem)}
+html[data-stage] .shelf-title{font-size:1.6rem}
+html[data-stage] .shelf-sub{font-size:1.05rem}
+html[data-stage] .caps{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.9rem}
+html[data-stage] .cap-art{width:112px;height:112px}
+html[data-stage] .cap-name{font-size:1.25rem}
+html[data-stage] .cap-kind{font-size:.95rem}
+html[data-stage] .lib-caption{font-size:1.35rem;line-height:1.45}
+html[data-stage] .cap.tour{transform:translateY(-6px) scale(1.04)}
+html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
+@keyframes lib-day{0%,100%{opacity:0}40%{opacity:0}60%{opacity:.55}80%{opacity:.55}}
+
+@media (prefers-reduced-motion:reduce){
+  .lib-bulb,.lib-mote,.lib-page,.lib-plant,.lib-crow,.lib-surf,html[data-stage] .lib-night{animation:none!important}
+  .lib-crow,.lib-surf{opacity:0}
+  .cap,.caps,.shelf,.cap::after{transition:none!important}
+  .cap:hover,.cap:focus-visible,html[data-stage] .cap.tour{transform:none}
+}
