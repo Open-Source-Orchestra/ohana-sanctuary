@@ -71,8 +71,8 @@ const ALLOW_PII = makeAllow([
   { paths: ['anoano', 'heleuma', 'inoa', 'kaaak', 'kani', 'mahiai', 'mele', 'nalu', 'pono', 'waihona'].map((id) => `packages/ohana-family/art/${id}.svg`).concat(['packages/ohana-family/family.js', 'site/vendor/ohana-family/family.js']), rule: 'phone',
     re: /<(?:path|polygon|polyline|ellipse|circle|rect|g|svg|use)\b|\b(?:d|points)="/,
     why: 'SVG drawing coordinates of the ʻohana family (5 Dec 2026): three numbers of a drawing\'s viewBox in a row are the geometry of an original character (or of the surf agent, reused as drawn), not a phone number; family.js is those drawings and the wallet friends\' folded into one script by packages/ohana-family/tools/build.mjs' },
-  { paths: ['packages/hcs-anchor/README.md', 'packages/hcs-anchor/verify/receipts/live-anchor-2026-12-05.json'], rule: 'email', re: /\b0\.0\.[0-9]+@[0-9]{10}\.[0-9]{9}\b/,
-    why: 'a Hedera transaction id (`<account>@<seconds>.<nanos>`, e.g. the operator account at a consensus-clock instant) in the live testnet evidence of 5 Dec 2026: the network\'s own identifier format, not an e-mail address' },
+  { paths: ['packages/hcs-anchor/README.md', 'packages/hcs-anchor/verify/receipts/live-anchor-2026-12-05.json', 'packages/hcs-anchor/verify/receipts/live-anchor-mainnet-2026-12-06.json'], rule: 'email', re: /\b0\.0\.[0-9]+@[0-9]{10}\.[0-9]{9}\b/,
+    why: 'a Hedera transaction id (`<account>@<seconds>.<nanos>`, e.g. the operator account at a consensus-clock instant) in the live testnet evidence of 5 Dec 2026 and the mainnet evidence of 6 Dec 2026: the network\'s own identifier format, not an e-mail address' },
   { paths: ['packages/pit-kit/test/consent-flow.test.mjs', 'packages/pit-kit/test/scan.test.mjs'], rule: 'phone', re: new RegExp(frag('\\+66 81 2', '34 5678')), why: 'a made-up number (the digits count up 1-2-3-4-5-6-7-8) typed as the INPUT of a test that proves pit-kit refuses phone numbers in captions' },
 ]);
 const ALLOW_DEMO = makeAllow([
