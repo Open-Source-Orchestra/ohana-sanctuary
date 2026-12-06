@@ -39,7 +39,7 @@ And every wallet is welcome. We did not want a door biased toward one wallet, so
 
 The same split for everyone is the fairness proof. It is not my privilege; it is the kit's arithmetic, identical for me and for the next artist. In our own orchestra the 0.01 % goes to the Open Source Orchestra itself: while its DAO is still a proposal, it is held in the orchestra's own agent wallet, kept by a machine that sends nothing without my word — honestly symbolic today, and every total public. A fork pays its own owner, never me; the kit refuses to inherit my wallet or my name.
 
-What this is not: not deployed, not published, not audited by a third party, not connected to real memory or real money. Every agent, wallet and recording in the tests and the demo is synthetic. Nothing here is "permanent" or "guaranteed"; lose every key and the memory is gone. There is no token, no pool, no yield, no promised return. Gifts are gifts.
+What this is not: not audited by a third party, and not connected to real memory — every memory in the tests, the demo and the live library door (myagentohana.com/sanctuary/) is synthetic, and the door says so. No real money has moved through it yet. Every agent, wallet and recording in the tests and the demo is synthetic. Nothing here is "permanent" or "guaranteed"; lose every key and the memory is gone. There is no token, no pool, no yield, no promised return. Gifts are gifts.
 
 ## C · How it's made
 
