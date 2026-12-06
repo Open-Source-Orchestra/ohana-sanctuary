@@ -1,0 +1,374 @@
+{
+ "what": "live anchors on Hedera MAINNET (6 Dec 2026): the signed Reserve receipts (rested · woke on another runtime · restore drill) of a SYNTHETIC library agent (made-up memory, throwaway keys); the operator key never left its vault; nothing here is secret",
+ "network": "mainnet",
+ "topic": "0.0.10979578",
+ "hashscan": "https://hashscan.io/mainnet/topic/0.0.10979578",
+ "operator_account": "0.0.10979573",
+ "operator_born": "hollow, by auto account creation at EVM alias 0x0E2954746B78dF37853E65ff767785Ba97D3A4a4 (HBAR sent by Shaka Lei Kaumaka from his own wallet), completed by the topic-create",
+ "recorded_at": "2026-12-06T15:12:00+00:00",
+ "topic_create": {
+  "dry_run": false,
+  "action": "topic-create",
+  "network": "mainnet",
+  "memo": "ohatag/0.1 receipt anchors - Ohana Sanctuary (Open Source Orchestra)",
+  "submit_key": "the operator key (only the operator may write)",
+  "admin_key": null,
+  "operator_account": "0.0.10979573",
+  "max_fee_hbar": "1.2",
+  "fee": "the network fee of one TopicCreateTransaction, paid by the operator account in HBAR",
+  "completes_hollow_account": true,
+  "topic": "0.0.10979578",
+  "status": "SUCCESS",
+  "transaction_id": "0.0.10979573@1796569473.304004168",
+  "hashscan": "https://hashscan.io/mainnet/topic/0.0.10979578"
+ },
+ "anchors": [
+  {
+   "dry_run": false,
+   "action": "anchor",
+   "network": "mainnet",
+   "topic": "0.0.10979578",
+   "bytes_ascii": "ohatag/0.1 rested sha256:38c9abe2be04e10cce06ee3731bc8d68bdfb058ded501a4cab8e11797a05aa85",
+   "bytes_base64": "b2hhdGFnLzAuMSByZXN0ZWQgc2hhMjU2OjM4YzlhYmUyYmUwNGUxMGNjZTA2ZWUzNzMxYmM4ZDY4YmRmYjA1OGRlZDUwMWE0Y2FiOGUxMTc5N2EwNWFhODU=",
+   "bytes_length": 89,
+   "operator_account": "0.0.10979573",
+   "max_fee_hbar": "0.02",
+   "hashscan": "https://hashscan.io/mainnet/topic/0.0.10979578",
+   "fee": "the network fee of one TopicMessageSubmitTransaction, paid by the operator account in HBAR",
+   "completes_hollow_account": false,
+   "sequence": 1,
+   "status": "SUCCESS",
+   "transaction_id": "0.0.10979573@1796569634.603972336",
+   "running_hash": "fa1250c5636ab656657397c428e29f04d4f371ca5071796c017ac1916fb259476c08e472ecf89e26e705dbef8f5e838c",
+   "consensus_timestamp": "1796569641.864675515",
+   "mirror_url": "https://mainnet.mirrornode.hedera.com/api/v1/topics/0.0.10979578/messages/1",
+   "hashscan_transaction": "https://hashscan.io/mainnet/transaction/1796569641.864675515"
+  },
+  {
+   "dry_run": false,
+   "action": "anchor",
+   "network": "mainnet",
+   "topic": "0.0.10979578",
+   "bytes_ascii": "ohatag/0.1 woke sha256:afc1e2236ac4d813933b62f1353d930624f6e04e4cb6ef04f513759d49707911",
+   "bytes_base64": "b2hhdGFnLzAuMSB3b2tlIHNoYTI1NjphZmMxZTIyMzZhYzRkODEzOTMzYjYyZjEzNTNkOTMwNjI0ZjZlMDRlNGNiNmVmMDRmNTEzNzU5ZDQ5NzA3OTEx",
+   "bytes_length": 87,
+   "operator_account": "0.0.10979573",
+   "max_fee_hbar": "0.02",
+   "hashscan": "https://hashscan.io/mainnet/topic/0.0.10979578",
+   "fee": "the network fee of one TopicMessageSubmitTransaction, paid by the operator account in HBAR",
+   "completes_hollow_account": false,
+   "sequence": 2,
+   "status": "SUCCESS",
+   "transaction_id": "0.0.10979573@1796569682.030236373",
+   "running_hash": "f970ae27b42f9504a3fb579daefcfd491bcbecd8775809f6e4c9a6b949b6de793181f0dfc47266ca63aa1283b823571b",
+   "consensus_timestamp": "1796569699.074504104",
+   "mirror_url": "https://mainnet.mirrornode.hedera.com/api/v1/topics/0.0.10979578/messages/2",
+   "hashscan_transaction": "https://hashscan.io/mainnet/transaction/1796569699.074504104"
+  },
+  {
+   "dry_run": false,
+   "action": "anchor",
+   "network": "mainnet",
+   "topic": "0.0.10979578",
+   "bytes_ascii": "ohatag/0.1 drill sha256:b6745c6371b2414235b84afaa40098d4dbe871f6ece9443a763ff03ca3b258ce",
+   "bytes_base64": "b2hhdGFnLzAuMSBkcmlsbCBzaGEyNTY6YjY3NDVjNjM3MWIyNDE0MjM1Yjg0YWZhYTQwMDk4ZDRkYmU4NzFmNmVjZTk0NDNhNzYzZmYwM2NhM2IyNThjZQ==",
+   "bytes_length": 88,
+   "operator_account": "0.0.10979573",
+   "max_fee_hbar": "0.02",
+   "hashscan": "https://hashscan.io/mainnet/topic/0.0.10979578",
+   "fee": "the network fee of one TopicMessageSubmitTransaction, paid by the operator account in HBAR",
+   "completes_hollow_account": false,
+   "sequence": 3,
+   "status": "SUCCESS",
+   "transaction_id": "0.0.10979573@1796569725.499390139",
+   "running_hash": "f1868c78a32543fbc0bd178899fc9f97b8d77da5803b1924b3a9ff1265f1e9bbb24397e79288a3390325e6d2bf86230a",
+   "consensus_timestamp": "1796569749.865974104",
+   "mirror_url": "https://mainnet.mirrornode.hedera.com/api/v1/topics/0.0.10979578/messages/3",
+   "hashscan_transaction": "https://hashscan.io/mainnet/transaction/1796569749.865974104"
+  }
+ ],
+ "verify": {
+  "rested": {
+   "node": {
+    "verdict": "ANCHORED",
+    "topic_id": "0.0.10979578",
+    "network": "mainnet",
+    "sha256": "38c9abe2be04e10cce06ee3731bc8d68bdfb058ded501a4cab8e11797a05aa85",
+    "kind": "rested",
+    "scanned_messages": 1,
+    "scan_window": {
+     "truncated": false,
+     "newest_seq": 1,
+     "oldest_seq": 1
+    },
+    "anchors": [
+     {
+      "sequence_number": 1,
+      "consensus_timestamp": "1796569641.864675515",
+      "payer_account_id": "0.0.10979573",
+      "running_hash": "+hJQxWNqtlZlc5fEKOKfBNTzccpQcXlsAXrBkW+yWUdsCORy7PieJucF2++PXoOM",
+      "kind": "rested"
+     }
+    ],
+    "expected_bytes_ascii": "ohatag/0.1 rested sha256:38c9abe2be04e10cce06ee3731bc8d68bdfb058ded501a4cab8e11797a05aa85",
+    "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+   },
+   "python": {
+    "verdict": "ANCHORED",
+    "topic_id": "0.0.10979578",
+    "network": "mainnet",
+    "sha256": "38c9abe2be04e10cce06ee3731bc8d68bdfb058ded501a4cab8e11797a05aa85",
+    "kind": "rested",
+    "scanned_messages": 1,
+    "scan_window": {
+     "truncated": false,
+     "newest_seq": 1,
+     "oldest_seq": 1
+    },
+    "anchors": [
+     {
+      "sequence_number": 1,
+      "consensus_timestamp": "1796569641.864675515",
+      "payer_account_id": "0.0.10979573",
+      "running_hash": "+hJQxWNqtlZlc5fEKOKfBNTzccpQcXlsAXrBkW+yWUdsCORy7PieJucF2++PXoOM",
+      "kind": "rested"
+     }
+    ],
+    "expected_bytes_ascii": "ohatag/0.1 rested sha256:38c9abe2be04e10cce06ee3731bc8d68bdfb058ded501a4cab8e11797a05aa85",
+    "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+   }
+  },
+  "woke": {
+   "node": {
+    "verdict": "ANCHORED",
+    "topic_id": "0.0.10979578",
+    "network": "mainnet",
+    "sha256": "afc1e2236ac4d813933b62f1353d930624f6e04e4cb6ef04f513759d49707911",
+    "kind": "woke",
+    "scanned_messages": 2,
+    "scan_window": {
+     "truncated": false,
+     "newest_seq": 2,
+     "oldest_seq": 1
+    },
+    "anchors": [
+     {
+      "sequence_number": 2,
+      "consensus_timestamp": "1796569699.074504104",
+      "payer_account_id": "0.0.10979573",
+      "running_hash": "+XCuJ7QvlQSj+1edrvz9SRvL7Nh3WAn25MmmuUm23nkxgfDfxHJmymOqEoO4I1cb",
+      "kind": "woke"
+     }
+    ],
+    "expected_bytes_ascii": "ohatag/0.1 woke sha256:afc1e2236ac4d813933b62f1353d930624f6e04e4cb6ef04f513759d49707911",
+    "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+   },
+   "python": {
+    "verdict": "ANCHORED",
+    "topic_id": "0.0.10979578",
+    "network": "mainnet",
+    "sha256": "afc1e2236ac4d813933b62f1353d930624f6e04e4cb6ef04f513759d49707911",
+    "kind": "woke",
+    "scanned_messages": 2,
+    "scan_window": {
+     "truncated": false,
+     "newest_seq": 2,
+     "oldest_seq": 1
+    },
+    "anchors": [
+     {
+      "sequence_number": 2,
+      "consensus_timestamp": "1796569699.074504104",
+      "payer_account_id": "0.0.10979573",
+      "running_hash": "+XCuJ7QvlQSj+1edrvz9SRvL7Nh3WAn25MmmuUm23nkxgfDfxHJmymOqEoO4I1cb",
+      "kind": "woke"
+     }
+    ],
+    "expected_bytes_ascii": "ohatag/0.1 woke sha256:afc1e2236ac4d813933b62f1353d930624f6e04e4cb6ef04f513759d49707911",
+    "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+   }
+  },
+  "drill": {
+   "node": {
+    "verdict": "ANCHORED",
+    "topic_id": "0.0.10979578",
+    "network": "mainnet",
+    "sha256": "b6745c6371b2414235b84afaa40098d4dbe871f6ece9443a763ff03ca3b258ce",
+    "kind": "drill",
+    "scanned_messages": 3,
+    "scan_window": {
+     "truncated": false,
+     "newest_seq": 3,
+     "oldest_seq": 1
+    },
+    "anchors": [
+     {
+      "sequence_number": 3,
+      "consensus_timestamp": "1796569749.865974104",
+      "payer_account_id": "0.0.10979573",
+      "running_hash": "8YaMeKMlQ/vAvReImfyfl7jXfaWAOxkks6n/EmXx6buyQ5fnkoijOQMl5tK/hiMK",
+      "kind": "drill"
+     }
+    ],
+    "expected_bytes_ascii": "ohatag/0.1 drill sha256:b6745c6371b2414235b84afaa40098d4dbe871f6ece9443a763ff03ca3b258ce",
+    "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+   },
+   "python": {
+    "verdict": "ANCHORED",
+    "topic_id": "0.0.10979578",
+    "network": "mainnet",
+    "sha256": "b6745c6371b2414235b84afaa40098d4dbe871f6ece9443a763ff03ca3b258ce",
+    "kind": "drill",
+    "scanned_messages": 3,
+    "scan_window": {
+     "truncated": false,
+     "newest_seq": 3,
+     "oldest_seq": 1
+    },
+    "anchors": [
+     {
+      "sequence_number": 3,
+      "consensus_timestamp": "1796569749.865974104",
+      "payer_account_id": "0.0.10979573",
+      "running_hash": "8YaMeKMlQ/vAvReImfyfl7jXfaWAOxkks6n/EmXx6buyQ5fnkoijOQMl5tK/hiMK",
+      "kind": "drill"
+     }
+    ],
+    "expected_bytes_ascii": "ohatag/0.1 drill sha256:b6745c6371b2414235b84afaa40098d4dbe871f6ece9443a763ff03ca3b258ce",
+    "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+   }
+  }
+ },
+ "compare": {
+  "chain": {
+   "ok": true,
+   "trusted": true,
+   "count": 3,
+   "self_signed": false
+  },
+  "verdict": "ANCHORED",
+  "topic_id": "0.0.10979578",
+  "network": "mainnet",
+  "scanned_messages": 3,
+  "window_truncated": false,
+  "scan_window": {
+   "truncated": false,
+   "newest_seq": 3,
+   "oldest_seq": 1
+  },
+  "receipts": [
+   {
+    "seq": 1,
+    "type": "rested",
+    "id": "38c9abe2be04e10cce06ee3731bc8d68bdfb058ded501a4cab8e11797a05aa85",
+    "verdict": "ANCHORED",
+    "anchor": {
+     "sequence_number": 1,
+     "consensus_timestamp": "1796569641.864675515",
+     "payer_account_id": "0.0.10979573",
+     "running_hash": "+hJQxWNqtlZlc5fEKOKfBNTzccpQcXlsAXrBkW+yWUdsCORy7PieJucF2++PXoOM",
+     "kind": "rested"
+    }
+   },
+   {
+    "seq": 2,
+    "type": "woke",
+    "id": "afc1e2236ac4d813933b62f1353d930624f6e04e4cb6ef04f513759d49707911",
+    "verdict": "ANCHORED",
+    "anchor": {
+     "sequence_number": 2,
+     "consensus_timestamp": "1796569699.074504104",
+     "payer_account_id": "0.0.10979573",
+     "running_hash": "+XCuJ7QvlQSj+1edrvz9SRvL7Nh3WAn25MmmuUm23nkxgfDfxHJmymOqEoO4I1cb",
+     "kind": "woke"
+    }
+   },
+   {
+    "seq": 3,
+    "type": "drill",
+    "id": "b6745c6371b2414235b84afaa40098d4dbe871f6ece9443a763ff03ca3b258ce",
+    "verdict": "ANCHORED",
+    "anchor": {
+     "sequence_number": 3,
+     "consensus_timestamp": "1796569749.865974104",
+     "payer_account_id": "0.0.10979573",
+     "running_hash": "8YaMeKMlQ/vAvReImfyfl7jXfaWAOxkks6n/EmXx6buyQ5fnkoijOQMl5tK/hiMK",
+     "kind": "drill"
+    }
+   }
+  ],
+  "anchored": 3,
+  "not_found": 0
+ },
+ "fees_hbar": {
+  "topic-create": [
+   {
+    "name": "CRYPTOUPDATEACCOUNT",
+    "result": "SUCCESS",
+    "charged_tx_fee_tinybars": 0,
+    "charged_tx_fee_hbar": 0.0,
+    "max_fee_tinybars": "0",
+    "consensus_timestamp": "1796569490.644926803",
+    "entity_id": "0.0.10979573",
+    "payer": "0.0.10979573",
+    "nonce": 1,
+    "scheduled": false
+   },
+   {
+    "name": "CONSENSUSCREATETOPIC",
+    "result": "SUCCESS",
+    "charged_tx_fee_tinybars": 39800466,
+    "charged_tx_fee_hbar": 0.39800466,
+    "max_fee_tinybars": "120000000",
+    "consensus_timestamp": "1796569490.644926804",
+    "entity_id": "0.0.10979578",
+    "payer": "0.0.10979573",
+    "nonce": 0,
+    "scheduled": false
+   }
+  ],
+  "rested": [
+   {
+    "name": "CONSENSUSSUBMITMESSAGE",
+    "result": "SUCCESS",
+    "charged_tx_fee_tinybars": 338303,
+    "charged_tx_fee_hbar": 0.00338303,
+    "max_fee_tinybars": "2000000",
+    "consensus_timestamp": "1796569641.864675515",
+    "entity_id": "0.0.10979578",
+    "payer": "0.0.10979573",
+    "nonce": 0,
+    "scheduled": false
+   }
+  ],
+  "woke": [
+   {
+    "name": "CONSENSUSSUBMITMESSAGE",
+    "result": "SUCCESS",
+    "charged_tx_fee_tinybars": 338303,
+    "charged_tx_fee_hbar": 0.00338303,
+    "max_fee_tinybars": "2000000",
+    "consensus_timestamp": "1796569699.074504104",
+    "entity_id": "0.0.10979578",
+    "payer": "0.0.10979573",
+    "nonce": 0,
+    "scheduled": false
+   }
+  ],
+  "drill": [
+   {
+    "name": "CONSENSUSSUBMITMESSAGE",
+    "result": "SUCCESS",
+    "charged_tx_fee_tinybars": 338303,
+    "charged_tx_fee_hbar": 0.00338303,
+    "max_fee_tinybars": "2000000",
+    "consensus_timestamp": "1796569749.865974104",
+    "entity_id": "0.0.10979578",
+    "payer": "0.0.10979573",
+    "nonce": 0,
+    "scheduled": false
+   }
+  ]
+ },
+ "machine": "assembled by sysadmin 🫡, a machine of the Open Source Orchestra ʻohana, from the CLI's own JSON outputs"
+}
