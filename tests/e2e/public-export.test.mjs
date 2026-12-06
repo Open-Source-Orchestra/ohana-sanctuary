@@ -34,7 +34,10 @@ describe('public export (the gate that stands between the private repository and
   before(() => { S.base = tmp(null, 'ohana-export-'); });
   after(() => { rmSync(S.base, { recursive: true, force: true }); });
 
-  it('E1 · the REAL repository exports clean: no finding; the briefs, the integration table and the denylist are left out; the manifest hashes the file list; no private origin survives', () => {
+  // E1 reads the PRIVATE original (the left-out files are present, there is no git remote). Inside a public export — or a clone of it — the export's own
+  // PUBLIC-EXPORT-MANIFEST.json sits at the root and the left-out files are gone by design, so E1 is skipped there and says why; E2–E7 still run.
+  const IN_PUBLIC_EXPORT = existsSync(join(REPO, 'PUBLIC-EXPORT-MANIFEST.json'));
+  it('E1 · the REAL repository exports clean: no finding; the briefs, the integration table and the denylist are left out; the manifest hashes the file list; no private origin survives', { skip: IN_PUBLIC_EXPORT && 'inside a public export: E1 checks the private original (left-out files present, no remote) — see PUBLIC-EXPORT-MANIFEST.json' }, () => {
     const out = join(S.base, 'real');
     const before = { head: gitIn(REPO, 'rev-parse', 'HEAD').trim(), remotes: gitIn(REPO, 'remote', '-v'), branches: gitIn(REPO, 'branch', '-a') };
     const r = buildExport({ root: REPO, out });
