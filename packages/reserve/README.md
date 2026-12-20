@@ -130,10 +130,11 @@ Skills are `skills/<name>/skill.json` (`"spec": "ohana-skill/0.1"`; `kind` `temp
 | L6 honest status | `active` after probes; verified time only from a restore drill; labels; no forbidden claims in any string | `lifecycle-*`, `drill-kinds`, `lint` |
 | L7 machines say so | the Reserve appends the marker to every reply, refusals included | `lifecycle-policy`, `injection` |
 | L11 visitor text is data | brain never writes for a visitor; delimited data block; effects whitelist | `brain`, `injection` (59 shared lines + 18 own, all three runtimes) |
-| L13 any model, any server | one conformance suite over 3 runtimes × 3 storages (`fs` · `mem` · `filecoin` against a fake Synapse client) | `conformance` |
+| L13 any model, any server | one conformance suite over 3 runtimes × 4 storages (`fs` · `mem` · `filecoin` against a fake Synapse client · `thirds` over in-memory thirds) | `conformance` |
 | L14 lineage is sacred | `fork.json` append-only check at every rest | `lifecycle-growth` |
 | L18 synthetic until blessed | every agent in a test is invented in code; a guard greps for real data | `lint` |
 | L21 forks pay themselves | no wallet or ENS name anywhere in the package | `lint` |
+| L25 memory in thirds | the `thirds` composite: one vote per third however many members, bytes only from a quorum (or the anchor's tiebreak), DISPUTED never returned or repaired, no delete | `thirds`, `thirds-vectors`, `conformance`, `tests/laws/memory-in-thirds` |
 
 ## Tests
 
