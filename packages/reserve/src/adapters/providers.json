@@ -68,21 +68,26 @@
     },
     {
       "kind": "fileverse",
-      "display": "Fileverse (an agent portal: IPFS pin + on-chain registry, via the owner's @fileverse/agents client)",
+      "display": "Fileverse (an agent portal: a public IPFS pin in the owner's Pinata account + a public Portal contract record, via the owner's @fileverse/agents Agent)",
       "class": "public-network",
-      "auth": "the owner's own Agent instance from @fileverse/agents (viem account + Pimlico key + Pinata storage provider), injected as `client`; the kit imports nothing",
+      "auth": "the owner's own Agent from @fileverse/agents (an EOA key as the Safe owner + a Pimlico API key + PinataStorageProvider({ pinataJWT, pinataGateway })), injected as `client` after the owner's setupStorage(); plus the owner's gateway origin; the kit imports nothing",
       "driver": "drivers/fileverse.mjs",
       "factory": "createFileverseDriver",
       "fake": "helpers/fake-fileverse.mjs",
       "fake_factory": "startFakeFileverse",
-      "max_object_bytes": 1048576,
-      "write_once": "yes in practice — create() makes a new file id each time; update()/delete() exist on the SDK and are never called",
+      "max_object_bytes": 67108864,
+      "write_once": "yes — create() makes a new file id each time; update()/delete()/unpin() exist on the SDK and are never called; a re-pointed record reads as integrity",
       "docs": [
-        { "url": "https://github.com/fileverse/agents/blob/main/README.md", "read": "2026-12-20", "what": "Agent({ chain, viemAccount, pimlicoAPIKey, storageProvider }), setupStorage(namespace), create(content) → { fileId }, getFile(fileId); gnosis | sepolia; 'We don't support encryption of files yet'" },
-        { "url": "https://registry.npmjs.org/@fileverse/agents/latest", "read": "2026-12-20", "what": "@fileverse/agents 2.0.1, MIT; depends on pinata-web3, viem, permissionless" },
-        { "url": "https://www.npmjs.com/package/@fileverse/api", "read": "2026-12-20", "what": "@fileverse/api 1.0.10 is a self-hosted dDocs API server (encrypted markdown documents), not a byte store — not used" }
+        { "url": "https://github.com/fileverse/agents", "read": "2026-12-20", "what": "SDK source agent/index.js + storage/index.js: Agent({ chain, viemAccount, pimlicoAPIKey, storageProvider }), setupStorage(namespace) → portalAddress, create(output) → { hash, fileId: bigint, portalAddress } (two Pinata uploads + one sponsored UserOperation, FileType PUBLIC), getFile(fileId) → { portal, namespace, metadataIpfsHash, contentIpfsHash } (a contract read, no bytes); PinataStorageProvider({ pinataJWT, pinataGateway }); 'We don't support encryption of files yet'" },
+        { "url": "https://registry.npmjs.org/@fileverse%2Fagents", "read": "2026-12-20", "what": "@fileverse/agents 2.0.1 (17 Mar 2025), MIT in package.json; depends on pinata-web3 (deprecated), viem, permissionless" },
+        { "url": "https://docs.pinata.cloud/files/private-ipfs", "read": "2026-12-20", "what": "anything pinned to public IPFS can be read by anyone holding the CID" },
+        { "url": "https://docs.pinata.cloud/gateways/retrieving-files", "read": "2026-12-20", "what": "retrieval: https://<gateway>/ipfs/<cid>" },
+        { "url": "https://docs.pinata.cloud/files/uploading-files", "read": "2026-12-20", "what": "CIDv1 default, raw leaves, 256 KiB chunks — a file ≤ 256 KiB is one raw block" },
+        { "url": "https://pinata.cloud/pricing", "read": "2026-12-20", "what": "Free: 1 GB storage, 10 GB bandwidth/mo, 500 files; largest file 1 GB; billed monthly above" },
+        { "url": "https://docs.pimlico.io/guides/pricing", "read": "2026-12-20", "what": "Free plan = testnets only (Sepolia); mainnets (Gnosis) need pay-as-you-go with a card — why gnosis is behind the double lock" },
+        { "url": "https://www.npmjs.com/package/@fileverse/api", "read": "2026-12-20", "what": "@fileverse/api 1.0.10 is a local server for end-to-end-encrypted markdown dDocs — document-shaped, not a byte store; not used" }
       ],
-      "notes": "A file created through the Agents SDK is pinned to IPFS through the owner's Pinata account and registered on a public portal contract: anyone holding the CID or reading the chain can fetch it. So exposure is public-network and the gate also needs artist_choice: public. The content is the ciphertext as base64 in a small text envelope (the SDK takes a string). The max size is this kit's own cap for a pinned text file, not a documented SDK limit."
+      "notes": "Fileverse has no documented third-party byte-store API. Through the Agents SDK a file is pinned to PUBLIC IPFS by the owner's Pinata account and recorded as FileType PUBLIC on a Portal contract (Sepolia default, Gnosis mainnet): anyone reading the chain can enumerate the CID, and an unpin or an on-chain 'deleted' does not un-copy what others fetched — an irrevocable public copy, like Swarm. So exposure is public-network, the gate also needs artist_choice: public, and the consent names the chain and the portal. put = create(bytes) + getFile → ref <portal>/<fileId>/<cid>; get = getFile + ONE GET of /ipfs/<cid> on the owner's gateway origin. gnosis only with allowMainnet + OHANA_MAINNET=1 (a sponsored UserOperation is billed). The 64 MiB cap is this kit's (the packet's recommendation), not an SDK number."
     }
   ]
 }

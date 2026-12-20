@@ -11,8 +11,10 @@
 //     { "s3":        { "endpoint": "https://…", "region": "us-east-1", "bucket": "…", "accessKeyId": "…", "secretAccessKey": "…", "sessionToken": "…"?, "virtualHost": false?, "writeOnce": true? },
 //       "gdrive":    { "folderId": "…", "accessToken": "ya29.…" }                    ← a CURRENT access token you minted with your own OAuth client (scope drive.file); it expires in an hour
 //       "notion":    { "parentPageId": "…", "token": "ntn_…" }                          ← your internal integration's token; the page must be shared with the connection
-//       "fileverse": { "chain": "gnosis"|"sepolia", "namespace": "…", "sdkDir": "/abs/dir with node_modules/@fileverse/agents", "walletKeyFile": "/abs/0600 file holding 0x + 64 hex", "pimlicoApiKey": "…", "pinataJwt": "…", "pinataGateway": "…" } }
+//       "fileverse": { "chain": "sepolia"|"gnosis", "namespace": "…", "sdkDir": "/abs/dir with node_modules/@fileverse/agents", "walletKeyFile": "/abs/0600 file holding 0x + 64 hex", "pimlicoApiKey": "…", "pinataJwt": "…", "pinataGateway": "<name>.mypinata.cloud" } }
 //   The Fileverse wallet key is NOT in the config: it sits in its own 0600 file named by walletKeyFile (the filecoin-live pattern, law L2); a wallet made only for this, never a main wallet.
+//   Fileverse is sepolia by default; gnosis (mainnet: a sponsored UserOperation billed to your Pimlico pay-as-you-go plan) needs `--i-mean-mainnet` AND OHANA_MAINNET=1 (laws L16/L19).
+//   setupStorage() writes the portal's secrets in plaintext to ./creds/ in the CURRENT directory — run this tool from a scratch folder you own, never from the repository.
 //
 //   What it does: 1. reads the config (refuses a loose mode, a link, a missing provider); 2. builds the driver exactly as the Reserve would and prints describe() (no secret in it);
 //   3. --check-only stops here (gdrive/notion/s3: one authenticated LIST of the account, read-only); 4. else it puts ONE synthetic object (random bytes, ciphertext-shaped, no memory
@@ -35,7 +37,7 @@ import { cidOfBytes } from '../packages/reserve/src/cid.mjs';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PROVIDERS = ['s3', 'gdrive', 'notion', 'fileverse'];
 const SECRET_FLAG = /^--?(?:key|private-key|privatekey|api-key|apikey|secret|seed|mnemonic|passphrase|password|token|access-key|jwt)(?:=|$)/i;
-export const USAGE = 'usage: OHANA_LIVE=1 OHANA_CLOUD_CONFIG=<abs 0600 json> node tools/cloud-live.mjs <s3|gdrive|notion|fileverse> [--check-only] [--fixtures DIR]';
+export const USAGE = 'usage: OHANA_LIVE=1 OHANA_CLOUD_CONFIG=<abs 0600 json> node tools/cloud-live.mjs <s3|gdrive|notion|fileverse> [--check-only] [--fixtures DIR] [--i-mean-mainnet  (fileverse on gnosis; also OHANA_MAINNET=1)]';
 class LiveError extends Error { constructor(exit, message) { super(message); this.exit = exit; } }
 const out = (s) => process.stdout.write(s + '\n');
 
@@ -63,7 +65,7 @@ export function readWalletKey(path) {
 }
 
 /** build the driver for a provider from its config block (the only place a credential is read) */
-export async function buildDriver(provider, c) {
+export async function buildDriver(provider, c, { env = {}, meanMainnet = false } = {}) {
   if (provider === 's3') return createS3Driver({ endpoint: c.endpoint, region: c.region ?? 'us-east-1', bucket: c.bucket, credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey, ...(c.sessionToken ? { sessionToken: c.sessionToken } : {}) }, virtualHost: c.virtualHost === true, writeOnce: c.writeOnce !== false });
   if (provider === 'gdrive') return createGDriveDriver({ folderId: c.folderId, tokenProvider: async () => c.accessToken });
   if (provider === 'notion') return createNotionDriver({ parentPageId: c.parentPageId, tokenProvider: async () => c.token });
@@ -73,13 +75,17 @@ export async function buildDriver(provider, c) {
     const agents = await import(pathToFileURL(join(c.sdkDir, 'node_modules', '@fileverse', 'agents', 'index.js')).href);
     const storage = await import(pathToFileURL(join(c.sdkDir, 'node_modules', '@fileverse', 'agents', 'storage', 'index.js')).href).catch(() => agents);
     const viem = await import(pathToFileURL(join(c.sdkDir, 'node_modules', 'viem', 'accounts', 'index.js')).href).catch(() => import(pathToFileURL(join(c.sdkDir, 'node_modules', 'viem', '_esm', 'accounts', 'index.js')).href));
-    const storageProvider = new storage.PinataStorageProvider({ jwt: c.pinataJwt, gateway: c.pinataGateway });
+    const chain = c.chain ?? 'sepolia';
+    if (chain === 'gnosis' && !meanMainnet) throw new LiveError(3, 'refused: fileverse on gnosis is a mainnet write (a sponsored UserOperation billed to your Pimlico plan) — add --i-mean-mainnet and OHANA_MAINNET=1 (laws L16/L19); sepolia is the default');
+    // PinataStorageProvider takes { pinataJWT, pinataGateway } — the SDK SOURCE's names (its README's { jwt, gateway } throws), FILEVERSE-FACTS 20 Dec 2026
+    const storageProvider = new storage.PinataStorageProvider({ pinataJWT: c.pinataJwt, pinataGateway: c.pinataGateway });
     // the owner's wallet key for the Agents SDK's Safe account: its own 0600 file (law L2), read here and handed to viem once; it signs the owner's own portal
     // operations through Pimlico's paymaster and moves nobody else's funds — no transfer, no allowance, no balance is kept (law L1)
     const key = readWalletKey(c.walletKeyFile);
-    const agent = new agents.Agent({ chain: c.chain, viemAccount: viem.privateKeyToAccount(key), pimlicoAPIKey: c.pimlicoApiKey, storageProvider });
-    await agent.setupStorage(c.namespace); // the README's first step: generates keys / deploys or pulls the portal (writes creds/<namespace>.json in the CURRENT directory — run from a scratch folder you own)
-    return createFileverseDriver({ client: agent, chain: c.chain, namespace: c.namespace });
+    const agent = new agents.Agent({ chain, viemAccount: viem.privateKeyToAccount(key), pimlicoAPIKey: c.pimlicoApiKey, storageProvider });
+    const portalAddress = await agent.setupStorage(c.namespace); // deploys or loads the portal; writes creds/<namespace>-<chain>.json in the CURRENT directory (run from a scratch folder you own)
+    const gatewayBase = /^https?:\/\//.test(String(c.pinataGateway)) ? c.pinataGateway : `https://${c.pinataGateway}`;
+    return createFileverseDriver({ client: agent, gatewayBase, portalAddress, chain, namespace: c.namespace, allowMainnet: meanMainnet, env });
   }
   throw new LiveError(2, USAGE);
 }
@@ -96,7 +102,9 @@ export async function main(argv, env) {
   const fixtures = fx >= 0 ? argv[fx + 1] : join(REPO, 'packages', 'reserve', 'test', 'fixtures');
   if (fx >= 0 && (!fixtures || !isAbsolute(fixtures))) throw new LiveError(2, '--fixtures takes an absolute directory');
 
-  const driver = await buildDriver(provider, c);
+  const meanMainnet = argv.includes('--i-mean-mainnet');
+  if (meanMainnet && env.OHANA_MAINNET !== '1') throw new LiveError(3, 'refused: --i-mean-mainnet also needs OHANA_MAINNET=1 in the environment (the double lock, laws L16/L19)');
+  const driver = await buildDriver(provider, c, { env, meanMainnet });
   out(`driver: ${JSON.stringify(driver.describe())}`);
   out(`place: ${driver.kind}:${driver.place()} · exposure: ${driver.exposure}${driver.exposure === 'public-network' ? ' — a PUBLIC pin: anyone with the id can read what goes there' : ''}`);
   if (typeof driver.listObjects === 'function') {
