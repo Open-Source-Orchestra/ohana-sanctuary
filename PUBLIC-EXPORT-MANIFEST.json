@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "f18e27e4bcf67f8a2669db0ff4166613e3e088be",
+    "head": "cd9d5de4620f8b86dc7702b95ef8b01d7361c0cc",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 1143,
-    "list_sha256": "03ebfe4f28b75fd2e0bb40ba494f4f0c89ebad21470be269ed7f8fcd5cb299d4"
+    "count": 1149,
+    "list_sha256": "dcd688d547d2d7935b4a287f9fa2c93c2864adc10a71854dcae9bc510515dc33"
   },
   "left_out": {
     "count": 4,
@@ -39,9 +39,9 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 1097,
+    "text_files": 1103,
     "binary_files": 46,
-    "findings": 9,
+    "findings": 11,
     "excused_by_allowlist": 193,
     "stale_allowlist_entries": 0
   },
@@ -51,6 +51,16 @@
       {
         "file": "docs/SPEC-NOTES.md",
         "line": 156,
+        "rule": "private-path"
+      },
+      {
+        "file": "docs/SPEC-NOTES.md",
+        "line": 160,
+        "rule": "private-path"
+      },
+      {
+        "file": "docs/STATUS.md",
+        "line": 38,
         "rule": "private-path"
       }
     ],

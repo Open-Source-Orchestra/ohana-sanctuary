@@ -56,6 +56,7 @@ export { createS3Driver, signV4, S3_MAX_PUT_BYTES } from './adapters/drivers/s3.
 export { createGDriveDriver, GDRIVE_MULTIPART_MAX_BYTES, GDRIVE_SCOPE } from './adapters/drivers/gdrive.mjs';
 export { createNotionDriver, NOTION_VERSION, NOTION_MAX_BYTES } from './adapters/drivers/notion.mjs';
 export { createFileverseDriver, FILEVERSE_CHAINS, FILEVERSE_MAX_BYTES } from './adapters/drivers/fileverse.mjs';
+export { createThirdsStorage, verdictOf, thirdAnswer, THIRDS_SPEC, READ_ORDER, VERDICTS } from './adapters/storage-thirds.mjs';
 export { createLocalRuntime } from './adapters/runtime-local.mjs';
 export { createOpenAIRuntime } from './adapters/runtime-openai.mjs';
 export { createTaurusRuntime, beaconLine, taurusLabel, BEACON_PREFIX } from './runtimes/taurus.mjs';

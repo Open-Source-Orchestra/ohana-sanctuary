@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // Spec §8 — "every runtime/storage adapter must pass": the SAME suite runs against three runtime adapters (local brain · openai-compatible against a
-// mock server · taurus against a fake Taurus agent API) and four storage adapters (filesystem · in-memory · filecoin against a fake Synapse client, behind its
-// owner-signed consent gate, beside an in-memory copy · s3 — the object storage adapter on the s3 driver against a fake S3 that verifies SigV4, behind the cloud
-// consent gate, beside an in-memory copy). Law L13: any model, any server. (Restart safety is in crash.test.mjs.)
+// mock server · taurus against a fake Taurus agent API) and five storage adapters (filesystem · in-memory · filecoin against a fake Synapse client, behind its
+// owner-signed consent gate, beside an in-memory copy · thirds: the memory-in-thirds composite over home ×2 + swarm + filecoin in-memory thirds, law L25 · s3 — the
+// object storage adapter on the s3 driver against a fake S3 that verifies SigV4, behind the cloud consent gate, beside an in-memory copy). Law L13: any model, any
+// server. (Restart safety is in crash.test.mjs.)
+// The `thirds` column proves ONE thing: a thirds adapter whose thirds AGREE behaves like any single adapter under the Reserve — the damage helpers below hurt every
+// member of every third identically, so no disagreement, quorum, anchor or repair is exercised here. Disagreement is thirds.test.mjs's job (and law L25's).
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
@@ -12,6 +15,7 @@ import { createCountingStorage, createMemStorage, createFsStorage, verifyReceipt
 import { createFilecoinStorage, signFilecoinConsent } from '../src/adapters/storage-filecoin.mjs';
 import { createObjectStorage, signCloudConsent } from '../src/adapters/storage-object.mjs';
 import { createS3Driver } from '../src/adapters/drivers/s3.mjs';
+import { createThirdsStorage } from '../src/adapters/storage-thirds.mjs';
 import { startFakeSynapse } from './helpers/fake-synapse.mjs';
 import { startFakeS3 } from './helpers/fake-s3.mjs';
 import { objectBase } from '../src/copies.mjs';
@@ -34,8 +38,9 @@ async function build(rtKind, stKind, extra = {}) {
   let s3driver = null;
   const storageOverride = stKind === 'mem' ? () => [createCountingStorage(createMemStorage({ id: 'mem-copy-alpha-7f3' })), createMemStorage({ id: 'mem-copy-beta-9c1' })]
     : stKind === 'filecoin' ? () => [createCountingStorage(createFilecoinStorage({ client: synapse.client, gate })), createMemStorage({ id: 'mem-beside-filecoin-2c4' })]
-      : stKind === 's3' ? () => { s3driver = createS3Driver({ endpoint: s3.url, bucket: s3.bucket, region: s3.region, credentials: S3_KEY }); return [createCountingStorage(createObjectStorage({ driver: s3driver, gate })), createMemStorage({ id: 'mem-beside-s3-5e8' })]; }
-        : (s) => [createCountingStorage(s[0]), s[1]];
+      : stKind === 'thirds' ? () => [createCountingStorage(createThirdsStorage({ thirds: { home: [createMemStorage({ id: 'thirds-home-pg-1' }), createMemStorage({ id: 'thirds-home-pg-2' })], swarm: createMemStorage({ id: 'thirds-swarm' }), filecoin: createMemStorage({ id: 'thirds-filecoin' }) } })), createMemStorage({ id: 'mem-beside-thirds-5e1' })]
+        : stKind === 's3' ? () => { s3driver = createS3Driver({ endpoint: s3.url, bucket: s3.bucket, region: s3.region, credentials: S3_KEY }); return [createCountingStorage(createObjectStorage({ driver: s3driver, gate })), createMemStorage({ id: 'mem-beside-s3-5e8' })]; }
+          : (s) => [createCountingStorage(s[0]), s[1]];
   const w = await makeWorld({ plainKeys: true, openai: rtKind === 'openai', openaiOptions: FREE, taurus: rtKind === 'taurus', taurusOptions: FREE_TAURUS, storageOverride, ...extra, agent: { runtime: rtKind, ...(extra.agent ?? {}) } });
   if (synapse) { gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signFilecoinConsent({ agentRef: w.ref, chain: 'calibration', ownerKeys: w.bundle.owner }); w.synapse = synapse; }
   if (s3) { gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signCloudConsent({ agentRef: w.ref, provider: 's3', account: s3driver.place(), ownerKeys: w.bundle.owner }); w.s3 = s3; }
@@ -48,12 +53,14 @@ const headBase = (w) => { const e = w.reserve.get('aria'); return objectBase(e.a
 // storage-agnostic damage helpers (work on the files of a copy, whatever the adapter: fs files, mem entries, or the pieces a fake Filecoin service holds)
 async function chunkPaths(w, i) { const base = headBase(w); return (await w.storage[i].list(base)).filter((p) => p.includes('/chunks/')); }
 const innerOf = (w, i) => w.storage[i].inner ?? w.storage[i];
+const thirdsMembers = (inner) => inner._thirds.flatMap((t) => t.members);
 async function flipChunks(w, i) {
   for (const p of await chunkPaths(w, i)) {
     const inner = innerOf(w, i);
     const raw = inner._files ?? null;
     if (inner.kind === 'filecoin') w.synapse.flip(inner.index[p].pieceCid);
     else if (inner.kind === 's3') w.s3.flip(inner.index[p].ref);
+    else if (inner.kind === 'thirds') { for (const m of thirdsMembers(inner)) { const f = m._files; if (f.has(p)) { const b = Buffer.from(f.get(p)); b[b.length >> 1] ^= 1; f.set(p, b); } } }
     else if (raw) { const b = Buffer.from(raw.get(p)); b[b.length >> 1] ^= 1; raw.set(p, b); } else {
       const root = w.storageRoots[i]; const b = await readFile(join(root, p)); b[b.length >> 1] ^= 1; await writeFile(join(root, p), b);
     }
@@ -62,7 +69,7 @@ async function flipChunks(w, i) {
 async function dropCopy(w, i) {
   const base = headBase(w);
   const inner = innerOf(w, i);
-  if (inner.kind === 'filecoin') { for (const p of await inner.list(base)) w.synapse.drop(inner.index[p].pieceCid); } else if (inner.kind === 's3') { for (const p of await inner.list(base)) w.s3.drop(inner.index[p].ref); } else if (inner._files) { const raw = inner._files; for (const p of [...raw.keys()]) if (p.startsWith(base)) raw.delete(p); } else {
+  if (inner.kind === 'filecoin') { for (const p of await inner.list(base)) w.synapse.drop(inner.index[p].pieceCid); } else if (inner.kind === 'thirds') { for (const m of thirdsMembers(inner)) for (const p of [...m._files.keys()]) if (p.startsWith(base)) m._files.delete(p); } else if (inner.kind === 's3') { for (const p of await inner.list(base)) w.s3.drop(inner.index[p].ref); } else if (inner._files) { const raw = inner._files; for (const p of [...raw.keys()]) if (p.startsWith(base)) raw.delete(p); } else {
     const { rm } = await import('node:fs/promises'); await rm(join(w.storageRoots[i], base), { recursive: true });
   }
 }
@@ -73,7 +80,7 @@ const lastSystem = (w) => (w.kind.rtKind === 'taurus' ? w.fake.requests.at(-1).b
 const remoteCalls = (w) => (w.kind.rtKind === 'taurus' ? w.fake : w.mock).requests.length;
 
 for (const rtKind of ['local', 'openai', 'taurus']) {
-  for (const stKind of ['fs', 'mem', 'filecoin', 's3']) {
+  for (const stKind of ['fs', 'mem', 'filecoin', 'thirds', 's3']) {
     describe(`conformance · runtime=${rtKind} · storage=${stKind}`, () => {
       test('rest → wake round trip at core, project and full: the right files come back and the agent can show it', async () => {
         const w = await build(rtKind, stKind);

@@ -56,7 +56,7 @@ const storage = [createFsStorage({ root }), createObjectStorage({ driver: s3, ga
 const reserve = createReserve({ dir, ownerKeys, refKey, runtimes, storage, tmpDir });
 // after every rest: persist each adapter's `index` as JSON (a private file next to the registry)
 ```
-The §8 conformance matrix now runs 3 runtimes × `fs` · `mem` · `filecoin` · `s3` (the object adapter on the s3 driver against the fake S3, behind the cloud gate, beside a mem copy). The Door Kit's configuration does not yet accept `adapter: "s3" | "gdrive" | …` — **designed, not built**.
+The §8 conformance matrix now runs 3 runtimes × `fs` · `mem` · `filecoin` · `thirds` · `s3` (the object adapter on the s3 driver against the fake S3, behind the cloud gate, beside a mem copy; `thirds` is the memory-in-thirds composite of lane `thirds`, merged the same night). The Door Kit's configuration does not yet accept `adapter: "s3" | "gdrive" | …` — **designed, not built**.
 
 ## 5 · The live check — his hands, not run
 
@@ -79,4 +79,4 @@ The object stays in the account afterwards: the kit has no delete. Remove it by 
 
 ## 7 · Not built (yet), said once
 
-Drive resumable upload (objects > 5 MB) · Notion File Upload path (documented why not) · Door Kit configuration for cloud adapters · a `proof()` for any of these (there is no deal to report runway on; a drill's proof is the object's presence) · any live call · the thirds composite that would count every cloud adapter as ONE vote (the sibling lane `thirds`).
+Drive resumable upload (objects > 5 MB) · Notion File Upload path (documented why not) · Door Kit configuration for cloud adapters · a `proof()` for any of these (there is no deal to report runway on; a drill's proof is the object's presence) · any live call · wiring these cloud adapters as `home` members of the thirds composite (`storage-thirds.mjs` is on main now — lane `thirds`, 20 Dec; the composite takes any storage adapter as a member, so the wiring is the owner's script's line, designed and not yet shown in a test).
