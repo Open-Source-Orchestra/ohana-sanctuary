@@ -51,6 +51,7 @@ export { createSwarmStorage, signConsent, checkConsent, consentCanonical, descri
 export { cidOfBytes, cidFromSha256Hex, parseCidV1Raw, humanCid, base32Encode, base32Decode } from './cid.mjs';
 export { createFilecoinStorage, signFilecoinConsent, checkFilecoinConsent, filecoinConsentCanonical, assertFilecoinNetwork, describeFilecoinCopies, FILECOIN_CONSENT_SPEC, FILECOIN_CONSENT_SCOPE, FILECOIN_NETWORKS, MIN_UPLOAD_SIZE, MAX_UPLOAD_SIZE } from './adapters/storage-filecoin.mjs';
 export { parsePieceCidV2, pieceCidClaimsSize } from './piece-cid.mjs';
+export { createThirdsStorage, verdictOf, thirdAnswer, THIRDS_SPEC, READ_ORDER, VERDICTS } from './adapters/storage-thirds.mjs';
 export { createLocalRuntime } from './adapters/runtime-local.mjs';
 export { createOpenAIRuntime } from './adapters/runtime-openai.mjs';
 export { createTaurusRuntime, beaconLine, taurusLabel, BEACON_PREFIX } from './runtimes/taurus.mjs';
