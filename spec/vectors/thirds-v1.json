@@ -54,6 +54,12 @@
     { "id": "v19", "title": "the default quorum 2 with ONE third (home ×2 alone): one copy is below quorum → LOST — replicas in one house are one vote", "members": { "home": ["A", "A"] }, "third_answers": { "home": "A" }, "hashes": { "home": "A" },
       "expect": { "verdict": "LOST", "canonical": null, "by": null, "agreeing": [], "minority": ["home"], "missing": [], "reason": "below_quorum" } },
     { "id": "v20", "title": "3/3 agree and the anchor (looked up anyway) agrees → CANONICAL_3", "hashes": { "home": "A", "swarm": "A", "filecoin": "A" }, "anchoredHash": "A",
-      "expect": { "verdict": "CANONICAL_3", "canonical": "A", "by": "quorum", "agreeing": ["home", "swarm", "filecoin"], "minority": [], "missing": [] } }
+      "expect": { "verdict": "CANONICAL_3", "canonical": "A", "by": "quorum", "agreeing": ["home", "swarm", "filecoin"], "minority": [], "missing": [] } },
+    { "id": "v21", "title": "honest home vs two public thirds agreeing on OTHER bytes, NO anchor → CANONICAL_2_REPAIRING for the public pair — the KNOWN LIMIT of a house without a witness (the adapter follows the quorum and says so; wire the anchor)", "hashes": { "home": "A", "swarm": "B", "filecoin": "B" },
+      "expect": { "verdict": "CANONICAL_2_REPAIRING", "canonical": "B", "by": "quorum", "agreeing": ["swarm", "filecoin"], "minority": ["home"], "missing": [] } },
+    { "id": "v22", "title": "honest home vs two public thirds agreeing on OTHER bytes, the anchor names HOME → DISPUTED (quorum_contradicts_anchor): the witness outside the house outranks a quorum it contradicts (PAʻA review THIRDS-1, 20 Dec 2026)", "hashes": { "home": "A", "swarm": "B", "filecoin": "B" }, "anchoredHash": "A",
+      "expect": { "verdict": "DISPUTED", "canonical": null, "by": null, "agreeing": ["swarm", "filecoin"], "minority": ["home"], "missing": [], "reason": "quorum_contradicts_anchor" } },
+    { "id": "v23", "title": "2/3 agree and the anchor (looked up) names the QUORUM → CANONICAL_2_REPAIRING: the quorum stands, the minority is repaired", "hashes": { "home": "A", "swarm": "B", "filecoin": "B" }, "anchoredHash": "B",
+      "expect": { "verdict": "CANONICAL_2_REPAIRING", "canonical": "B", "by": "quorum", "agreeing": ["swarm", "filecoin"], "minority": ["home"], "missing": [] } }
   ]
 }

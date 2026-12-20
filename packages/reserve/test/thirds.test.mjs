@@ -6,14 +6,19 @@
 // `integrity`, repair refuses, nothing changes · drop one → repaired from the majority · 1-1-1 + anchor → the anchored copy is canonical · home ×3 with one bad member
 // still votes with its majority · home ×2 split → abstains · home ×2 alone = one place, no quorum · union has/list, listDetailed names an unavailable third · uri · proof ·
 // paths checked before any member is asked · no delete · the whole Reserve resting onto a thirds adapter (every object CANONICAL_3).
+// PAʻA's review fixes (20 Dec 2026, THIRDS-1…5): an anchored minority against an unanchored quorum is DISPUTED on verify, repair AND get (two evil public thirds
+// never rewrite an honest home) · member answers are copied before hashing (a mutating member changes nothing) · listed paths are re-validated and scoped (rejected
+// counted, never thrown; agent-y untouched by agent-x's repair) · LOST is `unavailable`, DISPUTED is `integrity` (copies.mjs: missing vs tampered) · check(): two
+// thirds over one place are refused · the put report carries error classes, never member messages.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createThirdsStorage, verdictOf, thirdAnswer, READ_ORDER, VERDICTS } from '../src/adapters/storage-thirds.mjs';
-import { createMemStorage, createCountingStorage } from '../src/index.mjs';
+import { createMemStorage, createCountingStorage, createFsStorage } from '../src/index.mjs';
 import { ReserveError, sha256Hex } from '../src/util.mjs';
 import { objectBase } from '../src/copies.mjs';
+import { join } from 'node:path';
 import { closeWorld, makeWorld, wakeA } from './helpers/world.mjs';
-import { cleanupAfterAll } from './helpers/tmp.mjs';
+import { cleanupAfterAll, makeTmp } from './helpers/tmp.mjs';
 
 cleanupAfterAll();
 const worlds = [];
@@ -123,7 +128,10 @@ describe('thirds · write-all and the read order', () => {
     const t = createThirdsStorage({ thirds: { home: [home], swarm: down(swarm, ['put']), filecoin } });
     const r = await t.put(P, HELLO);
     assert.equal(r.accepted, 2);
-    assert.equal(r.thirds.swarm.ok, false); assert.equal(r.thirds.swarm.class, 'offline'); assert.match(r.thirds.swarm.message, /unreachable/);
+    assert.equal(r.thirds.swarm.ok, false); assert.equal(r.thirds.swarm.class, 'offline');
+    assert.equal(r.thirds.swarm.message, undefined, 'the raw member message never reaches the report (class + member name only)');
+    assert.deepEqual(r.thirds.swarm.members, [{ name: 'swarm', ok: false, class: 'offline' }]);
+    assert.equal(JSON.stringify(r).includes('unreachable'), false, 'no provider words anywhere in the report');
     assert.equal(r.thirds.home.ok, true); assert.equal(r.thirds.filecoin.ok, true);
     assert.equal((await t.get(P)).toString(), HELLO.toString());
     const v = await t.verify('capsules');
@@ -139,12 +147,12 @@ describe('thirds · write-all and the read order', () => {
     assert.deepEqual(home.puts(), [P], 'the home copy was written and the report says so');
   });
 
-  test('a single copy with no quorum and no anchor is LOST: get refuses `integrity` rather than vouch for it; has() still says the object exists', async () => {
+  test('a single copy with no quorum and no anchor is LOST: get refuses `unavailable` (an outage, not a tamper verdict) rather than vouch for it; has() still says the object exists', async () => {
     const home = mem('home-db'); const swarm = mem('swarm'); const filecoin = mem('filecoin');
     const t = createThirdsStorage({ thirds: { home: [home], swarm: down(swarm, ['put']), filecoin: down(filecoin, ['put']) } });
     await rejects(t.put(P, HELLO));
     const e = await rejects(t.get(P));
-    assert.equal(e.code, 'integrity'); assert.match(e.message, /^lost:/); assert.equal(e.details.verdict.reason, 'below_quorum');
+    assert.equal(e.code, 'unavailable'); assert.match(e.message, /^lost:/); assert.equal(e.details.verdict.verdict, 'LOST'); assert.equal(e.details.verdict.reason, 'below_quorum');
     assert.equal(await t.has(P), true);
     const t2 = createThirdsStorage({ thirds: { home: [home], swarm, filecoin }, anchored: async (h) => h === hex(HELLO) });
     assert.equal((await t2.get(P)).toString(), HELLO.toString(), 'the anchor vouches for the one surviving copy');
@@ -189,13 +197,48 @@ describe('thirds · verify and repair (Layer B — TRUTH)', () => {
     assert.deepEqual([home.puts().length, swarm.puts().length, filecoin.puts().length], [1, 1, 1], 'no member was written again');
   });
 
-  test('corrupt two thirds the SAME way → they outvote the honest home: the adapter follows the quorum (and says so); a contradicting anchor turns that into DISPUTED', async () => {
+  test('corrupt two thirds the SAME way, NO anchor → they outvote the honest home: the adapter follows the quorum and says so (the stated limit of a house without a witness)', async () => {
     const { t, swarm, filecoin } = three();
     await t.put(P, HELLO);
     corrupt(swarm, P, 'same-evil'); corrupt(filecoin, P, 'same-evil');
     const v = await t.verify('capsules');
-    assert.equal(v.objects[0].verdict, 'CANONICAL_2_REPAIRING'); assert.deepEqual(v.objects[0].minority, ['home']);
+    assert.equal(v.objects[0].verdict, 'CANONICAL_2_REPAIRING'); assert.deepEqual(v.objects[0].minority, ['home']); assert.equal(v.objects[0].canonical, hex(Buffer.from('same-evil')));
     assert.equal(verdictOf({ hashes: { home: hex(HELLO), swarm: hex(Buffer.from('same-evil')), filecoin: hex(Buffer.from('same-evil')) }, anchoredHash: hex(HELLO) }).verdict, 'DISPUTED', 'the pure verdict with the anchor on the minority is DISPUTED (quorum_contradicts_anchor)');
+  });
+
+  test('THIRDS-1 · two public thirds agreeing on EVIL against an honest home, the ANCHOR naming home → the adapter itself says DISPUTED (quorum_contradicts_anchor): get throws integrity, repair refuses, home keeps its bytes', async () => {
+    // PAʻA's repro R3 (review 20 Dec 2026): the Swarm and Filecoin indexes live in the home failure domain, so "two thirds corrupted identically" is one attacker
+    // rewriting two pointers; the anchor is the only witness outside the house — a quorum it contradicts is never followed, on verify, on repair, on get.
+    const home = mem('home-db'); const swarm = mem('swarm'); const filecoin = mem('filecoin');
+    const asked = [];
+    const t = createThirdsStorage({ thirds: { home: [home], swarm, filecoin }, anchored: async (h) => { asked.push(h); return h === hex(HELLO); } });
+    await t.put(P, HELLO);
+    corrupt(swarm, P, 'same-evil'); corrupt(filecoin, P, 'same-evil');
+    const before = [home, swarm, filecoin].map(snapshot);
+    const v = await t.verify('capsules');
+    assert.equal(v.objects[0].verdict, 'DISPUTED'); assert.equal(v.objects[0].reason, 'quorum_contradicts_anchor'); assert.equal(v.objects[0].canonical, null);
+    assert.deepEqual(v.objects[0].agreeing, ['swarm', 'filecoin']); assert.deepEqual(v.objects[0].minority, ['home']);
+    assert.ok(asked.includes(hex(Buffer.from('same-evil'))) && asked.includes(hex(HELLO)), 'the winning hash was looked up, then the minority');
+    const e = await rejects(t.get(P));
+    assert.equal(e.code, 'integrity'); assert.match(e.message, /^disputed:/); assert.equal(e.details.verdict.reason, 'quorum_contradicts_anchor');
+    const r = await t.repair('capsules');
+    assert.deepEqual(r.repaired, []); assert.equal(r.refused.length, 1); assert.equal(r.refused[0].verdict, 'DISPUTED');
+    assert.deepEqual([home, swarm, filecoin].map(snapshot), before, 'home was NOT rewritten to the evil bytes; nothing changed');
+    assert.equal(files(home).get(P).toString(), HELLO.toString());
+    // the mirror case: home + swarm agree on EVIL, the cold third holds the anchored bytes → the lazy stop does not stand (the winner is not anchored), filecoin is read, DISPUTED
+    const home2 = mem('home-db'); const swarm2 = mem('swarm'); const filecoin2 = mem('filecoin');
+    const t2 = createThirdsStorage({ thirds: { home: [home2], swarm: swarm2, filecoin: filecoin2 }, anchored: async (h) => h === hex(HELLO) });
+    await t2.put(P, HELLO); corrupt(home2, P, 'same-evil'); corrupt(swarm2, P, 'same-evil');
+    assert.equal((await rejects(t2.get(P))).code, 'integrity');
+    assert.equal(filecoin2.count('get'), 1, 'the cold third WAS read: an unanchored winner cannot stop the read early');
+    assert.equal((await t2.verify('capsules')).objects[0].verdict, 'DISPUTED');
+    // and when the anchor names the QUORUM, the quorum stands and the minority is repaired as usual
+    const home3 = mem('home-db'); const swarm3 = mem('swarm'); const filecoin3 = mem('filecoin');
+    const t3 = createThirdsStorage({ thirds: { home: [home3], swarm: swarm3, filecoin: filecoin3 }, anchored: async (h) => h === hex(HELLO) });
+    await t3.put(P, HELLO); corrupt(filecoin3);
+    assert.equal((await t3.verify('capsules')).objects[0].verdict, 'CANONICAL_2_REPAIRING');
+    assert.deepEqual((await t3.repair('capsules')).repaired.map((x) => x.third), ['filecoin']);
+    assert.equal((await t3.get(P)).toString(), HELLO.toString());
   });
 
   test('drop one copy → CANONICAL_2_REPAIRING (missing named) → repair rewrites it from the majority', async () => {
@@ -232,17 +275,127 @@ describe('thirds · verify and repair (Layer B — TRUTH)', () => {
     assert.equal((await anchored.verify('capsules')).objects[0].verdict, 'CANONICAL_3');
   });
 
-  test('the anchor is asked ONLY when no unique quorum exists (a tiebreaker, never a gate on every read)', async () => {
+  test('with an anchor wired, every read and verify looks up the WINNING hash once (the others only when the winner is not anchored); without an anchor nothing is asked and the cheap path stays; the cold third is still not fetched when the two cheap ones agree and the anchor confirms', async () => {
     const { t: _t, home, swarm, filecoin } = three();
     const asked = [];
-    const t = createThirdsStorage({ thirds: { home: [home], swarm, filecoin }, anchored: async (h) => { asked.push(h); return true; } });
+    const t = createThirdsStorage({ thirds: { home: [home], swarm, filecoin }, anchored: async (h) => { asked.push(h); return h === hex(HELLO); } });
     await t.put(P, HELLO);
-    await t.get(P); await t.verify('capsules');
-    assert.deepEqual(asked, [], 'three agreeing copies never consult the anchor');
+    await t.get(P);
+    assert.deepEqual(asked, [hex(HELLO)], 'one lookup: the winner');
+    assert.deepEqual([home.count('get'), swarm.count('get'), filecoin.count('get')], [1, 1, 0], 'home + swarm agree and the anchor confirms → filecoin not fetched');
+    await t.verify('capsules');
+    assert.deepEqual(asked, [hex(HELLO), hex(HELLO)], 'verify: one lookup for the winner, the minority is empty');
     corrupt(filecoin);
-    await t.get(P); await t.verify('capsules');
-    assert.deepEqual(asked, [], 'a 2/3 quorum never consults the anchor');
+    asked.length = 0;
+    await t.verify('capsules');
+    assert.deepEqual(asked, [hex(HELLO)], 'a 2/3 quorum whose winner is anchored asks nothing more');
+    // an anchor that knows NONE of the hashes present decides nothing: the quorum stands (objects may predate the anchor)
+    const blind = createThirdsStorage({ thirds: { home: [home], swarm, filecoin }, anchored: async () => false });
+    assert.equal((await blind.verify('capsules')).objects[0].verdict, 'CANONICAL_2_REPAIRING');
+    assert.equal((await blind.get(P)).toString(), HELLO.toString());
+    // the anchor casts no vote: naming a hash no third holds (1-1-1) makes nothing canonical
+    corrupt(home, P, 'drift');
+    assert.equal((await createThirdsStorage({ thirds: { home: [home], swarm, filecoin }, anchored: async (h) => h === H('d') }).verify('capsules')).objects[0].verdict, 'DISPUTED');
     void _t;
+  });
+
+  test('THIRDS-2 · a hostile member that alters its returned Buffer after answering changes nothing: get() hands back the bytes it HASHED, and repair propagates only canonical bytes', async () => {
+    const home = mem('home-db'); const swarm = mem('swarm'); const filecoin = mem('filecoin');
+    const plain = createThirdsStorage({ thirds: { home: [home], swarm, filecoin } });
+    await plain.put(P, HELLO);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // home answers the right bytes, then overwrites that very buffer 1 ms later — while the slow public third (a gateway round-trip) is still being read
+    const mutating = { ...home, get: async (p) => { const b = await home.get(p); if (b) setTimeout(() => b.fill(0x58), 1); return b; } };
+    const slow = { ...swarm, get: async (p) => { await sleep(15); return swarm.get(p); } };
+    const t = createThirdsStorage({ thirds: { home: [mutating], swarm: slow, filecoin } });
+    const got = await t.get(P);
+    assert.equal(got.toString(), HELLO.toString(), 'the returned bytes are the hashed bytes, not the mutated buffer');
+    assert.equal(hex(got), hex(HELLO));
+    drop(filecoin);
+    const r = await t.repair('capsules');
+    assert.deepEqual(r.repaired.map((x) => x.third), ['filecoin']);
+    await sleep(5);
+    assert.equal(files(filecoin).get(P).toString(), HELLO.toString(), 'the repaired copy holds the canonical bytes, never the X bytes');
+    // a member answering something that is not bytes (a string, an object) is an error vote, named — never hashed as a utf8 guess
+    const stringy = { ...filecoin, get: async () => 'not bytes' };
+    const t2 = createThirdsStorage({ thirds: { home: [home], swarm, filecoin: stringy } });
+    const o = (await t2.verify('capsules')).objects[0];
+    assert.deepEqual(o.thirds[2].members, [{ name: 'filecoin', hash: null, error: 'bad_bytes' }]); assert.equal(o.verdict, 'CANONICAL_2_REPAIRING');
+  });
+
+  test('THIRDS-3 · what a member LISTS is re-validated and scoped: escapes, non-strings and paths outside the asked prefix are counted under `rejected` per third, never thrown, and a scoped repair never touches another agent\'s objects', async () => {
+    const home = mem('home-db'); const swarm = mem('swarm'); const filecoin = mem('filecoin');
+    const plain = createThirdsStorage({ thirds: { home: [home], swarm, filecoin } });
+    const X = 'capsules/agent-x/1-cap/capsule.json'; const Y = 'capsules/agent-y/1-cap/capsule.json';
+    await plain.put(X, HELLO); await plain.put(Y, Buffer.from('y-bytes'));
+    corrupt(filecoin, Y, 'y-rot'); // agent-y's cold copy is wrong — a repair scoped to agent-x must leave it alone
+    const liar = { ...swarm, list: async (pre) => [...await swarm.list(pre), '../../../etc/passwd', 42, '/etc/passwd', Y, 'capsules/agent-x/../agent-y/1-cap/capsule.json', 'capsules/agent-xx/1-cap/capsule.json'] };
+    const t = createThirdsStorage({ thirds: { home: [home], swarm: liar, filecoin } });
+    const d = await t.listDetailed('capsules/agent-x');
+    assert.deepEqual(d.paths.map((x) => x.path), [X]);
+    assert.deepEqual(d.rejected, [{ third: 'swarm', n: 6 }]); assert.deepEqual(d.unavailable, []);
+    const v = await t.verify('capsules/agent-x');
+    assert.equal(v.summary.total, 1); assert.equal(v.objects[0].verdict, 'CANONICAL_3'); assert.deepEqual(v.rejected, [{ third: 'swarm', n: 6 }]);
+    const r = await t.repair('capsules/agent-x');
+    assert.deepEqual(r.repaired, []); assert.deepEqual(r.rejected, [{ third: 'swarm', n: 6 }]);
+    assert.equal(files(filecoin).get(Y).toString(), 'y-rot', 'agent-y was not touched by a repair scoped to agent-x');
+    assert.deepEqual(filecoin.puts(), [X, Y], 'no rewrite reached the cold third');
+    // under the OPEN prefix a valid path a member merely claims is a claim to check, not hidden: it lists, verifies LOST (no third holds it) and is never written
+    const all = await t.list('');
+    assert.ok(all.includes(X) && all.includes(Y) && all.includes('capsules/agent-xx/1-cap/capsule.json'));
+    assert.equal((await t.listDetailed('')).rejected[0].n, 4, 'under "" only the 4 malformed entries are rejected');
+    const phantom = (await t.verify('')).objects.find((o) => o.path === 'capsules/agent-xx/1-cap/capsule.json');
+    assert.equal(phantom.verdict, 'LOST'); assert.equal(phantom.reason, 'no_copies');
+    assert.ok((await t.repair('')).refused.some((x) => x.path === phantom.path && x.verdict === 'LOST'));
+    // a member whose list() is not an array is an unavailable third; honest thirds reject nothing
+    const weird = { ...swarm, list: async () => 'nope' };
+    const d2 = await createThirdsStorage({ thirds: { home: [home], swarm: weird, filecoin } }).listDetailed('capsules');
+    assert.deepEqual(d2.unavailable, [{ third: 'swarm', class: 'bad_listing' }]); assert.deepEqual(d2.rejected, []); assert.equal(d2.paths.length, 2);
+    assert.deepEqual((await plain.listDetailed('capsules')).rejected, [], 'honest thirds reject nothing');
+  });
+
+  test('THIRDS-4 · LOST is `unavailable` (thirds offline or absent), DISPUTED is `integrity` — and the Reserve\'s copies.mjs reads them as missing vs tampered', async () => {
+    const home = mem('home-db'); const swarm = mem('swarm'); const filecoin = mem('filecoin');
+    const plain = createThirdsStorage({ thirds: { home: [home], swarm, filecoin } });
+    await plain.put(P, HELLO);
+    // absent everywhere + one third offline → no copies, one error: LOST (no_copies) → unavailable, not integrity; absent everywhere and every third answered → null
+    const t = createThirdsStorage({ thirds: { home: [home], swarm: down(swarm, ['get']), filecoin } });
+    const gone = 'capsules/agent-x/9-cap/capsule.json';
+    const e1 = await rejects(t.get(gone));
+    assert.equal(e1.code, 'unavailable'); assert.equal(e1.details.verdict.verdict, 'LOST'); assert.equal(e1.details.verdict.reason, 'no_copies');
+    assert.equal(await plain.get(gone), null, 'every third says missing → null');
+    // a lone copy (two thirds offline) → LOST (below_quorum) → unavailable
+    const t2 = createThirdsStorage({ thirds: { home: [home], swarm: down(swarm, ['get']), filecoin: down(filecoin, ['get']) } });
+    const e2 = await rejects(t2.get(P));
+    assert.equal(e2.code, 'unavailable'); assert.equal(e2.details.verdict.reason, 'below_quorum');
+    // the Reserve's mapping (copies.mjs): only `integrity` is tampered; `unavailable` is a missing copy
+    const { downloadCopy } = await import('../src/copies.mjs');
+    const dir = await makeTmp('thirds-dl-');
+    const dl = await downloadCopy({ adapter: t2, base: 'capsules/agent-x/1-cap', rels: ['capsule.json'], destDir: dir });
+    assert.deepEqual(dl, { ok: false, missing: ['capsule.json'], tampered: [] }, 'LOST → missing, never tampered');
+    corrupt(swarm, P, 'e1'); corrupt(filecoin, P, 'e2');
+    const dl2 = await downloadCopy({ adapter: plain, base: 'capsules/agent-x/1-cap', rels: ['capsule.json'], destDir: dir });
+    assert.deepEqual(dl2, { ok: false, missing: ['capsule.json'], tampered: ['capsule.json'] }, 'DISPUTED → integrity → tampered');
+  });
+
+  test('THIRDS-5 · check(): two thirds over ONE place (two fs adapters on the same directory, or one inside the other) are refused bad_adapter — at check() and before the first operation; distinct places pass; same-third replicas are not the question', async () => {
+    const dir = await makeTmp('thirds-place-');
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(join(dir, 'a'), { recursive: true }); await mkdir(join(dir, 'a', 'nested'), { recursive: true }); await mkdir(join(dir, 'b'), { recursive: true });
+    const same = createThirdsStorage({ thirds: { home: createFsStorage({ root: join(dir, 'a'), name: 'home-fs' }), swarm: createFsStorage({ root: join(dir, 'a'), name: 'swarm-fs' }), filecoin: mem('filecoin') } });
+    const e = await rejects(same.check());
+    assert.equal(e.code, 'bad_adapter'); assert.match(e.message, /two thirds share one place/); assert.deepEqual(e.details, { a: { third: 'home', member: 'home-fs' }, b: { third: 'swarm', member: 'swarm-fs' } });
+    await assert.rejects(() => same.put(P, HELLO), { code: 'bad_adapter' });
+    await assert.rejects(() => same.get(P), { code: 'bad_adapter' });
+    await assert.rejects(() => same.verify('capsules'), { code: 'bad_adapter' });
+    const nested = createThirdsStorage({ thirds: { home: createFsStorage({ root: join(dir, 'a'), name: 'home-fs' }), swarm: mem('swarm'), filecoin: createFsStorage({ root: join(dir, 'a', 'nested'), name: 'cold-fs' }) } });
+    await assert.rejects(() => nested.check(), { code: 'bad_adapter', message: /home-fs.*cold-fs|cold-fs.*home-fs/ });
+    const sameId = createThirdsStorage({ thirds: { home: createMemStorage({ id: 'one', name: 'h' }), swarm: createMemStorage({ id: 'one', name: 's' }), filecoin: mem('filecoin') } });
+    await assert.rejects(() => sameId.check(), { code: 'bad_adapter' });
+    const fine = createThirdsStorage({ thirds: { home: [createFsStorage({ root: join(dir, 'a'), name: 'home-fs' }), createFsStorage({ root: join(dir, 'a', 'nested'), name: 'home-fs-2' })], swarm: createFsStorage({ root: join(dir, 'b'), name: 'swarm-fs' }), filecoin: mem('filecoin') } });
+    assert.deepEqual(await fine.check(), { ok: true, thirds: 3, members: 4 }, 'two replicas of ONE third may nest: that is one vote either way');
+    await fine.put(P, HELLO);
+    assert.equal((await fine.get(P)).toString(), HELLO.toString());
   });
 
   test('an anchor that names a hash NO third holds decides nothing: 1-1-1 stays DISPUTED', async () => {
@@ -355,7 +508,7 @@ describe('thirds · a third is a failure domain: many members, ONE vote (law L25
     assert.equal(e.code, 'put_failed'); assert.match(e.message, /unreachable with 1 third/); assert.equal(e.details.accepted, 1); assert.equal(e.details.thirds.home.ok, true);
     assert.deepEqual([h1.puts(), h2.puts()], [[P], [P]]);
     const g = await rejects(t.get(P));
-    assert.equal(g.code, 'integrity', 'two replicas in one house are one vote: no quorum, no bytes');
+    assert.equal(g.code, 'unavailable', 'two replicas in one house are one vote: no quorum, no bytes — LOST (below quorum), not a tamper verdict');
     const q1 = createThirdsStorage({ thirds: { home: [h1, h2] }, quorum: 1 });
     assert.equal((await q1.get(P)).toString(), HELLO.toString(), 'a steward who CHOOSES quorum 1 gets it — in the open (describe)');
     assert.equal(q1.describe().quorum, 1);

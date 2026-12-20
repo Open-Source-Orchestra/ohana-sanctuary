@@ -9,28 +9,40 @@
 //   * a THIRD is a FAILURE DOMAIN and casts ONE vote. `home` (any third) may hold one OR MANY adapters (replicas, several databases): the third's answer for an
 //     object is the hash a majority of its answering members agree on; members that disagree without a majority make the third ABSTAIN (no vote), members that
 //     all lack the object make it MISSING (no vote). Ten replicas in one house are one vote — a steward cannot stack the quorum from one side (design §1);
+//   * two thirds MUST NOT share one place (the same directory, one inside the other, the same bucket): `check()` compares every member's place() across thirds
+//     with places.mjs (RES-4) and refuses `bad_adapter`; it runs once, lazily, before the first operation (the Reserve calls adapters lazily) — or explicitly;
 //   * put(path, bytes) writes to every third (home first, then the others in read order; every member of a third), succeeds when ≥ `quorum` thirds accepted
-//     (a third accepts when a majority of its members did) and returns { path, bytes, accepted, thirds: { <third>: { ok, uri?, class?, message?, members } } };
+//     (a third accepts when a majority of its members did) and returns { path, bytes, accepted, thirds: { <third>: { ok, uri?, class?, members } } } — a member's
+//     failure is reported as its error CLASS and the member's name, never its raw message (a path or a provider's words stay out of reports);
 //     fewer than quorum → ReserveError('put_failed') with the same per-third report in `details` — nothing hidden. The quorum is a count of THIRDS: with fewer
 //     thirds than the quorum the adapter is still built (describe() says `quorum_reachable: false`) and every put is refused `put_failed`;
+//   * every member's answer is COPIED before it is hashed (asBytes) and only that copy is ever returned or written on: a member that alters its buffer after
+//     answering (or answers something that is not bytes) cannot change what the composite vouched for — it is an `error` vote, named;
 //   * get(path) reads in order home → swarm → filecoin → (other thirds in the order given): cheap and fast first (design §3). It re-hashes every copy and stops
-//     as soon as one hash is held by ≥ quorum thirds and no unread third could overturn it — the remaining thirds are not fetched. When no hash reaches a unique
-//     quorum and an `anchored(sha256hex)` lookup was given, the anchored hash (the Hedera topic is the clock and the tiebreaker, design §3) wins among the copies
-//     present; when neither decides the read is ReserveError('integrity', …) — DISPUTED or LOST — and NO bytes are returned: the adapter never hands over bytes it
-//     cannot vouch for (law L25 iii). An object no third holds is `null`, as the contract says;
+//     as soon as one hash is held by ≥ quorum thirds and no unread third could overturn it — the remaining thirds are not fetched. WHEN AN ANCHOR IS WIRED
+//     (`anchored(sha256hex)`, the Hedera topic as the clock and tiebreaker, design §3: canonical = "≥ 2 of 3 AND anchored") the winning hash is looked up as well:
+//     anchored → the stop stands; not anchored → every third is read and the anchor is asked about the other hashes present — an anchored MINORITY against an
+//     unanchored quorum is DISPUTED (`quorum_contradicts_anchor`: two kinds of evidence disagree, a human looks), an anchor that knows none of them decides
+//     nothing (the quorum stands: objects may predate the anchor), and with no unique quorum the anchored hash among the copies present wins. Without an anchor
+//     the cheap path stays as it is — and two thirds agreeing on wrong bytes outvote an honest home (the stated limit; the anchor is the witness outside the house).
+//     DISPUTED → ReserveError('integrity', …) (bytes exist and disagree: a tamper question); LOST (fewer copies than the quorum: thirds offline or absent) →
+//     ReserveError('unavailable', …) (an outage is not a tamper verdict). In both cases NO bytes are returned (law L25 iii). An object no third holds is `null`;
 //   * verify(prefix) → one verdict per object: CANONICAL_3 (every third agrees) · CANONICAL_2_REPAIRING (a unique hash reaches quorum, not every third) ·
-//     CANONICAL_ANCHORED_REPAIRING (no quorum; the anchor named one of the copies present) · DISPUTED (copies disagree, nothing decides) · LOST (fewer copies than
-//     the quorum and no anchor) — with every third's hash or null, every member's answer, and summary counts;
+//     CANONICAL_ANCHORED_REPAIRING (no quorum; the anchor named one of the copies present) · DISPUTED (copies disagree, nothing decides — or the anchor
+//     contradicts the quorum) · LOST (fewer copies than the quorum and no anchor) — with every third's hash or null, every member's answer, and summary counts;
 //   * repair(prefix) rewrites every minority or missing copy from the canonical bytes (only the members that do not already hold them) and returns
 //     { repaired: [{ path, third, member, from }], refused: [...] }; a DISPUTED or LOST object is NEVER overwritten (its copies are a human's to judge) — the
 //     receipt of a repair is the Reserve's job (it gets this report back), the anchor lookup is injected (not wired to packages/hcs-anchor here);
 //   * has(path) / list(prefix) are the UNION over thirds (a third that cannot list does not hide the others; list() throws only when EVERY third failed), and
-//     listDetailed(prefix) says which third holds what and which thirds were unavailable; uri(path) = `thirds:` + every third's uri joined by `|`;
+//     listDetailed(prefix) says which third holds what and which thirds were unavailable. What a member LISTS is re-validated here (a valid storage path,
+//     under the asked prefix): entries that are not are COUNTED per third under `rejected` and never reach verify()/repair() — one lying third cannot abort
+//     the truth tick for everyone nor widen a scoped repair onto another agent's objects; uri(path) = `thirds:` + every third's uri joined by `|`;
 //     place() names ONE place per third (`places: [{ third, ids: [member place ids] }]`), so the Reserve counts copies per independent place;
 //     proof(base) is the minimum runway across the thirds that implement it, each named;
 //   * relative, escape-proof paths (path.mjs) are checked HERE before any member is asked; there is NO delete — by the storage contract and law L5.
 // Layer A (ACCESS: the 2-of-3 of steward · agent · witness keys) is designed in the spec and is not enforced by this adapter — `steward-permissions` later.
 import { ReserveError, sha256Hex } from '../util.mjs';
+import { placeOf, sharesPlace } from '../places.mjs';
 import { asBytes, assertStorageAdapter, validateStoragePath, validateStoragePrefix } from './path.mjs';
 
 export const THIRDS_SPEC = 'ohana-thirds/0.1';
@@ -53,10 +65,10 @@ function tally(values) {
  *   quorum        how many thirds must hold one hash (default 2)
  *   anchoredHash  the hash the anchor names for this object, when the caller looked (undefined/null = did not look / nothing anchored)
  * → { verdict, canonical, by: 'quorum' | 'anchor' | null, agreeing: [third], minority: [third], missing: [third], of, quorum, reason? }
- * Rules (spec/thirds-0.1.md §3): a UNIQUE hash held by ≥ quorum thirds is canonical — by every third → CANONICAL_3, else CANONICAL_2_REPAIRING; the anchor
- * is a tiebreaker, not a vote: when no unique quorum exists it picks the anchored hash among the copies PRESENT (CANONICAL_ANCHORED_REPAIRING); an anchor that
- * contradicts a quorum is DISPUTED (two kinds of evidence disagree — a human looks); otherwise ≥ quorum votes that agree on nothing is DISPUTED and fewer votes
- * than the quorum is LOST.
+ * Rules (spec/thirds-0.1.md §3): a UNIQUE hash held by ≥ quorum thirds is canonical — by every third → CANONICAL_3, else CANONICAL_2_REPAIRING — unless the
+ * anchor (when looked up) names ANOTHER hash: then DISPUTED (two kinds of evidence disagree — a human looks). The anchor is a witness and a tiebreaker, not a
+ * vote: when no unique quorum exists it picks the anchored hash among the copies PRESENT (CANONICAL_ANCHORED_REPAIRING) and can never make an absent hash
+ * canonical; otherwise ≥ quorum votes that agree on nothing is DISPUTED and fewer votes than the quorum is LOST.
  */
 export function verdictOf({ hashes, quorum = 2, anchoredHash } = {}) {
   if (!hashes || typeof hashes !== 'object' || Array.isArray(hashes)) throw new ReserveError('bad_verdict_input', 'verdictOf needs { hashes: { third: sha256 | null } }');
@@ -114,8 +126,10 @@ function normalizeThirds(thirds) {
  * createThirdsStorage({ thirds, quorum = 2, anchored?, name = 'thirds' })
  *   thirds    { home: adapter | [adapter, …], swarm?: adapter | [...], filecoin?: adapter | [...], <any-name>?: … } — each key is ONE third (one vote)
  *   quorum    thirds that must agree (default 2 — the design's 2-of-3)
- *   anchored  optional async (sha256hex) → boolean: "is this hash anchored?" — consulted only when no unique quorum exists (a tiebreaker, never a vote);
- *             the caller wires it to packages/hcs-anchor (or anything); this library makes no network call itself
+ *   anchored  optional async (sha256hex) → boolean: "is this hash anchored?" — the witness outside the house: when wired, the winning hash is looked up on
+ *             every read and verify (one lookup; the others only when the winner is not anchored) and an anchored minority turns an unanchored quorum into
+ *             DISPUTED; never a vote (it cannot make an absent hash canonical). The caller wires it to packages/hcs-anchor (or anything); this library makes
+ *             no network call itself
  */
 export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thirds' } = {}) {
   const T = normalizeThirds(thirds);
@@ -126,14 +140,49 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
   const reachable = T.length >= quorum;
   const byName = new Map(T.map((t) => [t.third, t]));
 
-  /** one member's answer for an object: { name, hash, bytes } | { name, hash: null } | { name, hash: null, error } — an adapter's `integrity` refusal is a wrong copy, named */
+  /** ONE place per third, across thirds: two members of DIFFERENT thirds over one place (same id, or one path inside the other) → bad_adapter. Memoized; runs before the first operation. */
+  let checked = null;
+  async function check() {
+    const places = [];
+    for (const t of T) for (const m of t.members) places.push({ third: t.third, name: m.name, place: await placeOf(m) });
+    for (let i = 0; i < places.length; i++) {
+      for (let j = i + 1; j < places.length; j++) {
+        if (places[i].third !== places[j].third && sharesPlace(places[i].place, places[j].place)) {
+          throw new ReserveError('bad_adapter', `two thirds share one place: "${places[i].name}" (${places[i].third}) and "${places[j].name}" (${places[j].third}) live in the same place or one inside the other — one place is one failure domain and one vote`, { a: { third: places[i].third, member: places[i].name }, b: { third: places[j].third, member: places[j].name } });
+        }
+      }
+    }
+    return { ok: true, thirds: T.length, members: places.length };
+  }
+  const ensureChecked = () => (checked ??= check());
+
+  /** one anchor lookup per hash per operation: { is(hash) → boolean, asked: [hash] } */
+  function anchorMemo() {
+    const memo = new Map();
+    return {
+      asked: [],
+      async is(h) {
+        if (!anchored) return false;
+        if (!memo.has(h)) { this.asked.push(h); memo.set(h, (await anchored(h)) === true); }
+        return memo.get(h);
+      },
+    };
+  }
+  /** the anchor's pick among the hashes present (most frequent first), or null */
+  async function anchorAmong(hashes, A) {
+    if (!anchored) return null;
+    for (const [h] of tally(hashes)) if (await A.is(h)) return h;
+    return null;
+  }
+
+  /** one member's answer for an object: { name, hash, bytes } | { name, hash: null } | { name, hash: null, error } — the bytes are OUR copy (asBytes) of what the member returned, hashed once; a non-bytes answer is an error vote; an adapter's `integrity` refusal is a wrong copy, named */
   async function readMember(m, p) {
     try {
-      const b = await m.get(p);
-      if (b === null) return { name: m.name, hash: null };
+      const b0 = await m.get(p);
+      if (b0 === null) return { name: m.name, hash: null };
+      const b = asBytes(b0);
       return { name: m.name, hash: sha256Hex(b), bytes: b };
     } catch (e) {
-      if (e instanceof ReserveError && e.code === 'path_escape') throw e;
       return { name: m.name, hash: null, error: e?.code ?? 'get_failed' };
     }
   }
@@ -145,31 +194,29 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
     const holder = a.hash ? members.find((m) => m.hash === a.hash) : null;
     return { third: t.third, hash: a.hash, status: a.status, members: members.map(({ name, hash, error }) => (error ? { name, hash, error } : { name, hash })), ...(holder ? { bytes: holder.bytes } : {}), raw: members };
   }
-  /** the anchor's pick among the hashes present, or null — asked only when no unique quorum exists */
-  async function anchorAmong(hashes) {
-    if (!anchored) return null;
-    for (const [h] of tally(hashes)) if (await anchored(h) === true) return h;
-    return null;
-  }
-  const needsAnchor = (hashes) => { const r = tally(hashes); return r.length === 0 ? false : !(r[0][1] >= quorum && !(r.length > 1 && r[1][1] === r[0][1])); };
 
-  /** the whole picture of one object: every third read, the verdict, the canonical bytes (if any) — verify() and repair() build on it */
+  /** the whole picture of one object: every third read, the verdict, the canonical bytes (if any) — verify() and repair() build on it. With an anchor wired the winning hash is looked up even when a quorum exists (design §3: canonical = a quorum AND anchored). */
   async function inspect(p) {
     const reads = [];
     for (const t of T) reads.push(await readThird(t, p));
     const hashes = Object.fromEntries(reads.map((r) => [r.third, r.hash]));
     const present = reads.filter((r) => r.hash);
-    const anchoredHash = present.length && needsAnchor(Object.values(hashes)) ? await anchorAmong(Object.values(hashes)) : null;
+    const anchoredHash = present.length && anchored ? await anchorAmong(Object.values(hashes), anchorMemo()) : null;
     const v = present.length === 0 && reads.every((r) => r.status === 'missing') ? null : verdictOf({ hashes, quorum, anchoredHash });
     const holder = v?.canonical ? reads.find((r) => r.hash === v.canonical) : null;
     return { path: p, reads, verdict: v, canonical: v?.canonical ?? null, from: holder?.third ?? null, bytes: holder?.bytes ?? null };
   }
   const publicRead = ({ third, hash, status, members }) => ({ third, hash, status, members });
+  const noBytes = (v, p, reads) => (v.verdict === 'DISPUTED'
+    ? new ReserveError('integrity', `disputed: the copies of this object do not agree and nothing decides (${v.reason}) — run verify() and let a human judge; no bytes are returned`, { path: p, verdict: v, thirds: reads.map(publicRead) })
+    : new ReserveError('unavailable', `lost: fewer copies than the quorum (${v.reason}) — thirds are missing or unreachable, not disagreeing; no bytes are returned until a copy or the anchor vouches`, { path: p, verdict: v, thirds: reads.map(publicRead) }));
 
   const self = {
     name,
     kind: 'thirds',
     describe: () => ({ adapter: 'thirds', spec: THIRDS_SPEC, quorum, quorum_reachable: reachable, anchored: typeof anchored === 'function', thirds: Object.fromEntries(T.map((t) => [t.third, t.members.map((m) => m.describe())])) }),
+    /** one place per third across thirds, or bad_adapter — run once before the first operation; callable by the Reserve at start → { ok, thirds, members } */
+    check: () => ensureChecked(),
     /** ONE place per third; the composite's own id is derived from every member's place, so two thirds adapters over the same members are one place */
     async place() {
       const places = [];
@@ -186,6 +233,7 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
     async put(path, bytes) {
       const p = validateStoragePath(path);
       const b = asBytes(bytes);
+      await ensureChecked();
       const report = {};
       let accepted = 0;
       for (const t of T) {
@@ -193,14 +241,14 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
         for (const m of t.members) {
           try { await m.put(p, b); members.push({ name: m.name, ok: true, uri: m.uri(p) }); } catch (e) {
             if (e instanceof ReserveError && (e.code === 'path_escape' || e.code === 'bad_bytes')) throw e;
-            members.push({ name: m.name, ok: false, class: e?.code ?? 'put_failed', message: String(e?.message ?? 'storage write failed').slice(0, 200) });
+            members.push({ name: m.name, ok: false, class: e?.code ?? 'put_failed' }); // the class and the member's name only — never a provider's or a path's words
           }
         }
         const good = members.filter((m) => m.ok);
         const ok = good.length * 2 > members.length;
         if (ok) accepted++;
         const failed = members.filter((m) => !m.ok);
-        report[t.third] = { ok, ...(good.length ? { uri: good.map((m) => m.uri).join('+') } : {}), ...(failed.length ? { class: failed[0].class, message: failed[0].message } : {}), members };
+        report[t.third] = { ok, ...(good.length ? { uri: good.map((m) => m.uri).join('+') } : {}), ...(failed.length ? { class: failed[0].class } : {}), members };
       }
       const out = { path: p, bytes: b.length, accepted, quorum, thirds: report };
       if (accepted < quorum) throw new ReserveError('put_failed', `only ${accepted} of ${T.length} thirds accepted the write (quorum ${quorum}${reachable ? '' : ' — unreachable with ' + T.length + ' third' + (T.length === 1 ? '' : 's')})`, out);
@@ -208,27 +256,31 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
     },
     async get(path) {
       const p = validateStoragePath(path);
+      await ensureChecked();
+      const A = anchorMemo();
       const reads = [];
-      let stopped = false;
       for (let i = 0; i < T.length; i++) {
         reads.push(await readThird(T[i], p));
         const ranked = tally(reads.map((r) => r.hash));
         if (ranked.length === 0) continue;
         const remaining = T.length - i - 1;
         const second = ranked.length > 1 ? ranked[1][1] : 0;
-        if (ranked[0][1] >= quorum && ranked[0][1] > second + remaining) { stopped = true; break; } // lazily: the unread thirds could not overturn this
+        if (ranked[0][1] >= quorum && ranked[0][1] > second + remaining) {
+          // lazily: the unread thirds could not overturn this — and, with an anchor wired, the winner must be anchored for the stop to stand (else read on, then ask about the rest)
+          if (!anchored || await A.is(ranked[0][0])) break;
+        }
       }
-      if (stopped) { const [top] = tally(reads.map((r) => r.hash))[0]; return Buffer.from(reads.find((r) => r.hash === top).bytes); }
-      if (reads.every((r) => r.status === 'missing')) return null;
+      if (reads.length === T.length && reads.every((r) => r.status === 'missing')) return null;
       const hashes = Object.fromEntries(reads.map((r) => [r.third, r.hash]));
-      const anchoredHash = await anchorAmong(Object.values(hashes));
+      const anchoredHash = anchored ? await anchorAmong(Object.values(hashes), A) : null;
       const v = verdictOf({ hashes, quorum, anchoredHash });
-      if (!v.canonical) throw new ReserveError('integrity', `${v.verdict.toLowerCase()}: the copies of this object do not agree and nothing decides (${v.reason}) — run verify() and let a human judge; no bytes are returned`, { path: p, verdict: v, thirds: reads.map(publicRead) });
+      if (!v.canonical) throw noBytes(v, p, reads);
       return Buffer.from(reads.find((r) => r.hash === v.canonical).bytes);
     },
     async has(path) {
       const p = validateStoragePath(path);
-      for (const t of T) for (const m of t.members) { try { if (await m.has(p)) return true; } catch (e) { if (e instanceof ReserveError && e.code === 'path_escape') throw e; } }
+      await ensureChecked();
+      for (const t of T) for (const m of t.members) { try { if (await m.has(p)) return true; } catch { /* a member that cannot answer does not hide the others */ } }
       return false;
     },
     async list(prefix = '') {
@@ -236,22 +288,29 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
       if (d.unavailable.length === T.length) throw new ReserveError('list_failed', `no third could list "${d.prefix}": ${d.unavailable.map((u) => `${u.third} (${u.class})`).join(', ')}`);
       return d.paths.map((x) => x.path);
     },
-    /** → { prefix, paths: [{ path, held_by: [third], missing_from: [third] }], unavailable: [{ third, class }] } — a third that cannot list is named, never hidden */
+    /** → { prefix, paths: [{ path, held_by: [third], missing_from: [third] }], unavailable: [{ third, class }], rejected: [{ third, n }] } — a third that cannot list is named, never hidden; what a member lists is re-validated (a storage path under the prefix) and the rest is counted, never used */
     async listDetailed(prefix = '') {
       const pre = validateStoragePrefix(prefix);
+      await ensureChecked();
+      const inScope = (x) => { if (typeof x !== 'string') return false; try { if (validateStoragePath(x) !== x) return false; } catch { return false; } return pre === '' || x === pre || x.startsWith(pre + '/'); };
       const held = new Map();
       const unavailable = [];
+      const rejected = [];
       for (const t of T) {
         const union = new Set();
-        let failures = 0; let cls = null;
+        let failures = 0; let cls = null; let bad = 0;
         for (const m of t.members) {
-          try { for (const x of await m.list(pre)) union.add(x); } catch (e) { if (e instanceof ReserveError && e.code === 'path_escape') throw e; failures++; cls = e?.code ?? 'list_failed'; }
+          let listed;
+          try { listed = await m.list(pre); } catch (e) { failures++; cls = e?.code ?? 'list_failed'; continue; }
+          if (!Array.isArray(listed)) { failures++; cls = 'bad_listing'; continue; }
+          for (const x of listed) { if (inScope(x)) union.add(x); else bad++; }
         }
+        if (bad) rejected.push({ third: t.third, n: bad });
         if (failures === t.members.length) { unavailable.push({ third: t.third, class: cls }); continue; }
         for (const x of union) { if (!held.has(x)) held.set(x, new Set()); held.get(x).add(t.third); }
       }
       const paths = [...held.keys()].sort().map((path) => ({ path, held_by: names.filter((n) => held.get(path).has(n)), missing_from: names.filter((n) => !held.get(path).has(n)) }));
-      return { prefix: pre, paths, unavailable };
+      return { prefix: pre, paths, unavailable, rejected };
     },
     uri(path) {
       const p = validateStoragePath(path);
@@ -260,6 +319,7 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
     /** min runway across the thirds that implement proof(); each named; thirds without proof() are listed, not assumed */
     async proof(base) {
       const pre = validateStoragePrefix(base);
+      await ensureChecked();
       const per = {};
       const not_reported = [];
       let ok = true; let min = null;
@@ -277,7 +337,7 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
       }
       return { ok, ...(min !== null ? { runway_days: min } : {}), thirds: per, not_reported };
     },
-    /** → { prefix, objects: [{ path, verdict, canonical, by, agreeing, minority, missing, reason?, thirds: [{ third, hash, status, members }] }], summary: { total, <VERDICT>: n } } */
+    /** → { prefix, objects: [{ path, verdict, canonical, by, agreeing, minority, missing, reason?, thirds: [{ third, hash, status, members }] }], summary: { total, <VERDICT>: n }, unavailable, rejected } */
     async verify(prefix = '') {
       const d = await self.listDetailed(prefix);
       const objects = [];
@@ -288,9 +348,9 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
         summary[v.verdict]++;
         objects.push({ path: p, verdict: v.verdict, canonical: v.canonical, by: v.by, agreeing: v.agreeing, minority: v.minority, missing: v.missing, ...(v.reason ? { reason: v.reason } : {}), thirds: x.reads.map(publicRead) });
       }
-      return { prefix: d.prefix, quorum, objects, summary, unavailable: d.unavailable };
+      return { prefix: d.prefix, quorum, objects, summary, unavailable: d.unavailable, rejected: d.rejected };
     },
-    /** → { prefix, repaired: [{ path, third, member, from }], refused: [{ path, verdict?, third?, member?, reason, class? }], summary } — DISPUTED and LOST objects are never written */
+    /** → { prefix, repaired: [{ path, third, member, from }], refused: [{ path, verdict?, third?, member?, reason, class? }], summary, unavailable, rejected } — DISPUTED and LOST objects are never written */
     async repair(prefix = '') {
       const d = await self.listDetailed(prefix);
       const repaired = []; const refused = [];
@@ -301,13 +361,13 @@ export function createThirdsStorage({ thirds, quorum = 2, anchored, name = 'thir
           const t = byName.get(r.third);
           for (let i = 0; i < t.members.length; i++) {
             if (r.raw[i].hash === x.canonical) continue; // this member already holds the canonical bytes: not touched
-            try { await t.members[i].put(p, x.bytes); repaired.push({ path: p, third: r.third, member: t.members[i].name, from: x.from }); } catch (e) {
+            try { await t.members[i].put(p, Buffer.from(x.bytes)); repaired.push({ path: p, third: r.third, member: t.members[i].name, from: x.from }); } catch (e) {
               refused.push({ path: p, third: r.third, member: t.members[i].name, reason: 'the member refused the rewrite', class: e?.code ?? 'put_failed' });
             }
           }
         }
       }
-      return { prefix: d.prefix, repaired, refused, summary: { objects: d.paths.length, repaired: repaired.length, refused: refused.length }, unavailable: d.unavailable };
+      return { prefix: d.prefix, repaired, refused, summary: { objects: d.paths.length, repaired: repaired.length, refused: refused.length }, unavailable: d.unavailable, rejected: d.rejected };
     },
     // test affordance (not part of the adapter contract): the normalized thirds, in read order
     _thirds: T.map((t) => ({ third: t.third, members: t.members })),
