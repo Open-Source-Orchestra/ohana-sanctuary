@@ -18,7 +18,7 @@
 //   * Where the bytes live: public IPFS, pinned by the owner's Pinata account; anyone with the CID can fetch them (https://docs.pinata.cloud/files/private-ipfs); retrieval is
 //     `https://<gateway>/ipfs/<cid>` (https://docs.pinata.cloud/gateways/retrieving-files). The portal stores `File { metadataIPFSHash, contentIPFSHash, gateIPFSHash, FileType, version }`
 //     and the SDK always writes FileType 0 = PUBLIC (Nethermind's audit of the contracts), so the CID is enumerable by anyone reading the chain and agents.fileverse.io indexes it.
-//     An unpin or an on-chain `ipfs://deleted` does not un-copy what others fetched; the AddedFile event keeps the CID forever → an IRREVOCABLE PUBLIC COPY, like Swarm.
+//     An unpin or an on-chain `ipfs://deleted` does not un-copy what others fetched; the AddedFile event keeps the CID in the chain's history for as long as the chain exists → an IRREVOCABLE PUBLIC COPY, like Swarm.
 //   * Encryption: none in the SDK ("We don't support encryption of files yet", README) — only ciphertext ever reaches this driver (the adapter's rule).
 //   * Money: a Gnosis write is a sponsored UserOperation on the owner's Pimlico PAY-AS-YOU-GO plan (mainnets need a card; https://docs.pimlico.io/guides/pricing, 20 Dec 2026) and
 //     Pinata bills monthly for pinned bytes and bandwidth (https://pinata.cloud/pricing: Free 1 GB storage · 10 GB bandwidth/mo · 500 files). Sepolia is free within Pimlico's
