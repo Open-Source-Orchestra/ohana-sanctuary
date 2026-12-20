@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // THIRDS storage adapter — Layer B (TRUTH) of "memory in thirds" (Shaka, 20 Dec 2026: "always build the agent memory sanctuary in thirds … a two layer
-// consensus mechanism"; design [private]; spec spec/thirds-0.1.md; law L25). A composite over N named THIRDS —
+// consensus mechanism"; design note MEMORY-IN-THIRDS-2026-12-20 in the ʻohana's notes, written down as spec/thirds-0.1.md; law L25). A composite over N named THIRDS —
 // the design's three are HOME (the steward's own machine(s)), SWARM (public, content-addressed) and FILECOIN (cold, proof of storage) — that fans every write
 // out to all of them and lets an object be read only when the copies AGREE.
 //
