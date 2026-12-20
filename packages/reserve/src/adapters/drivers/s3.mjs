@@ -28,10 +28,14 @@
 //   * credentials are an INJECTED object { accessKeyId, secretAccessKey, sessionToken? } (or a function returning one, for rotation) that the OWNER's script loads
 //     from a 0600 file (tools/cloud-live.mjs); this library never reads a file or the process environment for them; describe() shows the key id's first 4 characters;
 //   * every request goes to the configured origin through drivers/http.mjs (https, or loopback http for the fake; redirect: 'manual'); 401/403 → `cloud_auth`;
-//   * no DeleteObject anywhere (law L5): the owner's key should not even hold s3:DeleteObject (docs/STORAGE-CLOUD.md).
+//   * no DeleteObject anywhere (law L5): the owner's key should not even hold s3:DeleteObject (docs/STORAGE-CLOUD.md);
+//   * a ref IS a capsule path: isRef holds it to the kit's own path rules (no `.`/`..` segments, no control characters — PAʻA CLOUD-7: fetch would normalise `/../` away while the
+//     signed canonical URI keeps it, so such a ref could only ever end as a misdiagnosed 403), and the adapter refuses it as `bad_index` before any request;
+//   * every request carries `timeoutMs` (default DEFAULT_TIMEOUT_MS of drivers/http.mjs, a constructor option) and a GET body is capped at `maxBytes` before and while it is read (CLOUD-4).
 import { createHash, createHmac } from 'node:crypto';
 import { ReserveError } from '../../util.mjs';
-import { checkOrigin, request, problem } from './http.mjs';
+import { splitStoragePath } from '../path.mjs';
+import { checkOrigin, checkTimeout, request, readBody, problem, DEFAULT_TIMEOUT_MS } from './http.mjs';
 
 export const S3_MAX_PUT_BYTES = 5 * 1024 * 1024 * 1024; // one PUT: 5 GiB (AWS user guide "Uploading objects"; R2 "Maximum object size 5 GiB" for a single upload)
 const SERVICE = 's3';
@@ -124,9 +128,11 @@ export function parseListObjects(xml) {
  *   bucket       the owner's bucket (made by the owner's hands; never created here)
  *   credentials  { accessKeyId, secretAccessKey, sessionToken? } or () => that object
  *   writeOnce    send `If-None-Match: *` on PutObject (default true; false for an endpoint that answers 501 to it — B2)
+ *   timeoutMs    one request's whole wait (default DEFAULT_TIMEOUT_MS); a provider that never answers is `timeout`, never a hung rest
  */
-export function createS3Driver({ endpoint, region = 'us-east-1', bucket, credentials, virtualHost = false, writeOnce = true, maxBytes = S3_MAX_PUT_BYTES, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+export function createS3Driver({ endpoint, region = 'us-east-1', bucket, credentials, virtualHost = false, writeOnce = true, maxBytes = S3_MAX_PUT_BYTES, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
   const origin = checkOrigin(endpoint, 's3 driver endpoint');
+  checkTimeout(timeoutMs, 's3 driver');
   if (typeof bucket !== 'string' || !BUCKET_RE.test(bucket)) throw new ReserveError('bad_adapter', 's3 driver: bucket must be a valid bucket name (lower-case letters, digits, dots, hyphens)');
   if (typeof region !== 'string' || !REGION_RE.test(region)) throw new ReserveError('bad_adapter', 's3 driver: region must be a short lower-case name (us-east-1, auto, …)');
   if (!(Number.isSafeInteger(maxBytes) && maxBytes > 0 && maxBytes <= S3_MAX_PUT_BYTES)) throw new ReserveError('bad_adapter', `s3 driver: maxBytes must be 1..${S3_MAX_PUT_BYTES}`);
@@ -141,7 +147,7 @@ export function createS3Driver({ endpoint, region = 'us-east-1', bucket, credent
   const bucketUri = virtualHost ? '/' : `/${uriEncode(bucket)}`;
 
   /** build, sign and send one request; `payload` is a Buffer or null */
-  async function send({ method, uri, query = [], extraHeaders = {}, payload = null }) {
+  async function send({ method, uri, query = [], extraHeaders = {}, payload = null, cap }) {
     const c = creds();
     const { stamp } = amzDate(now());
     const payloadHash = sha256Hex(payload ?? Buffer.alloc(0));
@@ -150,17 +156,18 @@ export function createS3Driver({ endpoint, region = 'us-east-1', bucket, credent
     const qs = canonicalQuery(query);
     const url = `${base}${uri}${qs ? '?' + qs : ''}`;
     const { host: _h, ...sendHeaders } = headers; // fetch sets Host itself from the URL; the value signed equals the one it sends
-    return request(fetchImpl, bucketOrigin, url, { method, headers: { ...sendHeaders, authorization }, body: payload ?? undefined });
+    return request(fetchImpl, bucketOrigin, url, { method, headers: { ...sendHeaders, authorization }, body: payload ?? undefined, timeoutMs, ...(cap !== undefined ? { maxBytes: cap } : {}) });
   }
   const authRefused = async (res, what) => new ReserveError('cloud_auth', `s3 ${what} answered ${res.status} ${errorCode(await problem(res)) || 'Forbidden'}: check the key, its policy (s3:PutObject, s3:GetObject, s3:ListBucket on this bucket) and the clock`);
 
   const driver = {
     kind: 's3',
     exposure: 'private-cloud',
-    describe: () => ({ driver: 's3', endpoint: origin, bucket, region, virtual_host: virtualHost, write_once: writeOnce, access_key: (typeof credentials === 'function' ? '(provider)' : credentials.accessKeyId.slice(0, 4) + '…') }),
+    describe: () => ({ driver: 's3', endpoint: origin, bucket, region, virtual_host: virtualHost, write_once: writeOnce, timeout_ms: timeoutMs, access_key: (typeof credentials === 'function' ? '(provider)' : credentials.accessKeyId.slice(0, 4) + '…') }),
     place: () => `${host}/${bucket}`,
     limits: { maxBytes },
-    isRef: (ref) => typeof ref === 'string' && ref.length > 0 && ref.length <= 1024 && !/[\u0000-\u001f\u007f]/.test(ref), // an S3 key is the capsule path itself (1,024 bytes max on AWS)
+    // an S3 key is the capsule path itself (1,024 bytes max on AWS), so a ref must BE a storage path: relative, no `.`/`..`, no control characters (CLOUD-7)
+    isRef: (ref) => { try { splitStoragePath(ref); return true; } catch { return false; } },
     async putObject(key, bytes) {
       const sha = sha256Hex(bytes);
       const extra = { 'content-type': 'application/octet-stream', 'x-amz-meta-sha256': sha, ...(writeOnce ? { 'if-none-match': '*' } : {}) };
@@ -176,11 +183,11 @@ export function createS3Driver({ endpoint, region = 'us-east-1', bucket, credent
       throw new ReserveError('put_failed', `s3 PUT answered ${res.status} ${errorCode(await problem(res))}`.trim());
     },
     async getObject(ref) {
-      const res = await send({ method: 'GET', uri: objectUri(ref) });
+      const res = await send({ method: 'GET', uri: objectUri(ref), cap: maxBytes });
       if (res.status === 404) return null;
       if (res.status === 401 || res.status === 403) throw await authRefused(res, 'GET');
       if (res.status !== 200) throw new ReserveError('get_failed', `s3 GET answered ${res.status} ${errorCode(await problem(res))}`.trim());
-      return Buffer.from(await res.arrayBuffer());
+      return readBody(res, maxBytes);
     },
     async headObject(ref) {
       const res = await send({ method: 'HEAD', uri: objectUri(ref) });

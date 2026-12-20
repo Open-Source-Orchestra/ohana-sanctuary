@@ -36,9 +36,15 @@
 //   * getObject = `client.getFile(fileId)` → `ipfs://deleted` or an empty hash → null (the owner's hands emptied the record: a lost copy) · another CID than the ref's → `integrity`
 //     (the portal now names other bytes) · then ONE GET of `/ipfs/<cid>` on the configured gateway origin through drivers/http.mjs (https; loopback http for the fake; redirect manual;
 //     never a URL from data: the CID is validated to its shape and the origin is the owner's) → 404 → null; the adapter re-hashes → `integrity`;
-//   * never `update`, never `delete`, never `unpin` (law L5; a test pins the call sites); the SDK's portal secrets file is the owner's — the kit never reads it.
+//   * never `update`, never `delete`, never `unpin` (law L5; a test pins the call sites); the SDK's portal secrets file is the owner's — the kit never reads it;
+//   * the record's `portal` is, in the SDK SOURCE, the whole portalData OBJECT `{ portalAddress, owner, namespace, metadataIPFSHash, portalKeys, verifiers }` (agent/index.js
+//     getFile → `portal: this.portal`), not a string — so the driver reads `portal.portalAddress` (a string is accepted too), compares case-insensitively, and never spreads, logs
+//     or returns the record: it carries the portal's private keys (PAʻA CLOUD-2);
+//   * "no such file" is ONLY the contract's own answer — `ContractFunctionExecutionError` saying "does not exist", or (the real contract's shape) a record of empty strings → null;
+//     any other thrown error (an RPC transport failure, a viem "method not found") is `get_failed`, never a silently lost copy (CLOUD-9);
+//   * every request carries `timeoutMs` (a constructor option) and the gateway body is capped at `maxBytes` before and while it is read (CLOUD-4).
 import { ReserveError } from '../../util.mjs';
-import { checkOrigin, request } from './http.mjs';
+import { checkOrigin, checkTimeout, request, readBody, DEFAULT_TIMEOUT_MS } from './http.mjs';
 
 export const FILEVERSE_CHAINS = Object.freeze(['sepolia', 'gnosis']); // the SDK's two chains; anything else falls to Sepolia inside the SDK, so this driver refuses anything else
 export const FILEVERSE_MAX_BYTES = 64 * 1024 * 1024; // this kit's cap (FILEVERSE-FACTS §6); Pinata's own single-file limit is 1 GB on the Free plan
@@ -70,9 +76,11 @@ export function parseFileverseRef(ref) { const m = /^(0x[0-9a-fA-F]{40})\/(0|[1-
  *   gatewayBase    the owner's IPFS gateway origin (Pinata: https://<name>.mypinata.cloud; a loopback http origin for the fake)
  *   portalAddress  what setupStorage() returned — names the place; every create() answer must name it back
  *   chain          'sepolia' (default) | 'gnosis' (double lock: allowMainnet + env.OHANA_MAINNET === '1')
+ *   timeoutMs      one gateway request's whole wait (default DEFAULT_TIMEOUT_MS)
  */
-export function createFileverseDriver({ client, gatewayBase, portalAddress, chain = 'sepolia', namespace, allowMainnet = false, env = {}, maxBytes = FILEVERSE_MAX_BYTES, fetchImpl = globalThis.fetch } = {}) {
+export function createFileverseDriver({ client, gatewayBase, portalAddress, chain = 'sepolia', namespace, allowMainnet = false, env = {}, maxBytes = FILEVERSE_MAX_BYTES, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = globalThis.fetch } = {}) {
   assertFileverseChain({ chain, allowMainnet, env });
+  checkTimeout(timeoutMs, 'fileverse driver');
   if (!client || typeof client !== 'object' || typeof client.create !== 'function' || typeof client.getFile !== 'function') {
     throw new ReserveError('bad_adapter', 'fileverse driver needs the owner\'s @fileverse/agents Agent: create(bytes) and getFile(fileId)');
   }
@@ -87,11 +95,14 @@ export function createFileverseDriver({ client, gatewayBase, portalAddress, chai
   async function record(fileId) {
     let rec;
     try { rec = await client.getFile(fileId); } catch (e) {
-      if (e && (e.status === 404 || /not (?:found|exist)/i.test(String(e.message || '')))) return null;
+      // only the CONTRACT's own "no such file" is a missing record; a transport or RPC error ("method not found", a viem HttpRequestError) is a failed read, not a lost copy (CLOUD-9)
+      if (e && e.name === 'ContractFunctionExecutionError' && /does not exist/i.test(String(e.message || ''))) return null;
       throw new ReserveError('get_failed', `fileverse portal read failed (${errName(e)})`);
     }
     if (!rec || typeof rec !== 'object') throw new ReserveError('get_failed', 'fileverse portal read: not a file record');
-    if (typeof rec.portal === 'string' && rec.portal.toLowerCase() !== portal) throw new ReserveError('get_failed', 'fileverse portal read: the record belongs to another portal');
+    // the SDK's `portal` is the portalData object (its address in .portalAddress, beside the portal's KEYS — read one field, never spread or quote the record); a plain string is taken too
+    const recPortal = rec.portal && typeof rec.portal === 'object' ? rec.portal.portalAddress : rec.portal;
+    if (typeof recPortal !== 'string' || recPortal.toLowerCase() !== portal) throw new ReserveError('get_failed', 'fileverse portal read: the record belongs to another portal');
     const raw = String(rec.contentIpfsHash ?? '').trim();
     if (raw === '' || /^(?:ipfs:\/\/)?deleted$/i.test(raw)) return { deleted: true };
     const cid = ipfsCid(raw);
@@ -103,7 +114,7 @@ export function createFileverseDriver({ client, gatewayBase, portalAddress, chai
     kind: 'fileverse',
     exposure: 'public-network',
     chain,
-    describe: () => ({ driver: 'fileverse', chain, namespace, portal, gateway, pinned: 'public IPFS through the owner\'s Pinata account (billed monthly)', registry: 'Portal contract, FileType PUBLIC (enumerable by anyone reading the chain)', write_once: true }),
+    describe: () => ({ driver: 'fileverse', chain, namespace, portal, gateway, pinned: 'public IPFS through the owner\'s Pinata account (billed monthly)', registry: 'Portal contract, FileType PUBLIC (enumerable by anyone reading the chain)', write_once: true, timeout_ms: timeoutMs }),
     place: () => `${chain}/${portal}`,
     limits: { maxBytes },
     isRef: (ref) => parseFileverseRef(ref) !== null,
@@ -126,17 +137,17 @@ export function createFileverseDriver({ client, gatewayBase, portalAddress, chai
       const rec = await record(r.fileId);
       if (!rec || rec.deleted) return null; // the record was emptied by the owner's own hands (delete → ipfs://deleted): a lost copy, the Reserve tries the next one
       if (rec.cid !== r.cid) throw new ReserveError('integrity', 'fileverse copy: the portal now names other bytes than the ones stored'); // a re-pointed record is a tampered copy
-      const res = await request(fetchImpl, gateway, `${gateway}/ipfs/${r.cid}`, { method: 'GET', headers: { accept: 'application/octet-stream' } });
+      const res = await request(fetchImpl, gateway, `${gateway}/ipfs/${r.cid}`, { method: 'GET', headers: { accept: 'application/octet-stream' }, timeoutMs, maxBytes });
       if (res.status === 404) return null; // unpinned and gone from the gateway: a lost copy
       if (res.status !== 200) throw new ReserveError('get_failed', `fileverse gateway answered ${res.status}`);
-      return Buffer.from(await res.arrayBuffer());
+      return readBody(res, maxBytes); // a third-party gateway by design: capped before and while it is read
     },
     async headObject(ref) {
       const r = parseFileverseRef(ref);
       if (!r || r.portal !== portal) throw new ReserveError('get_failed', 'fileverse read: not a ref of this portal');
       const rec = await record(r.fileId);
       if (!rec || rec.deleted) return null;
-      const res = await request(fetchImpl, gateway, `${gateway}/ipfs/${r.cid}`, { method: 'HEAD' });
+      const res = await request(fetchImpl, gateway, `${gateway}/ipfs/${r.cid}`, { method: 'HEAD', timeoutMs });
       if (res.status === 404) return null;
       const len = Number(res.headers.get('content-length'));
       return { bytes: Number.isSafeInteger(len) ? len : null, cid: rec.cid, repointed: rec.cid !== r.cid };

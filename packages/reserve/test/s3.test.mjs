@@ -169,6 +169,13 @@ describe('the driver on the fake S3: round trip, write-once, auth, 404, limits, 
     assert.deepEqual(await again.list(''), [P('capsule.sig'), P('chunks/c1.chunk')].sort());
     const bad = JSON.parse(JSON.stringify(saved)); bad[P('capsule.sig')].cid = cidOfBytes(Buffer.from('x')).cid;
     assert.throws(() => createObjectStorage({ driver: d, gate, index: bad }), { code: 'bad_index' });
+    // CLOUD-7: a ref with a dot segment is refused at start as bad_index — fetch would normalise `/../` away while the signed URI keeps it, so it could only ever end as a misdiagnosed 403 cloud_auth
+    for (const ref of [`capsules/${AGENT}/1-cap/chunks/../chunks/c1.chunk`, `capsules/${AGENT}/./x`, `/capsules/${AGENT}/x`, 'a\\b', 'x'.repeat(1025)]) {
+      const dots = JSON.parse(JSON.stringify(saved)); dots[P('capsule.sig')].ref = ref;
+      const e = assert.throws(() => createObjectStorage({ driver: d, gate, index: dots }), { code: 'bad_index' }, ref);
+      assert.ok(!d.isRef(ref), ref); void e;
+    }
+    assert.ok(d.isRef(P('chunks/c1.chunk'))); assert.equal(f.requests.filter((q) => q.path.includes('..')).length, 0, 'no dot-segment request ever reached the wire');
   });
   test('listObjects(prefix) pages through ListObjectsV2 with the continuation token (the owner\'s tool: has()/list() of the adapter still answer from the index only)', async () => {
     const f = await fake(); const keys = owner();

@@ -1,5 +1,6 @@
 {
   "spec": "ohana-cloud-providers/0.1",
+  "license": "GPL-3.0-or-later — this registry is configuration read by code (REUSE.toml names it in the 'configuration is code' annotation; the ʻohana's copyleft standard of 19 Nov 2026)",
   "about": "The registry of cloud providers the object storage adapter (src/adapters/storage-object.mjs) can ride on. Adding a provider = one driver file under src/adapters/drivers/, one fake under test/helpers/, one row here; test/providers.test.mjs holds every row to a driver and a fake and every driver to a row. `class` private-cloud = the owner's own account, readable only with the owner's credentials; public-network = a public pin anyone with the id can read (the swarm rule applies: artist_choice must be public). `docs` records the pages the driver was written from and the day they were read. Sizes are the provider's own single-upload limits as documented, in bytes. `write_once` says whether a put can refuse to overwrite.",
   "providers": [
     {

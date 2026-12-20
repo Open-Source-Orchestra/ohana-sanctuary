@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createNotionDriver, base64Blocks, codeBlock, headerLine, parseHeaderLine, NOTION_VERSION, NOTION_MAX_BYTES, RICH_TEXT_MAX, RICH_TEXT_PER_BLOCK, CODE_BLOCKS_PER_REQUEST } from '../src/adapters/drivers/notion.mjs';
+import { createNotionDriver, base64Blocks, codeBlock, headerLine, parseHeaderLine, strictBase64, NOTION_VERSION, NOTION_MAX_BYTES, RICH_TEXT_MAX, RICH_TEXT_PER_BLOCK, CODE_BLOCKS_PER_REQUEST } from '../src/adapters/drivers/notion.mjs';
 import { createObjectStorage, signCloudConsent } from '../src/adapters/storage-object.mjs';
 import { cidOfBytes } from '../src/cid.mjs';
 import { generateOwnerKeys } from '../src/capsule-bridge.mjs';
@@ -59,8 +59,9 @@ describe('the driver on the fake Notion: round trip, pagination, auth, 404, limi
     assert.throws(() => createNotionDriver({ endpoint: f.url, parentPageId: f.parentPageId, tokenProvider: async () => TOKEN, version: 'latest' }), { code: 'bad_adapter' });
     assert.throws(() => createNotionDriver({ endpoint: f.url, parentPageId: f.parentPageId, tokenProvider: async () => TOKEN, maxBytes: NOTION_MAX_BYTES + 1 }), { code: 'bad_adapter' });
     const d = createNotionDriver({ parentPageId: 'a1b2c3d4-e5f6-a7b8-c9d0-e1f2a3b4c5d6', tokenProvider: async () => TOKEN });
-    assert.deepEqual(d.describe(), { driver: 'notion', endpoint: 'https://api.notion.com', parent_page: 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6', version: NOTION_VERSION, write_once: false });
-    assert.equal(NOTION_VERSION, '2026-12-01'); assert.equal(d.place(), 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6'); assert.equal(d.exposure, 'private-cloud'); assert.equal(d.limits.maxBytes, 8 * 1024 * 1024);
+    assert.deepEqual(d.describe(), { driver: 'notion', endpoint: 'https://api.notion.com', parent_page: 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6', version: NOTION_VERSION, write_once: false, timeout_ms: 30_000 });
+    assert.equal(NOTION_VERSION, '2026-12-01'); assert.equal(d.place(), 'api.notion.com/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6', 'the place names the API host too'); assert.equal(d.exposure, 'private-cloud'); assert.equal(d.limits.maxBytes, 8 * 1024 * 1024);
+    assert.throws(() => createNotionDriver({ endpoint: f.url, parentPageId: f.parentPageId, tokenProvider: async () => TOKEN, timeoutMs: -1 }), { code: 'bad_adapter' }, 'timeoutMs must be a positive integer');
     for (const verb of ['delete', 'remove', 'trash']) assert.equal(d[verb], undefined);
   });
   test('put → get round trip: a child page titled with the path, a header paragraph, code blocks; a 500 KB object takes one POST + PATCHes and reads back through paginated GETs; the page id is the ref; uri · has · list · place; headers on the wire', async () => {
@@ -82,7 +83,7 @@ describe('the driver on the fake Notion: round trip, pagination, auth, 404, limi
     assert.ok(f.requests.length - before >= 1 && f.requests.slice(before).every((q) => q.method === 'GET' && q.path === `/v1/blocks/${r.ref}/children`), 'read back through block children only');
     assert.deepEqual(await d.headObject(r.ref), { sha256: cidOfBytes(bytes).sha256, bytes: bytes.length });
     assert.equal(st.uri(path), `notion:${r.ref}#${r.cid}`); assert.equal(await st.has(path), true); assert.deepEqual(await st.list(`capsules/${AGENT}`), [path]);
-    assert.deepEqual(await st.place(), { id: `notion:${f.parentPageId}` });
+    assert.deepEqual(await st.place(), { id: `notion:${new URL(f.url).host}/${f.parentPageId}` });
     assert.deepEqual(await d.listObjects('capsules/'), [{ key: path, ref: r.ref }]); assert.deepEqual(await d.listObjects('nothing/'), []);
     assert.equal((await st.put(P('chunks/empty.chunk'), Buffer.alloc(0))).bytes, 0); assert.deepEqual(await st.get(P('chunks/empty.chunk')), Buffer.alloc(0));
     assert.ok(!f.requests.some((q) => /file_uploads/.test(q.path)), 'the File Upload API is never called (see the driver header for why)');
@@ -122,6 +123,23 @@ describe('the driver on the fake Notion: round trip, pagination, auth, 404, limi
     f.drop(r.ref); assert.equal(await st.get(a), null); assert.equal(await d.headObject(r.ref), null); assert.equal(await st.has(a), true);
     const n = f.requests.length; assert.equal(await st.get(P('chunks/never.chunk')), null); assert.equal(f.requests.length, n);
     await rejectsCode(d.getObject('../x'), 'get_failed');
+  });
+  test('TAMPER is integrity, never a missing copy (PAʻA CLOUD-3, R3c-e): a human-added non-base64 block, an appended base64-looking block, and `=` padding mid-stream each → integrity (the Reserve quarantines) — a swapped and a dropped block too; strictBase64 is canonical', async () => {
+    const f = await fake(); const keys = owner();
+    const { st } = storageFor(f, keys);
+    const a = P('chunks/a.chunk'); const bytes = Buffer.alloc(400_000); for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 31 + 7) & 255; // 4 code blocks
+    const r = await st.put(a, bytes);
+    const page = f.pages.get(r.ref); const saved = page.children.slice(); const codes = saved.filter((b) => b.type === 'code');
+    const textBlock = (content) => ({ object: 'block', id: 'human-' + content.length, type: 'code', has_children: false, in_trash: false, code: { rich_text: [{ type: 'text', text: { content }, plain_text: content }], language: 'plain text' } });
+    const expect = async (what, re) => { const e = await rejectsCode(st.get(a), 'integrity'); assert.match(e.message, re, what); };
+    page.children = [...saved, textBlock('hello world')]; await expect('R3c a non-base64 block appended', /base64 that was written/);
+    page.children = [...saved, textBlock('QUJD')]; await expect('R3d a base64 block appended (padding lands mid-stream, or more bytes than stored)', /base64 that was written|another length|does not hash/);
+    page.children = [saved[0], textBlock('QQ=='), ...codes]; await expect('R3e padding mid-stream', /base64 that was written/);
+    page.children = [saved[0], codes[1], codes[0], ...codes.slice(2)]; await expect('R3a swapped blocks', /does not hash/);
+    page.children = saved.slice(0, -1); await expect('R3b last block dropped', /another length|does not hash/);
+    page.children = saved; assert.deepEqual(await st.get(a), bytes, 'restored: the page reads back whole');
+    assert.deepEqual(strictBase64('QUJD'), Buffer.from('ABC')); assert.deepEqual(strictBase64(''), Buffer.alloc(0));
+    for (const bad of ['QUJ', 'QUJD=', 'QQ==QQ==', 'QR==', 'QU JD', 'QUJD\n', '####', null]) assert.equal(strictBase64(bad), null, JSON.stringify(bad));
   });
   test('size: above maxBytes → bad_bytes before any request (the default is this kit\'s 8 MiB cap, said as such)', async () => {
     const f = await fake(); const keys = owner();

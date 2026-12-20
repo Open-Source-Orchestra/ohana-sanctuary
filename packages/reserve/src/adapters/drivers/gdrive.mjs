@@ -21,10 +21,12 @@
 //   * objects above the multipart limit (5 MB) are refused by the adapter before any request (limits.maxBytes); the resumable upload for larger ones is not built;
 //   * every request goes to the configured origin (default https://www.googleapis.com; a loopback http origin for the fake) through drivers/http.mjs; 401 and 403 → cloud_auth with
 //     Google's `reason` word; 404 on download → null; `supportsAllDrives=true` so a folder on a shared drive works too;
-//   * no files.delete, no trash (law L5); the owner's folder is the owner's hands.
+//   * no files.delete, no trash (law L5); the owner's folder is the owner's hands;
+//   * place() = `<API host>/<folder id>` — a consent names the endpoint too, so a yes against Google's API is not a yes against any other host configured for that id (PAʻA CLOUD-11);
+//   * every request carries `timeoutMs` (a constructor option, default DEFAULT_TIMEOUT_MS of drivers/http.mjs); a download is capped at `maxBytes` before and while it is read (CLOUD-4).
 import { createHash, randomBytes } from 'node:crypto';
 import { ReserveError } from '../../util.mjs';
-import { checkOrigin, request, problem, json } from './http.mjs';
+import { checkOrigin, checkTimeout, request, readBody, problem, json, DEFAULT_TIMEOUT_MS } from './http.mjs';
 
 export const GDRIVE_ENDPOINT = 'https://www.googleapis.com';
 export const GDRIVE_MULTIPART_MAX_BYTES = 5 * 1024 * 1024; // "Multipart upload … a small file (5 MB or less)", guides/manage-uploads, read 20 Dec 2026
@@ -48,9 +50,11 @@ export const googleReason = (b) => (b && b.error && Array.isArray(b.error.errors
  *   folderId       the Drive folder the owner made and picked (its id from the folder's URL); the driver never creates folders
  *   tokenProvider  async () => '<current OAuth 2.0 access token>' — the owner's; called at every request, never stored
  *   endpoint       origin (default https://www.googleapis.com; a loopback http origin for the fake)
+ *   timeoutMs      one request's whole wait (default DEFAULT_TIMEOUT_MS)
  */
-export function createGDriveDriver({ folderId, tokenProvider, endpoint = GDRIVE_ENDPOINT, maxBytes = GDRIVE_MULTIPART_MAX_BYTES, fetchImpl = globalThis.fetch } = {}) {
+export function createGDriveDriver({ folderId, tokenProvider, endpoint = GDRIVE_ENDPOINT, maxBytes = GDRIVE_MULTIPART_MAX_BYTES, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = globalThis.fetch } = {}) {
   const origin = checkOrigin(endpoint, 'gdrive driver endpoint');
+  checkTimeout(timeoutMs, 'gdrive driver');
   if (typeof folderId !== 'string' || !ID_RE.test(folderId)) throw new ReserveError('bad_adapter', 'gdrive driver: folderId must be a Drive folder id (the owner picks the folder)');
   if (typeof tokenProvider !== 'function') throw new ReserveError('bad_adapter', 'gdrive driver: tokenProvider must be a function returning the owner\'s current access token');
   if (!(Number.isSafeInteger(maxBytes) && maxBytes > 0 && maxBytes <= GDRIVE_MULTIPART_MAX_BYTES)) throw new ReserveError('bad_adapter', `gdrive driver: maxBytes must be 1..${GDRIVE_MULTIPART_MAX_BYTES} (the multipart upload limit)`);
@@ -62,10 +66,11 @@ export function createGDriveDriver({ folderId, tokenProvider, endpoint = GDRIVE_
     if (typeof t !== 'string' || t.length < 8 || /[\s\u0000-\u001f\u007f]/.test(t)) throw new ReserveError('cloud_auth', 'gdrive driver: the token provider returned no usable access token');
     return t;
   }
-  const send = async (path, { method = 'GET', query = {}, headers = {}, body } = {}) => {
+  const send = async (path, { method = 'GET', query = {}, headers = {}, body, cap } = {}) => {
     const qs = new URLSearchParams({ supportsAllDrives: 'true', ...query }).toString();
-    return request(fetchImpl, origin, `${origin}${path}?${qs}`, { method, headers: { authorization: `Bearer ${await token()}`, accept: 'application/json', ...headers }, body });
+    return request(fetchImpl, origin, `${origin}${path}?${qs}`, { method, headers: { authorization: `Bearer ${await token()}`, accept: 'application/json', ...headers }, body, timeoutMs, ...(cap !== undefined ? { maxBytes: cap } : {}) });
   };
+  const place = `${new URL(origin).host}/${folderId}`;
   const refused = async (res, what) => {
     const b = await json(res.clone()); const reason = googleReason(b);
     if (res.status === 401 || res.status === 403) return new ReserveError('cloud_auth', `gdrive ${what} answered ${res.status} ${reason || ''}: check the access token, its scope (drive.file) and the folder's permissions`.replace(/  /g, ' '));
@@ -76,8 +81,8 @@ export function createGDriveDriver({ folderId, tokenProvider, endpoint = GDRIVE_
   return {
     kind: 'gdrive',
     exposure: 'private-cloud',
-    describe: () => ({ driver: 'gdrive', endpoint: origin, folder: folderId, scope: GDRIVE_SCOPE, write_once: false }),
-    place: () => folderId,
+    describe: () => ({ driver: 'gdrive', endpoint: origin, folder: folderId, scope: GDRIVE_SCOPE, write_once: false, timeout_ms: timeoutMs }),
+    place: () => place,
     limits: { maxBytes },
     isRef: (ref) => typeof ref === 'string' && ID_RE.test(ref),
     async putObject(key, bytes) {
@@ -92,10 +97,10 @@ export function createGDriveDriver({ folderId, tokenProvider, endpoint = GDRIVE_
     },
     async getObject(ref) {
       if (!ID_RE.test(String(ref))) throw new ReserveError('get_failed', 'gdrive download: not a file id');
-      const res = await send(`${FILES}/${encodeURIComponent(ref)}`, { query: { alt: 'media' }, headers: { accept: 'application/octet-stream' } });
+      const res = await send(`${FILES}/${encodeURIComponent(ref)}`, { query: { alt: 'media' }, headers: { accept: 'application/octet-stream' }, cap: maxBytes });
       if (res.status === 404) return null;
       if (res.status !== 200) throw await refused(res, 'download');
-      return Buffer.from(await res.arrayBuffer());
+      return readBody(res, maxBytes);
     },
     async headObject(ref) {
       if (!ID_RE.test(String(ref))) throw new ReserveError('get_failed', 'gdrive metadata: not a file id');

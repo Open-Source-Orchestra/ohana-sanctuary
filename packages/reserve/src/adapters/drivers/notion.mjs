@@ -24,9 +24,14 @@
 // What this driver does with that: ref = the page id; place() = the parent page id; NOT write-once (every put is a new child page; the adapter's sha-256 names the bytes);
 // 401/403 → cloud_auth; a parent not shared → 404 → put_failed with Notion's own advice; 429 → put_failed (no retry here — the Reserve records the copy as failed and the
 // next rest tries again); limits.maxBytes defaults to 8 MiB (this kit's cap: 8 MiB → about 11 MB of base64 → ~75 code blocks → ~38 requests); no delete, no trash (law L5).
+// Reading back is STRICT (PAʻA CLOUD-3): the reassembled text must be canonical base64 — the alphabet only, `=` only as the final padding, a length that is a multiple of four,
+// and a decode→encode round trip that gives the same text — anything else (a human-added block, an edited piece, padding mid-stream) is `integrity`, a TAMPERED copy the Reserve
+// quarantines (spec §8), never `get_failed`, which the Reserve would count as a missing copy and fall through. A failed PATCH leaves a torso page that is never indexed; the next
+// rest writes a new page, so orphans can accumulate against the plan's block limit — said in docs/STORAGE-CLOUD.md §3 (the kit has no delete to clean them, law L5).
+// place() = `<API host>/<parent page id>` (CLOUD-11): a consent names the endpoint too. Every request carries `timeoutMs` (a constructor option; CLOUD-4).
 import { createHash } from 'node:crypto';
 import { ReserveError } from '../../util.mjs';
-import { checkOrigin, request, problem, json } from './http.mjs';
+import { checkOrigin, checkTimeout, request, problem, json, DEFAULT_TIMEOUT_MS } from './http.mjs';
 
 export const NOTION_ENDPOINT = 'https://api.notion.com';
 export const NOTION_VERSION = '2026-12-01'; // reference/versioning, read 20 Dec 2026
@@ -38,6 +43,13 @@ export const NOTION_MAX_BYTES = 8 * 1024 * 1024; // this kit's cap for one objec
 export const HEADER_SPEC = 'ohana-object/0.1';
 const ID_RE = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const B64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** strict base64 → bytes, or null when the text is not the canonical base64 of any byte string (alphabet, padding only at the tail, length % 4, exact round trip) */
+export function strictBase64(text) {
+  if (typeof text !== 'string' || !B64_RE.test(text) || text.length % 4 !== 0) return null;
+  const bytes = Buffer.from(text, 'base64');
+  return bytes.toString('base64') === text ? bytes : null;
+}
 
 /** the base64 of `bytes` cut into code blocks of ≤ RICH_TEXT_PER_BLOCK pieces of ≤ RICH_TEXT_MAX characters → [[piece, …], …] */
 export function base64Blocks(bytes) {
@@ -62,9 +74,11 @@ const notionCode = (b) => (b && typeof b.code === 'string' ? b.code.replace(/[^a
  * createNotionDriver({ parentPageId, tokenProvider, endpoint?, version?, maxBytes?, fetchImpl? })
  *   parentPageId   the page the owner made and shared with the integration ("Connections" on the page); every object becomes a child page of it
  *   tokenProvider  async () => '<internal integration token>' — the owner's; called at every request, never stored
+ *   timeoutMs      one request's whole wait (default DEFAULT_TIMEOUT_MS)
  */
-export function createNotionDriver({ parentPageId, tokenProvider, endpoint = NOTION_ENDPOINT, version = NOTION_VERSION, maxBytes = NOTION_MAX_BYTES, fetchImpl = globalThis.fetch } = {}) {
+export function createNotionDriver({ parentPageId, tokenProvider, endpoint = NOTION_ENDPOINT, version = NOTION_VERSION, maxBytes = NOTION_MAX_BYTES, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = globalThis.fetch } = {}) {
   const origin = checkOrigin(endpoint, 'notion driver endpoint');
+  checkTimeout(timeoutMs, 'notion driver');
   if (typeof parentPageId !== 'string' || !ID_RE.test(parentPageId)) throw new ReserveError('bad_adapter', 'notion driver: parentPageId must be a Notion page id (32 hex, with or without hyphens)');
   if (typeof tokenProvider !== 'function') throw new ReserveError('bad_adapter', 'notion driver: tokenProvider must be a function returning the owner\'s integration token');
   if (typeof version !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(version)) throw new ReserveError('bad_adapter', 'notion driver: version must be a Notion-Version date');
@@ -78,7 +92,8 @@ export function createNotionDriver({ parentPageId, tokenProvider, endpoint = NOT
     if (typeof t !== 'string' || t.length < 8 || /[\s\u0000-\u001f\u007f]/.test(t)) throw new ReserveError('cloud_auth', 'notion driver: the token provider returned no usable token');
     return t;
   }
-  const send = async (path, { method = 'GET', body } = {}) => request(fetchImpl, origin, `${origin}${path}`, { method, headers: { authorization: `Bearer ${await token()}`, 'notion-version': version, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const send = async (path, { method = 'GET', body } = {}) => request(fetchImpl, origin, `${origin}${path}`, { method, headers: { authorization: `Bearer ${await token()}`, 'notion-version': version, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, timeoutMs });
+  const place = `${new URL(origin).host}/${parent}`;
   const refused = async (res, what) => {
     const b = await json(res.clone()); const code = notionCode(b);
     if (res.status === 401 || res.status === 403) return new ReserveError('cloud_auth', `notion ${what} answered ${res.status} ${code}: check the integration token and that the page is shared with the connection`.replace(/  /g, ' '));
@@ -109,8 +124,8 @@ export function createNotionDriver({ parentPageId, tokenProvider, endpoint = NOT
   const driver = {
     kind: 'notion',
     exposure: 'private-cloud',
-    describe: () => ({ driver: 'notion', endpoint: origin, parent_page: parent, version, write_once: false }),
-    place: () => parent,
+    describe: () => ({ driver: 'notion', endpoint: origin, parent_page: parent, version, write_once: false, timeout_ms: timeoutMs }),
+    place: () => place,
     limits: { maxBytes },
     isRef: (ref) => typeof ref === 'string' && ID_RE.test(ref),
     async putObject(key, bytes) {
@@ -133,9 +148,10 @@ export function createNotionDriver({ parentPageId, tokenProvider, endpoint = NOT
       const kids = await children(String(ref).replace(/-/g, '').toLowerCase());
       if (kids === null) return null;
       const codes = kids.filter((b) => b && b.type === 'code');
-      const b64 = codes.map((b) => plain(b.code && b.code.rich_text)).join('');
-      if (!B64_RE.test(b64)) throw new ReserveError('get_failed', 'notion read: the code blocks do not hold base64');
-      return Buffer.from(b64, 'base64');
+      const bytes = strictBase64(codes.map((b) => plain(b.code && b.code.rich_text)).join(''));
+      // not the canonical base64 of any bytes: a human-added block, an edited piece, padding mid-stream — the page was TAMPERED with, it is not missing (CLOUD-3)
+      if (bytes === null) throw new ReserveError('integrity', 'notion copy: the code blocks do not hold the base64 that was written');
+      return bytes;
     },
     async headObject(ref) {
       if (!ID_RE.test(String(ref))) throw new ReserveError('get_failed', 'notion read: not a page id');

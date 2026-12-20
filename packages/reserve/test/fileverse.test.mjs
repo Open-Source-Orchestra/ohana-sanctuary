@@ -143,6 +143,42 @@ describe('the driver on the fake Agent + gateway', () => {
     const n = f.requests.length; assert.equal(await st.get(P('chunks/never.chunk')), null); assert.equal(f.requests.length, n);
     f.client.getFile = async () => 'nope'; await rejectsCode(st.get(a), 'get_failed');
   });
+  test('the record\'s portal is the SDK\'s portalData OBJECT (PAʻA CLOUD-2): the fake answers that shape; a record naming ANOTHER portal (object or string) → get_failed, never bytes; a string of this portal is taken too; the record is never spread, no key of it reaches a message', async () => {
+    const f = await fake(); const keys = owner();
+    const { st, d } = storageFor(f, keys);
+    const a = P('chunks/a.chunk'); const r = await st.put(a, Buffer.from('aaaa-ciphertext-aaaa'));
+    const rec = await f.client.getFile(1);
+    assert.equal(typeof rec.portal, 'object'); assert.equal(rec.portal.portalAddress, PORTAL); assert.ok(!('portalKeys' in rec.portal), 'the fake carries no keys; the real object does — the driver must never spread it');
+    assert.deepEqual(await st.get(a), Buffer.from('aaaa-ciphertext-aaaa'), 'the object shape passes the portal check');
+    const real = f.client.getFile.bind(f.client);
+    const secret = 'did:key:z' + 'Q'.repeat(40);
+    const other = { portalAddress: '0x' + 'EF'.repeat(20), owner: rec.portal.owner, namespace: 'ns', portalKeys: { viewDID: secret, editDID: secret }, verifiers: {} };
+    f.client.getFile = async (id) => ({ ...(await real(id)), portal: other });
+    let e = await rejectsCode(st.get(a), 'get_failed'); assert.match(e.message, /another portal/); assert.ok(!e.message.includes(secret) && !e.message.includes('EF'.repeat(20)));
+    e = await rejectsCode(d.headObject(r.ref), 'get_failed'); assert.match(e.message, /another portal/);
+    f.client.getFile = async (id) => ({ ...(await real(id)), portal: '0x' + 'ef'.repeat(20) });
+    e = await rejectsCode(st.get(a), 'get_failed'); assert.match(e.message, /another portal/, 'a string naming another portal');
+    f.client.getFile = async (id) => ({ ...(await real(id)), portal: PORTAL.toUpperCase().replace('0X', '0x') });
+    assert.deepEqual(await st.get(a), Buffer.from('aaaa-ciphertext-aaaa'), 'a string of THIS portal, in another case, passes');
+    f.client.getFile = async (id) => ({ ...(await real(id)), portal: {} });
+    e = await rejectsCode(st.get(a), 'get_failed'); assert.match(e.message, /another portal/, 'an object without an address is not this portal');
+    for (const portal of [undefined, null, 7]) { f.client.getFile = async (id) => ({ ...(await real(id)), portal }); await rejectsCode(st.get(a), 'get_failed'); }
+  });
+  test('"no such file" is the CONTRACT\'s answer only (CLOUD-9): the real contract hands back empty strings → null (a lost copy); a ContractFunctionExecutionError "does not exist" → null; an RPC/transport error whose text happens to say "not found" → get_failed, the copy is NOT counted lost', async () => {
+    const f = await fake(); const keys = owner();
+    const { st, d } = storageFor(f, keys);
+    const a = P('chunks/a.chunk'); const r = await st.put(a, Buffer.from('x'));
+    assert.equal(await d.getObject(`${PORTAL}/99/${parseFileverseRef(r.ref).cid}`), null, 'an unknown id answers empty strings in the fake, as the mapping does → null');
+    const g = await fake({ contractThrows: true }); const { d: dg } = storageFor(g, keys);
+    assert.equal(await dg.getObject(`${PORTAL}/99/${parseFileverseRef(r.ref).cid}`), null, 'the revert shape → null too');
+    const rpcUrl = ['https://api.pimlico.io/v2/sepolia/rpc?apikey=', 'pim_' + 'k'.repeat(20)].join('');
+    f.client.getFile = async () => { const e = new Error(`HTTP request failed.\nURL: ${rpcUrl}\nDetails: method not found`); e.name = 'HttpRequestError'; throw e; };
+    let e = await rejectsCode(st.get(a), 'get_failed'); assert.match(e.message, /portal read failed \(HttpRequestError\)/); assert.ok(!e.message.includes('pim_') && !e.message.includes('apikey'), 'the error NAME only — a viem message carries the RPC URL with the key');
+    f.client.getFile = async () => { const x = new Error('the file does not exist (said by a proxy)'); x.name = 'ProxyError'; throw x; };
+    e = await rejectsCode(st.get(a), 'get_failed'); assert.match(e.message, /ProxyError/, 'the words alone do not make a lost copy; the error name must be the contract\'s');
+    f.client.getFile = async () => { const x = new Error('File 1 does not exist'); x.name = 'ContractFunctionExecutionError'; throw x; };
+    assert.equal(await st.get(a), null);
+  });
   test('size: above maxBytes → bad_bytes before any call; the index is plain JSON the owner keeps and a NEW adapter reads it; a ref that is not <portal>/<fileId>/<cid> is refused', async () => {
     const keys = owner();
     const f = await fake(); const { st, d, gate } = storageFor(f, keys, { maxBytes: 100 });

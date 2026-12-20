@@ -125,7 +125,8 @@ describe('the consent gate — the owner\'s yes, for THIS agent, on THIS chain; 
     assert.equal(ok({ ownerPub: other.publicKey }).reason, 'consent_not_by_owner');
     assert.equal(ok({ record: signFilecoinConsent({ agentRef: AGENT, chain: CAL, ownerKeys: other }) }).reason, 'consent_not_by_owner', 'a stranger\'s signature is not consent');
     assert.equal(ok({ record: { ...good, ts: '2099-01-01T00:00:00.000Z' } }).reason, 'consent_signature_invalid', 'one changed field breaks the signature');
-    assert.equal(ok({ record: { ...good, sig: good.sig.slice(0, -2) + 'AA' } }).reason, 'consent_signature_invalid');
+    // flip one bit of the DECODED signature and re-encode: ALWAYS a different signature (`sig.slice(0, -2) + 'AA'` could equal the original — the swarm suite's ~1/15 flake)
+    assert.equal(ok({ record: { ...good, sig: (() => { const b = Buffer.from(good.sig, 'base64url'); b[0] ^= 1; return b.toString('base64url'); })() } }).reason, 'consent_signature_invalid');
     assert.equal(ok({ record: { ...good, sig: 12 } }).reason, 'consent_signature_invalid');
     assert.equal(ok({ record: { ...good, sig: '!!not base64!!' } }).reason, 'consent_signature_invalid', 'a malformed signature is a refusal, never a throw');
     assert.ok(!filecoinConsentCanonical(good).includes(good.sig), 'the signature is over the record without itself');

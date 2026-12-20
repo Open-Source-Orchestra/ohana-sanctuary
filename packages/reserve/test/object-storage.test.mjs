@@ -11,7 +11,7 @@ import { cp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createObjectStorage, signCloudConsent, checkCloudConsent, cloudConsentCanonical, assertObjectDriver, describeCloudCopies, CLOUD_CONSENT_SPEC, CLOUD_CONSENT_SCOPE, PAUSE_VAR } from '../src/adapters/storage-object.mjs';
-import { checkOrigin, request, sameOrigin, problem } from '../src/adapters/drivers/http.mjs';
+import { checkOrigin, checkTimeout, request, readBody, contentLength, sameOrigin, problem, DEFAULT_TIMEOUT_MS } from '../src/adapters/drivers/http.mjs';
 import { cidOfBytes } from '../src/cid.mjs';
 import { createMemStorage, createCountingStorage } from '../src/index.mjs';
 import { generateOwnerKeys } from '../src/capsule-bridge.mjs';
@@ -72,8 +72,18 @@ describe('the consent gate ohana-cloud-consent/0.1 — the one way through, ever
     assert.equal(ok({ ownerPub: other.publicKey }).reason, 'consent_not_by_owner');
     assert.equal(ok({ record: signCloudConsent({ agentRef: AGENT, provider: 's3', account: 'host/bucket', ownerKeys: other }) }).reason, 'consent_not_by_owner', 'a stranger\'s signature is not consent');
     assert.equal(ok({ record: { ...good, ts: '2099-01-01T00:00:00.000Z' } }).reason, 'consent_signature_invalid', 'one changed field breaks the signature');
-    assert.equal(ok({ record: { ...good, sig: good.sig.slice(0, -2) + 'AA' } }).reason, 'consent_signature_invalid');
+    // flip one bit of the DECODED signature and re-encode: ALWAYS a different signature (`sig.slice(0, -2) + 'AA'` could equal the original — the swarm suite's ~1/15 flake)
+    assert.equal(ok({ record: { ...good, sig: (() => { const b = Buffer.from(good.sig, 'base64url'); b[0] ^= 1; return b.toString('base64url'); })() } }).reason, 'consent_signature_invalid');
     assert.equal(ok({ record: { ...good, sig: 42 } }).reason, 'consent_signature_invalid');
+    // CLOUD-10: ts is signed and, by design, NOT an expiry — the live choice revokes; an owner who wants a yes to age out passes maxAgeDays
+    const old = signCloudConsent({ agentRef: AGENT, provider: 's3', account: 'host/bucket', ownerKeys: keys, now: () => '1999-01-01T00:00:00.000Z' });
+    assert.deepEqual(ok({ record: old }), { ok: true }, 'no maxAgeDays: a 1999 record stands (revocation is the live choice)');
+    assert.equal(ok({ record: old, maxAgeDays: 365 }).reason, 'consent_expired');
+    assert.deepEqual(ok({ maxAgeDays: 365 }), { ok: true }, 'a fresh record within the age passes');
+    const day = 86_400_000; const t = Date.parse(good.ts);
+    assert.deepEqual(ok({ maxAgeDays: 30, now: () => t + 30 * day }), { ok: true }, 'exactly the age passes'); assert.equal(ok({ maxAgeDays: 30, now: () => t + 30 * day + 1 }).reason, 'consent_expired');
+    assert.equal(ok({ record: { ...signCloudConsent({ agentRef: AGENT, provider: 's3', account: 'host/bucket', ownerKeys: keys, now: () => 'yesterday-ish' }) }, maxAgeDays: 1 }).reason, 'consent_expired', 'an unreadable ts never passes an age check');
+    for (const maxAgeDays of [0, -1, 'soon', NaN]) assert.equal(ok({ maxAgeDays }).reason, 'consent_max_age_malformed', String(maxAgeDays));
     assert.ok(!cloudConsentCanonical(good).includes(good.sig), 'the signature is over the record without itself');
     assert.throws(() => signCloudConsent({ agentRef: AGENT, provider: 's3', account: 'a', ownerKeys: null }), { code: 'bad_keys' });
     assert.throws(() => signCloudConsent({ agentRef: AGENT, provider: 's3', account: 'a', exposure: 'everywhere', ownerKeys: keys }), { code: 'bad_keys' });
@@ -244,6 +254,59 @@ describe('drivers/http.mjs — the one place a driver reaches the network', () =
     await assert.rejects(() => request('not a function', 'https://a.test', 'https://a.test/x', {}), { code: 'bad_adapter' });
     assert.equal(await problem(new Response('x'.repeat(1000) + '\u0007')), 'x'.repeat(400));
     assert.equal(await problem(new Response('a\u0000b')), 'a b');
+  });
+  test('TIMEOUT (PAʻA CLOUD-4): every request carries an AbortSignal.timeout and is RACED against it — a fetch that never answers (and ignores the signal) is `timeout` within the limit, not a hung rest; the default is 30 s; a bad timeoutMs is bad_adapter', async () => {
+    assert.equal(DEFAULT_TIMEOUT_MS, 30_000);
+    let signalSeen = null;
+    const never = (_url, init) => { signalSeen = init.signal; return new Promise(() => {}); };
+    const t0 = Date.now();
+    const e = await rejectsCode(request(never, 'https://a.test', 'https://a.test/x', { timeoutMs: 80 }), 'timeout');
+    const took = Date.now() - t0;
+    assert.ok(took < 2000, `answered in ${took} ms`); assert.match(e.message, /80 ms/);
+    assert.ok(signalSeen instanceof AbortSignal, 'the signal was handed to fetch'); assert.equal(signalSeen.aborted, true);
+    const rejecting = (_url, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason)));
+    await rejectsCode(request(rejecting, 'https://a.test', 'https://a.test/x', { timeoutMs: 20 }), 'timeout');
+    for (const timeoutMs of [0, -5, 1.5, '30', NaN, 3_600_001]) await assert.rejects(() => request(async () => new Response('x'), 'https://a.test', 'https://a.test/x', { timeoutMs }), { code: 'bad_adapter' }, String(timeoutMs));
+    for (const bad of [0, -1, '1', null]) assert.throws(() => checkTimeout(bad), { code: 'bad_adapter' });
+    assert.equal(checkTimeout(1), 1);
+    // a driver passes its own number through (the s3 driver here; the others are built the same way and tested in their suites)
+    const { createS3Driver } = await import('../src/adapters/drivers/s3.mjs');
+    const slow = createS3Driver({ endpoint: 'https://s3.example.test', bucket: 'b-ok', credentials: { accessKeyId: 'FAKEKEYID00000000001', secretAccessKey: 'fake-secret-access-key-' + 'q'.repeat(17) }, timeoutMs: 50, fetchImpl: never });
+    const t1 = Date.now(); await rejectsCode(slow.getObject(P('chunks/a.chunk')), 'timeout'); assert.ok(Date.now() - t1 < 2000);
+    assert.throws(() => createS3Driver({ endpoint: 'https://s3.example.test', bucket: 'b-ok', credentials: { accessKeyId: 'FAKEKEYID00000000001', secretAccessKey: 'fake-secret-access-key-' + 'q'.repeat(17) }, timeoutMs: 0 }), { code: 'bad_adapter' });
+  });
+  test('SIZE CAP (CLOUD-4): a content-length above maxBytes is refused `too_large` BEFORE one byte of the body is read; a body WITHOUT a length is read as a stream that stops at cap + 1; a body within the cap comes back whole; every driver GET is capped at its maxBytes', async () => {
+    let pulled = 0;
+    const huge = () => new Response(new ReadableStream({ pull(c) { pulled++; c.enqueue(new Uint8Array(1024)); } }, { highWaterMark: 0 }), { status: 200, headers: { 'content-length': String(10 ** 12) } }); // highWaterMark 0: pull() runs only when someone reads
+    const e = await rejectsCode(request(async () => huge(), 'https://a.test', 'https://a.test/x', { maxBytes: 1024 }), 'too_large');
+    assert.equal(pulled, 0, 'refused on the header alone — the body stream was never pulled'); assert.match(e.message, /1024 bytes/);
+    const res = await request(async () => huge(), 'https://a.test', 'https://a.test/x', {});
+    assert.equal(pulled, 0, 'without a cap request() reads nothing either'); assert.equal(await readBody(res, 1024).then(() => 'read', (x) => x.code), 'too_large', 'readBody checks the header again');
+    // no content-length: the stream is capped as it arrives
+    let chunks = 0;
+    const endless = () => new Response(new ReadableStream({ pull(c) { chunks++; c.enqueue(new Uint8Array(1000)); } }, { highWaterMark: 0 }), { status: 200 });
+    const r2 = await request(async () => endless(), 'https://a.test', 'https://a.test/x', { maxBytes: 4096 });
+    await rejectsCode(readBody(r2, 4096), 'too_large');
+    assert.ok(chunks >= 5 && chunks <= 7, `stopped right after the cap (${chunks} chunks of 1000 for a 4096 cap)`);
+    // within the cap: the bytes, whole, as a fresh Buffer
+    const body = Buffer.from('ciphertext-of-the-right-size');
+    const ok = await request(async () => new Response(body, { status: 200 }), 'https://a.test', 'https://a.test/x', { maxBytes: 64 });
+    assert.deepEqual(await readBody(ok, 64), body);
+    assert.deepEqual(await readBody(new Response(body, { status: 200, headers: { 'content-length': String(body.length) } }), body.length), body, 'exactly the cap passes');
+    assert.deepEqual(await readBody(new Response(null, { status: 200 }), 0), Buffer.alloc(0), 'an empty body');
+    for (const bad of [-1, 1.5, '5']) { await assert.rejects(() => readBody(new Response('x'), bad), { code: 'bad_adapter' }); await assert.rejects(() => request(async () => new Response('x'), 'https://a.test', 'https://a.test/x', { maxBytes: bad }), { code: 'bad_adapter' }); }
+    assert.equal(contentLength(new Response('x', { headers: { 'content-length': '12' } })), 12); assert.equal(contentLength(new Response('x', { headers: { 'content-length': 'many' } })), null); assert.equal(contentLength({ headers: new Headers() }), null);
+    // the drivers: a GET answered with a huge content-length is refused by each before reading (s3 · gdrive · fileverse — notion reads JSON block lists, not a byte body)
+    const { createS3Driver } = await import('../src/adapters/drivers/s3.mjs'); const { createGDriveDriver } = await import('../src/adapters/drivers/gdrive.mjs'); const { createFileverseDriver } = await import('../src/adapters/drivers/fileverse.mjs');
+    const hugeFetch = async () => huge();
+    const s3 = createS3Driver({ endpoint: 'https://s3.example.test', bucket: 'b-ok', credentials: { accessKeyId: 'FAKEKEYID00000000001', secretAccessKey: 'fake-secret-access-key-' + 'q'.repeat(17) }, maxBytes: 4096, fetchImpl: hugeFetch });
+    await rejectsCode(s3.getObject(P('chunks/a.chunk')), 'too_large');
+    const gd = createGDriveDriver({ folderId: 'folder-ohana-0001', tokenProvider: async () => 'ya29.' + 'g'.repeat(40), maxBytes: 4096, fetchImpl: hugeFetch });
+    await rejectsCode(gd.getObject('f_abcdefghij'), 'too_large');
+    const cid = cidOfBytes(Buffer.from('x')).cid; const portal = '0x' + 'ab'.repeat(20);
+    const fv = createFileverseDriver({ client: { async create() {}, async getFile() { return { portal: { portalAddress: portal }, contentIpfsHash: 'ipfs://' + cid }; } }, gatewayBase: 'https://gw.example.test', portalAddress: portal, namespace: 'ns', maxBytes: 4096, fetchImpl: hugeFetch });
+    await rejectsCode(fv.getObject(`${portal}/1/${cid}`), 'too_large');
+    assert.equal(pulled, 0, 'no driver read a byte of a refused body');
   });
 });
 

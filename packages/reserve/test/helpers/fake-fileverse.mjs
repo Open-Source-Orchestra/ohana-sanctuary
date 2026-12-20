@@ -2,11 +2,14 @@
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // An in-process FAKE of the `@fileverse/agents` Agent methods the fileverse driver and tools/cloud-live.mjs touch, with the shapes the ʻohana read in the SDK SOURCE
 // (FILEVERSE-FACTS packet, 20 Dec 2026): `setupStorage(namespace) → portalAddress` · `create(output) → { hash, fileId: bigint, portalAddress }` (output a Uint8Array or a
-// string; two "uploads" + one "UserOperation") · `getFile(fileId) → { portal, namespace, metadataIpfsHash, contentIpfsHash: 'ipfs://<cid>' }` — a contract read only, NO bytes ·
+// string; two "uploads" + one "UserOperation") · `getFile(fileId) → { portal, namespace, metadataIpfsHash, contentIpfsHash: 'ipfs://<cid>' }` — a contract read only, NO bytes; `portal`
+// is the SDK's portalData OBJECT `{ portalAddress, owner, namespace, metadataIPFSHash }` (agent/index.js: `portal: this.portal`) — WITHOUT the `portalKeys` the real one carries (PAʻA
+// CLOUD-2: the driver must read `.portalAddress`, never spread the record) · an unknown fileId answers the way the CONTRACT does — a record of EMPTY strings, no throw (CLOUD-9) ·
 // `update`, `delete`, `unpin` exist and RECORD the call so a test can prove the driver never made it. Beside the agent, a loopback HTTP "gateway" serves the pinned bytes at
 // `GET /ipfs/<cid>` (200, or 404 when unpinned) the way a Pinata dedicated gateway does (https://docs.pinata.cloud/gateways/retrieving-files).
-// It fails closed the way the SDK and its services fail: no setupStorage → an error naming it · Pinata down → an error · a fileId the portal has no record of → an error
-// saying "does not exist" (the contract read). It is NOT Fileverse: no chain, no Safe, no Pimlico; the portal address is made of repeated bytes; file ids count up from 1; the
+// It fails closed the way the SDK and its services fail: no setupStorage → an error naming it · Pinata down → an error · a fileId the portal has no record of → the contract's
+// empty-strings record (`contractThrows: true` makes it a `ContractFunctionExecutionError` "does not exist" instead, the other shape a viem read can take). It is NOT Fileverse:
+// no chain, no Safe, no Pimlico; the portal address is made of repeated bytes; file ids count up from 1; the
 // pinned CID is our own CIDv1 raw/sha2-256 of the bytes (what Pinata gives a file ≤ 256 KiB; bigger files would be dag-pb — `cidMode: 'dagpb-ish'` fakes a different CID).
 // Tampering helpers: flip(cid) alters the pinned bytes · unpin(cid) drops them from the gateway (the chain record stays) · chainDelete(fileId) writes ipfs://deleted ·
 // repoint(fileId, otherBytes) makes the record name other bytes.
@@ -18,7 +21,9 @@ class NamedError extends Error { constructor(name, message, extra = {}) { super(
 /** a different-looking but valid-shaped CIDv1 (dag-pb codec 0x70) for the same bytes — what a chunked upload would give */
 const dagpbCid = (bytes) => 'b' + base32Encode(Buffer.concat([Buffer.from([0x01, 0x70, 0x12, 0x20]), createHash('sha256').update(Buffer.concat([Buffer.from('dag'), bytes])).digest()]));
 
-export async function startFakeFileverse({ chain = 'sepolia', namespace = 'ohana-test', setUp = true, pinataDown = false, cidMode = 'raw', portalAddress = '0x' + 'ab'.repeat(20) } = {}) {
+export async function startFakeFileverse({ chain = 'sepolia', namespace = 'ohana-test', setUp = true, pinataDown = false, cidMode = 'raw', portalAddress = '0x' + 'ab'.repeat(20), contractThrows = false } = {}) {
+  // the SDK's portalData, as setupStorage() keeps it on the Agent and getFile() hands it back whole — minus portalKeys (the real object carries the portal's private keys)
+  const portalData = Object.freeze({ portalAddress, owner: '0x' + '11'.repeat(20), namespace, metadataIPFSHash: 'ipfs://' + cidOfBytes(Buffer.from(JSON.stringify({ namespace }))).cid });
   const pins = new Map(); // cid → bytes (the owner's Pinata account)
   const files = new Map(); // fileId → { contentIpfsHash, metadataIpfsHash }
   const calls = [];
@@ -54,15 +59,16 @@ export async function startFakeFileverse({ chain = 'sepolia', namespace = 'ohana
     async getFile(fileId) {
       calls.push({ op: 'getFile', fileId: String(fileId) });
       const f = files.get(String(fileId));
-      if (!f) throw new NamedError('ContractFunctionExecutionError', `File ${fileId} does not exist`);
-      return { portal: portalAddress, namespace, metadataIpfsHash: f.metadataIpfsHash, contentIpfsHash: f.contentIpfsHash };
+      if (!f && contractThrows) throw new NamedError('ContractFunctionExecutionError', `The contract function "files" reverted: File ${fileId} does not exist`);
+      if (!f) return { portal: portalData, namespace, metadataIpfsHash: '', contentIpfsHash: '' }; // a Solidity mapping's default: empty strings, no revert
+      return { portal: portalData, namespace, metadataIpfsHash: f.metadataIpfsHash, contentIpfsHash: f.contentIpfsHash };
     },
     async update(fileId, output) { calls.push({ op: 'update', fileId: String(fileId) }); files.get(String(fileId)).contentIpfsHash = pin(Buffer.from(output)); return { fileId }; },
     async delete(fileId) { calls.push({ op: 'delete', fileId: String(fileId) }); files.get(String(fileId)).contentIpfsHash = 'ipfs://deleted'; return { fileId }; },
     async unpin(reference) { calls.push({ op: 'unpin', reference }); pins.delete(String(reference).replace(/^ipfs:\/\//, '')); },
   };
   return {
-    client, gateway, portalAddress, chain, namespace, calls, pins, files, state, requests,
+    client, gateway, portalAddress, portalData, chain, namespace, calls, pins, files, state, requests,
     creates: () => calls.filter((c) => c.op === 'create'),
     cidOf: (fileId) => String(files.get(String(fileId))?.contentIpfsHash ?? '').replace(/^ipfs:\/\//, ''),
     /** a gateway that serves other bytes for the CID (or a pin altered in transit) */

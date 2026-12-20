@@ -69,8 +69,11 @@ export function signCloudConsent({ agentRef, provider, account, exposure = 'priv
 /**
  * The gate. → { ok: true } or { ok: false, reason } — never throws; every refusal names ONE reason and none leaks the record.
  * ownerPub is the Reserve's trusted owner key (b64u): the record's own `owner_pub` is data until it equals it.
+ * `ts` is signed and, BY DESIGN, not an expiry: a consent stands until the owner's live `choice` says otherwise (revocation is the live choice, read at every put — the
+ * swarm and filecoin gates work the same way). An owner who wants a yes to age out passes `maxAgeDays` (gate option): a record older than that, or without a readable
+ * `ts`, is `consent_expired` and the owner signs again. PAʻA CLOUD-10 named the choice; this is it, written down.
  */
-export function checkCloudConsent({ record, ownerPub, agentRef, choice, provider, account, exposure, artistChoice }) {
+export function checkCloudConsent({ record, ownerPub, agentRef, choice, provider, account, exposure, artistChoice, maxAgeDays, now = () => Date.now() }) {
   if (choice !== CLOUD_COPY_CHOICE) return { ok: false, reason: 'choice_not_ciphertext_copy' };
   if (exposure === 'public-network' && artistChoice !== 'public') return { ok: false, reason: 'artist_choice_not_public' }; // a public pin is a public copy: the swarm rule applies
   if (typeof ownerPub !== 'string' || ownerPub.length === 0) return { ok: false, reason: 'owner_pub_missing' };
@@ -85,6 +88,11 @@ export function checkCloudConsent({ record, ownerPub, agentRef, choice, provider
   let good = false;
   try { good = typeof record.sig === 'string' && verifyDetached(ownerPub, Buffer.from(cloudConsentCanonical(record), 'utf8'), record.sig) === true; } catch { good = false; }
   if (!good) return { ok: false, reason: 'consent_signature_invalid' };
+  if (maxAgeDays !== undefined) {
+    if (!(Number.isFinite(maxAgeDays) && maxAgeDays > 0)) return { ok: false, reason: 'consent_max_age_malformed' };
+    const signedAt = Date.parse(String(record.ts)); // the signature already covers ts, so an edited stamp fails above
+    if (!Number.isFinite(signedAt) || now() - signedAt > maxAgeDays * 86_400_000) return { ok: false, reason: 'consent_expired' };
+  }
   return { ok: true };
 }
 
@@ -123,7 +131,7 @@ const asReserveError = (e, code, what) => (e instanceof ReserveError ? e : new R
 /**
  * createObjectStorage({ driver, gate, name?, index?, env? })
  *   driver  see the contract in the header (src/adapters/drivers/*.mjs, or a test's own)
- *   gate    { agentRef, choice, consent, ownerPub, artistChoice? } — read LIVE at every put (checkCloudConsent)
+ *   gate    { agentRef, choice, consent, ownerPub, artistChoice?, maxAgeDays? } — read LIVE at every put (checkCloudConsent); no maxAgeDays = the record never ages out (by design: revocation is the live choice)
  *   index   optional plain object the owner persists (JSON-safe), checked at start
  *   env     the environment the owner hands in (`{ OHANA_CLOUD_PAUSED: '1' }` pauses every put); this library reads no process environment
  */
@@ -137,7 +145,7 @@ export function createObjectStorage({ driver, gate, name, index = {}, env = {} }
   const maxBytes = driver.limits.maxBytes;
   for (const [p, e] of Object.entries(index)) { validateStoragePath(p); checkIndexEntry(e, maxBytes, driver); }
   const check = () => (typeof gate.agentRef === 'string' && gate.agentRef
-    ? checkCloudConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, choice: gate.choice, provider: kind, account, exposure: driver.exposure, artistChoice: gate.artistChoice })
+    ? checkCloudConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, choice: gate.choice, provider: kind, account, exposure: driver.exposure, artistChoice: gate.artistChoice, ...(gate.maxAgeDays !== undefined ? { maxAgeDays: gate.maxAgeDays } : {}) })
     : { ok: false, reason: 'agent_ref_missing' });
   const entry = (p) => (Object.hasOwn(index, p) ? index[p] : null);
 

@@ -90,7 +90,8 @@ describe('the consent gate (ʻohana review 5 Dec 2026, consensus #1) — every c
     assert.equal(ok({ ownerPub: other.publicKey }).reason, 'consent_not_by_owner');
     assert.equal(ok({ record: signConsent({ agentRef: AGENT, artistChoice: 'public', ownerKeys: other }) }).reason, 'consent_not_by_owner', 'a stranger\'s signature is not consent');
     assert.equal(ok({ record: { ...good, ts: '2099-01-01T00:00:00.000Z' } }).reason, 'consent_signature_invalid', 'one changed field breaks the signature');
-    assert.equal(ok({ record: { ...good, sig: good.sig.slice(0, -2) + 'AA' } }).reason, 'consent_signature_invalid');
+    // flip one bit of the DECODED signature and re-encode: ALWAYS a different signature (the old `sig.slice(0, -2) + 'AA'` equalled the original whenever the last two base64url characters already were 'AA' — a red run in ~15 for nothing)
+    assert.equal(ok({ record: { ...good, sig: (() => { const b = Buffer.from(good.sig, 'base64url'); b[0] ^= 1; return b.toString('base64url'); })() } }).reason, 'consent_signature_invalid');
     assert.equal(ok({ ownerPub: '' }).reason, 'owner_pub_missing', 'no trusted key → no verdict, never "trust whoever signed"');
     assert.ok(!consentCanonical(good).includes(good.sig), 'the signature is over the record without itself');
   });

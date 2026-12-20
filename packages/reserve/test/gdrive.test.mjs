@@ -54,8 +54,10 @@ describe('the driver on the fake Drive: round trip, auth, 404, limits, index, li
     assert.throws(() => createGDriveDriver({ endpoint: f.url, folderId: f.folderId, tokenProvider: TOKEN }), { code: 'bad_adapter' }, 'a token string instead of a provider is refused: the kit never holds the token');
     assert.throws(() => createGDriveDriver({ endpoint: f.url, folderId: f.folderId, tokenProvider: async () => TOKEN, maxBytes: GDRIVE_MULTIPART_MAX_BYTES + 1 }), { code: 'bad_adapter' });
     const d = createGDriveDriver({ folderId: f.folderId, tokenProvider: async () => TOKEN });
-    assert.deepEqual(d.describe(), { driver: 'gdrive', endpoint: GDRIVE_ENDPOINT, folder: f.folderId, scope: 'https://www.googleapis.com/auth/drive.file', write_once: false });
-    assert.equal(d.limits.maxBytes, 5 * 1024 * 1024); assert.equal(d.place(), f.folderId); assert.equal(d.exposure, 'private-cloud');
+    assert.deepEqual(d.describe(), { driver: 'gdrive', endpoint: GDRIVE_ENDPOINT, folder: f.folderId, scope: 'https://www.googleapis.com/auth/drive.file', write_once: false, timeout_ms: 30_000 });
+    assert.equal(d.limits.maxBytes, 5 * 1024 * 1024); assert.equal(d.place(), `www.googleapis.com/${f.folderId}`, 'the place names the API host too (a yes to Google\'s API is not a yes to another host configured for the same id)'); assert.equal(d.exposure, 'private-cloud');
+    assert.throws(() => createGDriveDriver({ endpoint: f.url, folderId: f.folderId, tokenProvider: async () => TOKEN, timeoutMs: 0 }), { code: 'bad_adapter' }, 'timeoutMs must be a positive integer');
+    assert.equal(createGDriveDriver({ endpoint: f.url, folderId: f.folderId, tokenProvider: async () => TOKEN, timeoutMs: 5000 }).describe().timeout_ms, 5000);
     for (const verb of ['delete', 'remove', 'trash']) assert.equal(d[verb], undefined);
   });
   test('put → get round trip: one file per object in the owner\'s folder (name = path, octet-stream, appProperties ohana_key + ohana_sha256), the file id is the ref; uri · has · list · place; the bearer header on the wire', async () => {
@@ -72,7 +74,7 @@ describe('the driver on the fake Drive: round trip, auth, 404, limits, index, li
     assert.deepEqual(await st.get(path), bytes);
     assert.equal(f.requests.at(-1).query.alt, 'media');
     assert.equal(st.uri(path), `gdrive:${r.ref}#${r.cid}`); assert.equal(await st.has(path), true); assert.deepEqual(await st.list(`capsules/${AGENT}`), [path]);
-    assert.deepEqual(await st.place(), { id: `gdrive:${f.folderId}` });
+    assert.deepEqual(await st.place(), { id: `gdrive:${new URL(f.url).host}/${f.folderId}` });
     assert.ok(!JSON.stringify(st.describe()).includes(TOKEN));
     assert.equal((await st.put(P('chunks/empty.chunk'), Buffer.alloc(0))).bytes, 0); assert.deepEqual(await st.get(P('chunks/empty.chunk')), Buffer.alloc(0));
   });

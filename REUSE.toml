@@ -21,7 +21,7 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 # ── 2 · configuration is code ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [[annotations]]
-path = [".gitignore", "**/.gitignore", "package.json", "**/package.json", "**/pyproject.toml", "**/setup.cfg", "**/wrangler*.jsonc", "REUSE.toml", "tools/preview-origin.txt", "site/ohana.config.json", "**/VENDORED.json", "site/vendor/MANIFEST.json"]
+path = [".gitignore", "**/.gitignore", "package.json", "**/package.json", "**/pyproject.toml", "**/setup.cfg", "**/wrangler*.jsonc", "REUSE.toml", "tools/preview-origin.txt", "site/ohana.config.json", "**/VENDORED.json", "site/vendor/MANIFEST.json", "packages/reserve/src/adapters/providers.json"]
 SPDX-FileCopyrightText = "2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
