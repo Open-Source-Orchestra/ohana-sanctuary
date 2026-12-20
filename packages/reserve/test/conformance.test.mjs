@@ -3,6 +3,8 @@
 // Spec §8 — "every runtime/storage adapter must pass": the SAME suite runs against three runtime adapters (local brain · openai-compatible against a
 // mock server · taurus against a fake Taurus agent API) and four storage adapters (filesystem · in-memory · filecoin against a fake Synapse client, behind its
 // owner-signed consent gate, beside an in-memory copy · thirds: the memory-in-thirds composite over home ×2 + swarm + filecoin in-memory thirds, law L25). Law L13: any model, any server. (Restart safety is in crash.test.mjs.)
+// The `thirds` column proves ONE thing: a thirds adapter whose thirds AGREE behaves like any single adapter under the Reserve — the damage helpers below hurt every
+// member of every third identically, so no disagreement, quorum, anchor or repair is exercised here. Disagreement is thirds.test.mjs's job (and law L25's).
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';

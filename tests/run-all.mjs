@@ -43,7 +43,12 @@ function summarize(label, r, ms) {
   const fail = count(out, /^# fail (\d+)/m) ?? count(out, /(\d+) failed/) ?? 0;
   const skipped = count(out, /^# skipped (\d+)/m) ?? count(out, /(\d+) skipped/) ?? 0;
   rows.push({ label, status: r.status === 0 ? 'ok' : 'FAIL', pass, fail, skipped, ms });
-  if (r.status !== 0) process.stderr.write(`\n--- ${label} output (tail) ---\n${out.split('\n').slice(-70).join('\n')}\n`);
+  if (r.status !== 0) {
+    // name every red test, however deep the TAP nesting — the tail alone can miss the `not ok` lines of a long group (PAʻA review THIRDS-8, 20 Dec 2026)
+    const reds = out.split('\n').filter((l) => /^\s*not ok\b/.test(l));
+    if (reds.length) process.stderr.write(`\n--- ${label}: ${reds.length} red line(s) ---\n${reds.join('\n')}\n`);
+    process.stderr.write(`\n--- ${label} output (tail) ---\n${out.split('\n').slice(-70).join('\n')}\n`);
+  }
 }
 const runSync = (label, cmd, args, cwd) => {
   const t0 = Date.now();
