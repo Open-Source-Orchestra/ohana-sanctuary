@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // Spec §8 — "every runtime/storage adapter must pass": the SAME suite runs against three runtime adapters (local brain · openai-compatible against a
-// mock server · taurus against a fake Taurus agent API) and three storage adapters (filesystem · in-memory · filecoin against a fake Synapse client, behind its
-// owner-signed consent gate, beside an in-memory copy). Law L13: any model, any server. (Restart safety is in crash.test.mjs.)
+// mock server · taurus against a fake Taurus agent API) and four storage adapters (filesystem · in-memory · filecoin against a fake Synapse client, behind its
+// owner-signed consent gate, beside an in-memory copy · s3 — the object storage adapter on the s3 driver against a fake S3 that verifies SigV4, behind the cloud
+// consent gate, beside an in-memory copy). Law L13: any model, any server. (Restart safety is in crash.test.mjs.)
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createCountingStorage, createMemStorage, createFsStorage, verifyReceiptChain } from '../src/index.mjs';
 import { createFilecoinStorage, signFilecoinConsent } from '../src/adapters/storage-filecoin.mjs';
+import { createObjectStorage, signCloudConsent } from '../src/adapters/storage-object.mjs';
+import { createS3Driver } from '../src/adapters/drivers/s3.mjs';
 import { startFakeSynapse } from './helpers/fake-synapse.mjs';
+import { startFakeS3 } from './helpers/fake-s3.mjs';
 import { objectBase } from '../src/copies.mjs';
 import { listTree } from '../src/sandbox.mjs';
 import { sha256Hex } from '../src/util.mjs';
@@ -18,18 +22,23 @@ import { cleanupAfterAll } from './helpers/tmp.mjs';
 
 cleanupAfterAll();
 const worlds = [];
-after(async () => { for (const w of worlds) await closeWorld(w); });
+after(async () => { for (const w of worlds) { await closeWorld(w); if (w.s3) await w.s3.close(); } });
 const FREE = { prices: { in_per_mtok_cents: 0, out_per_mtok_cents: 0 } };
 const FREE_TAURUS = { prices: { per_ask_cents: 0 } };
+const S3_KEY = { accessKeyId: 'FAKEKEYID00000000001', secretAccessKey: 'fake-secret-access-key-' + 'q'.repeat(17) }; // what the fake S3 demands; obviously synthetic (not AWS's AKIA… shape, law L18)
 
 async function build(rtKind, stKind, extra = {}) {
   const synapse = stKind === 'filecoin' ? startFakeSynapse() : null;
+  const s3 = stKind === 's3' ? await startFakeS3({ accounts: { [S3_KEY.accessKeyId]: S3_KEY.secretAccessKey } }) : null;
   const gate = { choice: 'ciphertext-copy' };
+  let s3driver = null;
   const storageOverride = stKind === 'mem' ? () => [createCountingStorage(createMemStorage({ id: 'mem-copy-alpha-7f3' })), createMemStorage({ id: 'mem-copy-beta-9c1' })]
     : stKind === 'filecoin' ? () => [createCountingStorage(createFilecoinStorage({ client: synapse.client, gate })), createMemStorage({ id: 'mem-beside-filecoin-2c4' })]
-      : (s) => [createCountingStorage(s[0]), s[1]];
+      : stKind === 's3' ? () => { s3driver = createS3Driver({ endpoint: s3.url, bucket: s3.bucket, region: s3.region, credentials: S3_KEY }); return [createCountingStorage(createObjectStorage({ driver: s3driver, gate })), createMemStorage({ id: 'mem-beside-s3-5e8' })]; }
+        : (s) => [createCountingStorage(s[0]), s[1]];
   const w = await makeWorld({ plainKeys: true, openai: rtKind === 'openai', openaiOptions: FREE, taurus: rtKind === 'taurus', taurusOptions: FREE_TAURUS, storageOverride, ...extra, agent: { runtime: rtKind, ...(extra.agent ?? {}) } });
   if (synapse) { gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signFilecoinConsent({ agentRef: w.ref, chain: 'calibration', ownerKeys: w.bundle.owner }); w.synapse = synapse; }
+  if (s3) { gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signCloudConsent({ agentRef: w.ref, provider: 's3', account: s3driver.place(), ownerKeys: w.bundle.owner }); w.s3 = s3; }
   worlds.push(w);
   w.rt = w.runtimes[rtKind];
   w.kind = { rtKind, stKind };
@@ -44,6 +53,7 @@ async function flipChunks(w, i) {
     const inner = innerOf(w, i);
     const raw = inner._files ?? null;
     if (inner.kind === 'filecoin') w.synapse.flip(inner.index[p].pieceCid);
+    else if (inner.kind === 's3') w.s3.flip(inner.index[p].ref);
     else if (raw) { const b = Buffer.from(raw.get(p)); b[b.length >> 1] ^= 1; raw.set(p, b); } else {
       const root = w.storageRoots[i]; const b = await readFile(join(root, p)); b[b.length >> 1] ^= 1; await writeFile(join(root, p), b);
     }
@@ -52,7 +62,7 @@ async function flipChunks(w, i) {
 async function dropCopy(w, i) {
   const base = headBase(w);
   const inner = innerOf(w, i);
-  if (inner.kind === 'filecoin') { for (const p of await inner.list(base)) w.synapse.drop(inner.index[p].pieceCid); } else if (inner._files) { const raw = inner._files; for (const p of [...raw.keys()]) if (p.startsWith(base)) raw.delete(p); } else {
+  if (inner.kind === 'filecoin') { for (const p of await inner.list(base)) w.synapse.drop(inner.index[p].pieceCid); } else if (inner.kind === 's3') { for (const p of await inner.list(base)) w.s3.drop(inner.index[p].ref); } else if (inner._files) { const raw = inner._files; for (const p of [...raw.keys()]) if (p.startsWith(base)) raw.delete(p); } else {
     const { rm } = await import('node:fs/promises'); await rm(join(w.storageRoots[i], base), { recursive: true });
   }
 }
@@ -63,7 +73,7 @@ const lastSystem = (w) => (w.kind.rtKind === 'taurus' ? w.fake.requests.at(-1).b
 const remoteCalls = (w) => (w.kind.rtKind === 'taurus' ? w.fake : w.mock).requests.length;
 
 for (const rtKind of ['local', 'openai', 'taurus']) {
-  for (const stKind of ['fs', 'mem', 'filecoin']) {
+  for (const stKind of ['fs', 'mem', 'filecoin', 's3']) {
     describe(`conformance · runtime=${rtKind} · storage=${stKind}`, () => {
       test('rest → wake round trip at core, project and full: the right files come back and the agent can show it', async () => {
         const w = await build(rtKind, stKind);

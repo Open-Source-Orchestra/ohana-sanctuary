@@ -160,6 +160,7 @@ export function createS3Driver({ endpoint, region = 'us-east-1', bucket, credent
     describe: () => ({ driver: 's3', endpoint: origin, bucket, region, virtual_host: virtualHost, write_once: writeOnce, access_key: (typeof credentials === 'function' ? '(provider)' : credentials.accessKeyId.slice(0, 4) + '…') }),
     place: () => `${host}/${bucket}`,
     limits: { maxBytes },
+    isRef: (ref) => typeof ref === 'string' && ref.length > 0 && ref.length <= 1024 && !/[\u0000-\u001f\u007f]/.test(ref), // an S3 key is the capsule path itself (1,024 bytes max on AWS)
     async putObject(key, bytes) {
       const sha = sha256Hex(bytes);
       const extra = { 'content-type': 'application/octet-stream', 'x-amz-meta-sha256': sha, ...(writeOnce ? { 'if-none-match': '*' } : {}) };

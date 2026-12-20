@@ -51,6 +51,11 @@ export { createSwarmStorage, signConsent, checkConsent, consentCanonical, descri
 export { cidOfBytes, cidFromSha256Hex, parseCidV1Raw, humanCid, base32Encode, base32Decode } from './cid.mjs';
 export { createFilecoinStorage, signFilecoinConsent, checkFilecoinConsent, filecoinConsentCanonical, assertFilecoinNetwork, describeFilecoinCopies, FILECOIN_CONSENT_SPEC, FILECOIN_CONSENT_SCOPE, FILECOIN_NETWORKS, MIN_UPLOAD_SIZE, MAX_UPLOAD_SIZE } from './adapters/storage-filecoin.mjs';
 export { parsePieceCidV2, pieceCidClaimsSize } from './piece-cid.mjs';
+export { createObjectStorage, signCloudConsent, checkCloudConsent, cloudConsentCanonical, assertObjectDriver, describeCloudCopies, CLOUD_CONSENT_SPEC, CLOUD_CONSENT_SCOPE, CLOUD_COPY_CHOICE, EXPOSURES } from './adapters/storage-object.mjs';
+export { createS3Driver, signV4, S3_MAX_PUT_BYTES } from './adapters/drivers/s3.mjs';
+export { createGDriveDriver, GDRIVE_MULTIPART_MAX_BYTES, GDRIVE_SCOPE } from './adapters/drivers/gdrive.mjs';
+export { createNotionDriver, NOTION_VERSION, NOTION_MAX_BYTES } from './adapters/drivers/notion.mjs';
+export { createFileverseDriver, FILEVERSE_CHAINS, FILEVERSE_MAX_BYTES } from './adapters/drivers/fileverse.mjs';
 export { createLocalRuntime } from './adapters/runtime-local.mjs';
 export { createOpenAIRuntime } from './adapters/runtime-openai.mjs';
 export { createTaurusRuntime, beaconLine, taurusLabel, BEACON_PREFIX } from './runtimes/taurus.mjs';

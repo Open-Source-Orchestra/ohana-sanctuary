@@ -86,13 +86,19 @@ describe('restored files are data, never code (law L11)', () => {
     }
   });
 
-  test('the only files that may reach the network are the openai-compatible runtime, the taurus runtime and the swarm storage adapter, each only through fetch against its configured base URL', async () => {
-    const NETWORK_FILES = ['runtime-openai.mjs', 'runtimes/taurus.mjs', 'storage-swarm.mjs'];  // storage-swarm: Bee API origin, loopback http or https only, two routes (POST /bytes, GET /bytes/{ref}) · taurus: one route (POST /api/agents/<id>/ask)
+  test('the only files that may reach the network are the openai-compatible runtime, the taurus runtime, the swarm storage adapter and the cloud drivers (through drivers/http.mjs alone), each only through fetch against its configured base URL', async () => {
+    const NETWORK_FILES = ['runtime-openai.mjs', 'runtimes/taurus.mjs', 'storage-swarm.mjs', 'adapters/drivers/http.mjs', 'adapters/drivers/s3.mjs', 'adapters/drivers/gdrive.mjs', 'adapters/drivers/notion.mjs'];  // storage-swarm: Bee API origin, loopback http or https only, two routes (POST /bytes, GET /bytes/{ref}) · taurus: one route (POST /api/agents/<id>/ask) · drivers: name `globalThis.fetch` as a default only; the call is in drivers/http.mjs (lane cloud-storage, 20 Dec 2026)
     for (const f of SRC) {
       const code = strip(await read(f));
       const uses = /\bfetch\b/.test(code);
       assert.equal(uses, NETWORK_FILES.some((n) => f.endsWith(n)), `${relative(ROOT, f)}: fetch usage`);
+      if (/adapters\/drivers\/(?!http\.mjs)/.test(f)) {
+        assert.ok(!/\bfetch\s*\(|fetchImpl\s*\(/.test(code), `${relative(ROOT, f)}: a cloud driver never calls fetch itself — only drivers/http.mjs request() does`);
+        assert.ok(!/process\.env/.test(code), `${relative(ROOT, f)}: a cloud driver reads no environment (law L13)`);
+      }
     }
+    const http = strip(await read(join(ROOT, 'src/adapters/drivers/http.mjs')));
+    assert.equal((http.match(/fetchImpl\(/g) ?? []).length, 1, 'drivers/http.mjs makes exactly one kind of request'); assert.match(http, /redirect: 'manual'/); assert.match(http, /sameOrigin\(url, origin\)/);
     const swarm = strip(await read(join(ROOT, 'src/adapters/storage-swarm.mjs')));
     assert.equal((swarm.match(/fetchImpl\(/g) ?? []).length, 2, 'the swarm adapter makes exactly two kinds of request');
     assert.match(swarm, /\$\{base\}\/bytes`/); assert.match(swarm, /\$\{base\}\/bytes\/\$\{e\.reference\}`/);
@@ -124,8 +130,8 @@ describe('the destructive paths are where we say they are (law L5: no AI decides
     }
   });
 
-  test('storage adapters have no delete: the Reserve can never remove a copy', async () => {
-    for (const f of SRC.filter((x) => /adapters\/storage-/.test(x))) assert.ok(!/\b(delete|remove|unlink|rm|rmdir)\s*[:(]/.test(strip(await read(f)).replace(/await unlink\(tmp\)|unlink\(tmp\)/g, '')), relative(ROOT, f));
+  test('storage adapters and cloud drivers have no delete: the Reserve can never remove a copy', async () => {
+    for (const f of SRC.filter((x) => /adapters\/storage-|adapters\/drivers\//.test(x))) assert.ok(!/\b(delete|remove|unlink|rm|rmdir|trash|purge)\s*[:(]/.test(strip(await read(f)).replace(/await unlink\(tmp\)|unlink\(tmp\)/g, '')), relative(ROOT, f));
   });
 
   test('last_restore_verified_at is assigned in exactly the places that follow a passing RESTORE drill — and never by the ciphertext or canary code (law L6)', async () => {

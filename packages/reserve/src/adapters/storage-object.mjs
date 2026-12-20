@@ -13,6 +13,7 @@
 //   putObject(key, bytes) → { ref }      ref = what the provider calls the object (an object key, a file id, a page id, a file id on a portal)
 //   getObject(ref) → Uint8Array | null  null = the provider says "not found" (a missing copy; the Reserve tries the next copy)
 //   headObject?(ref) → { bytes, sha256? } | null      listObjects?(prefix) → [{ key, ref }]     (optional; the owner's live check uses them)
+//   isRef?(ref) → boolean   the provider's own id shape (a Drive file id, a Notion page id); the index check and every put answer are held to it when present
 //   limits          { maxBytes }  — the largest object one put may send on this provider (from the provider's documentation, cited in the driver header)
 //
 // Rules, each with a test (test/object-storage.test.mjs):
@@ -94,21 +95,22 @@ export function assertObjectDriver(d) {
   if (typeof d.kind !== 'string' || !KIND_RE.test(d.kind)) throw bad('kind must be a short lower-case name');
   if (!EXPOSURES.includes(d.exposure)) throw bad('exposure must be private-cloud or public-network');
   for (const m of ['describe', 'place', 'putObject', 'getObject']) if (typeof d[m] !== 'function') throw bad(`lacks ${m}()`);
-  for (const m of ['headObject', 'listObjects']) if (d[m] !== undefined && typeof d[m] !== 'function') throw bad(`${m} must be a function when present`);
+  for (const m of ['headObject', 'listObjects', 'isRef']) if (d[m] !== undefined && typeof d[m] !== 'function') throw bad(`${m} must be a function when present`);
   if (!d.limits || !Number.isSafeInteger(d.limits.maxBytes) || d.limits.maxBytes < 1) throw bad('limits.maxBytes must be a positive integer');
   const acc = d.place();
   if (typeof acc !== 'string' || acc.length === 0 || acc.length > 512) throw bad('place() must name the account as a non-empty string');
-  for (const verb of ['delete', 'remove', 'deleteObject', 'removeObject', 'purge']) if (typeof d[verb] === 'function') throw bad(`exposes ${verb}() — storage has no delete (law L5)`);
+  for (const verb of ['delete', 'remove', 'deleteObject', 'removeObject', 'purge']) if (typeof d[verb] === 'function') throw bad(`exposes ${verb}() — a storage driver may not hold a deleting method, law L5`);
   return d;
 }
 
-const validRef = (ref) => typeof ref === 'string' && ref.length > 0 && ref.length <= REF_MAX && !/[\u0000-\u001f\u007f]/.test(ref);
+/** a usable object reference: a short string without control characters — and, when the driver knows its provider's id shape, one it accepts */
+const validRef = (ref, driver) => typeof ref === 'string' && ref.length > 0 && ref.length <= REF_MAX && !/[\u0000-\u001f\u007f]/.test(ref) && (typeof driver.isRef !== 'function' || driver.isRef(ref) === true);
 
 /** Validate one index entry the owner hands back (a JSON file can be edited by anyone who can write it). → the entry, or throws bad_index. */
-function checkIndexEntry(e, maxBytes) {
+function checkIndexEntry(e, maxBytes, driver) {
   const bad = (why) => new ReserveError('bad_index', `cloud index entry is malformed (${why})`);
   if (!e || typeof e !== 'object' || Array.isArray(e)) throw bad('not an object');
-  if (!validRef(e.ref)) throw bad('ref');
+  if (!validRef(e.ref, driver)) throw bad('ref');
   if (!Number.isSafeInteger(e.bytes) || e.bytes < 0 || e.bytes > maxBytes) throw bad('bytes');
   if (typeof e.sha256 !== 'string' || !HEX64.test(e.sha256) || e.cid !== cidFromSha256Hex(e.sha256)) throw bad('cid/sha256');
   return e;
@@ -133,7 +135,7 @@ export function createObjectStorage({ driver, gate, name, index = {}, env = {} }
   const kind = driver.kind;
   const account = driver.place();
   const maxBytes = driver.limits.maxBytes;
-  for (const [p, e] of Object.entries(index)) { validateStoragePath(p); checkIndexEntry(e, maxBytes); }
+  for (const [p, e] of Object.entries(index)) { validateStoragePath(p); checkIndexEntry(e, maxBytes, driver); }
   const check = () => (typeof gate.agentRef === 'string' && gate.agentRef
     ? checkCloudConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, choice: gate.choice, provider: kind, account, exposure: driver.exposure, artistChoice: gate.artistChoice })
     : { ok: false, reason: 'agent_ref_missing' });
@@ -161,7 +163,7 @@ export function createObjectStorage({ driver, gate, name, index = {}, env = {} }
       if (p.split('/')[1] !== gate.agentRef) throw new ReserveError('consent_required', 'no cloud copy without the owner\'s consent (object belongs to another agent)');
       let res;
       try { res = await driver.putObject(p, b); } catch (e) { throw asReserveError(e, 'put_failed', `${kind} put refused`); }
-      if (!res || typeof res !== 'object' || !validRef(res.ref)) throw new ReserveError('put_failed', `${kind} put: the driver returned no object reference`);
+      if (!res || typeof res !== 'object' || !validRef(res.ref, driver)) throw new ReserveError('put_failed', `${kind} put: the driver returned no usable object reference`);
       const { cid, sha256 } = cidOfBytes(b);
       index[p] = { ref: res.ref, sha256, cid, bytes: b.length };
       return { path: p, bytes: b.length, ref: res.ref, cid };
