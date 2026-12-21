@@ -287,8 +287,8 @@
       "source": "packages/door-kit/src/kit/diff.mjs"
     },
     "vendor/door-kit/doctor.mjs": {
-      "sha256": "06f877fa538d8b5ebdce26f3bb6d0ac10f3f4bb25831171c0638fcbbea2335e2",
-      "bytes": 34480,
+      "sha256": "a646462f572e3f7203b268b4d1c4c65bece791e20712a41e3cf373536cea80f7",
+      "bytes": 34602,
       "source": "packages/door-kit/src/kit/doctor.mjs"
     },
     "vendor/door-kit/facts.mjs": {
