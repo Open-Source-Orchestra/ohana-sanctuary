@@ -16,7 +16,7 @@
 //   … --landing FILE.json                                    render the landing strip (renderLanding below) at <!-- ohana:landing --> of index.html — --out only;
 //                                                            the strip's words and links come from FILE, never from this repository, so a fork's door says its own
 //
-// Managed (regenerated, never hand-edited): site/vendor/**  site/previews/**  site/data/vectors/**  site/data/chains.json  site/data/friends.json  site/data/lessons.json  site/data/family.json  site/licenses/**
+// Managed (regenerated, never hand-edited): site/vendor/**  site/previews/**  site/data/vectors/**  site/data/chains.json  site/data/friends.json  site/data/lessons.json  site/data/family.json  site/data/providers.json  site/licenses/**
 //   site/blueprint/**  site/spec/**  site/frames/**  site/ohana.config.json  site/NOTICE-ohana-sanctuary  and the <!-- ohana:frame --> block of every page.
 // Everything else under site/ is hand-written source. site/vendor/MANIFEST.json records, for every copied file, its source path and sha-256.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync, existsSync, cpSync, lstatSync } from 'node:fs';
@@ -38,7 +38,7 @@ const posixRel = (p) => p.split(sep).join('/');
 
 // ── what is managed ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export const MANAGED_DIRS = ['vendor', 'previews', 'data/vectors', 'licenses', 'blueprint', 'spec', 'frames'];
-export const MANAGED_FILES = ['data/chains.json', 'data/friends.json', 'data/lessons.json', 'data/family.json', 'ohana.config.json', 'NOTICE-ohana-sanctuary', 'js/cw/scan.mjs'];
+export const MANAGED_FILES = ['data/chains.json', 'data/friends.json', 'data/lessons.json', 'data/family.json', 'data/providers.json', 'ohana.config.json', 'NOTICE-ohana-sanctuary', 'js/cw/scan.mjs'];
 const SKIP_COPY = new Set(['qa', '.git', 'node_modules']);
 const IGNORE_FOR_FRAME = ['previews', 'qa', 'tests'];
 
@@ -237,6 +237,11 @@ async function collect(targetDir, origin, { base = '/', indexable = false, landi
     out.copy(`vendor/reserve/${posixRel(relative(rs, f))}`, f);
   }
   out.put('vendor/reserve/util.mjs', RESERVE_UTIL_SHIM, 'tools/build-site.mjs (generated shim of packages/reserve/src/util.mjs)');
+  // 3a · memory in thirds (lane thirds, 20 Dec 2026): THE VERDICT as the pure module the adapter itself imports (adapters/thirds-verdict.mjs — ReserveError from
+  //      the same shim), copied byte for byte so the page's "see a copy heal" demo and the vectors replay run the real verdictOf, never a fork (L17); and the
+  //      cloud-provider registry the home third can ride on, as data for the provider chips (site/js/thirds.mjs reads data/providers.json)
+  for (const f of closure([join(rs, 'adapters/thirds-verdict.mjs')], { stub: [join(rs, 'util.mjs')] })) out.copy(`vendor/reserve/${posixRel(relative(rs, f))}`, f);
+  out.copy('data/providers.json', join(rs, 'adapters/providers.json'));
 
   // 3b · capsule-web's secret scanner IS capsule-core's rule code (PAʻA SITE-4: hand-copied rules left every Node false negative in the browser too) — generated, with a browser decoder
   out.put('js/cw/scan.mjs', portScan(rdt(join(REPO, 'packages/capsule-core/src/scan.mjs'))), 'packages/capsule-core/src/scan.mjs (tools/lib/cw-scan-port.mjs: the browser decoder + entry point)');
@@ -257,6 +262,7 @@ async function collect(targetDir, origin, { base = '/', indexable = false, landi
   // 4 · conformance vectors (the page can run them in the visitor's browser)
   out.copy('data/vectors/capsule-v1.json', join(REPO, 'spec/vectors/capsule-v1.json'));
   out.copy('data/vectors/secrets.json', join(REPO, 'spec/vectors/secrets.json'));
+  out.copy('data/vectors/thirds-v1.json', join(REPO, 'spec/vectors/thirds-v1.json'));   // the verdict vectors, replayed in the page by the real verdictOf
 
   // 5 · template previews (theater, radio) — the templates' own files; the page hands each one to its frame as a document (srcdoc), because the
   //     dashboard host refuses to let a page be framed by its address (frame-ancestors, even by its own site). A document handed over that way has no

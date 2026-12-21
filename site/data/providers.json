@@ -1,0 +1,94 @@
+{
+  "spec": "ohana-cloud-providers/0.1",
+  "license": "GPL-3.0-or-later — this registry is configuration read by code (REUSE.toml names it in the 'configuration is code' annotation; the ʻohana's copyleft standard of 19 Nov 2026)",
+  "about": "The registry of cloud providers the object storage adapter (src/adapters/storage-object.mjs) can ride on. Adding a provider = one driver file under src/adapters/drivers/, one fake under test/helpers/, one row here; test/providers.test.mjs holds every row to a driver and a fake and every driver to a row. `class` private-cloud = the owner's own account, readable only with the owner's credentials; public-network = a public pin anyone with the id can read (the swarm rule applies: artist_choice must be public). `docs` records the pages the driver was written from and the day they were read. Sizes are the provider's own single-upload limits as documented, in bytes. `write_once` says whether a put can refuse to overwrite.",
+  "providers": [
+    {
+      "kind": "s3",
+      "display": "Amazon S3 and S3-compatible stores (MinIO, Cloudflare R2, Backblaze B2, …)",
+      "class": "private-cloud",
+      "auth": "aws-sigv4 (access key id + secret access key, optional session token), injected by the owner's script from a 0600 file",
+      "driver": "drivers/s3.mjs",
+      "factory": "createS3Driver",
+      "fake": "helpers/fake-s3.mjs",
+      "fake_factory": "startFakeS3",
+      "max_object_bytes": 5368709120,
+      "write_once": "yes on AWS S3, Cloudflare R2 and MinIO (If-None-Match: *); no on Backblaze B2 (501 to the condition) — set writeOnce: false there",
+      "docs": [
+        { "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/create-signed-request.html", "read": "2026-12-20", "what": "Signature Version 4: canonical request, string to sign, signing key, UriEncode" },
+        { "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html", "read": "2026-12-20", "what": "PutObject, If-None-Match → 412 / 409" },
+        { "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html", "read": "2026-12-20", "what": "GetObject, 404 NoSuchKey vs 403 without s3:ListBucket" },
+        { "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html", "read": "2026-12-20", "what": "ListObjectsV2 query and XML" },
+        { "url": "https://developers.cloudflare.com/r2/api/s3/api/", "read": "2026-12-20", "what": "R2: conditional PutObject supported; single upload up to 5 GiB" },
+        { "url": "https://docs.min.io/aistor/developers/s3-api-compatibility/", "read": "2026-12-20", "what": "MinIO: If-None-Match on PutObject supported" },
+        { "url": "https://www.backblaze.com/docs/cloud-storage-s3-compatible-api", "read": "2026-12-20", "what": "B2: no conditional headers listed; 501 observed by several open projects" }
+      ],
+      "notes": "Path-style URLs by default; virtualHost: true for bucket-in-host. The payload hash is always the real sha-256 of the bytes. x-amz-meta-sha256 is written so a re-put of the same bytes is idempotent. The owner's key needs s3:PutObject, s3:GetObject, s3:ListBucket on the one bucket — never s3:DeleteObject."
+    },
+    {
+      "kind": "gdrive",
+      "display": "Google Drive (a folder the owner picks, API v3)",
+      "class": "private-cloud",
+      "auth": "OAuth 2.0 bearer access token from an injected tokenProvider() (the owner's own OAuth client and refresh token; scope drive.file); never stored by the kit",
+      "driver": "drivers/gdrive.mjs",
+      "factory": "createGDriveDriver",
+      "fake": "helpers/fake-gdrive.mjs",
+      "fake_factory": "startFakeGDrive",
+      "max_object_bytes": 5242880,
+      "write_once": "no — Drive allows several files of one name in a folder; the index names the file id, the adapter's integrity check names the bytes",
+      "docs": [
+        { "url": "https://developers.google.com/workspace/drive/api/guides/manage-uploads", "read": "2026-12-20", "what": "multipart upload (uploadType=multipart, 5 MB or less), RFC 2387 body" },
+        { "url": "https://developers.google.com/workspace/drive/api/guides/manage-downloads", "read": "2026-12-20", "what": "files.get with alt=media" },
+        { "url": "https://developers.google.com/workspace/drive/api/guides/search-files", "read": "2026-12-20", "what": "files.list q syntax: 'folder' in parents and trashed = false; appProperties" },
+        { "url": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth", "read": "2026-12-20", "what": "scopes: drive.file is non-sensitive and enough for files the app creates" },
+        { "url": "https://developers.google.com/workspace/drive/api/guides/handle-errors", "read": "2026-12-20", "what": "401 authError, 403 reasons, 404 notFound JSON shapes" }
+      ],
+      "notes": "Each object is one file in the owner's folder: name = the capsule path, mimeType application/octet-stream, appProperties { ohana_key, ohana_sha256 }. Objects above the multipart limit need the resumable upload — not built."
+    },
+    {
+      "kind": "notion",
+      "display": "Notion (a page the owner shares with an internal integration)",
+      "class": "private-cloud",
+      "auth": "internal integration token (Bearer) from an injected tokenProvider(); Notion-Version header 2026-12-01",
+      "driver": "drivers/notion.mjs",
+      "factory": "createNotionDriver",
+      "fake": "helpers/fake-notion.mjs",
+      "fake_factory": "startFakeNotion",
+      "max_object_bytes": 8388608,
+      "write_once": "no — every put creates a new child page; the index names the page id",
+      "docs": [
+        { "url": "https://developers.notion.com/reference/post-page", "read": "2026-12-20", "what": "create a page under a page parent with title and children" },
+        { "url": "https://developers.notion.com/reference/patch-block-children", "read": "2026-12-20", "what": "append block children (100 per request, two levels)" },
+        { "url": "https://developers.notion.com/reference/get-block-children", "read": "2026-12-20", "what": "retrieve block children, paginated with start_cursor" },
+        { "url": "https://developers.notion.com/reference/block", "read": "2026-12-20", "what": "code block: rich_text + language 'plain text'" },
+        { "url": "https://developers.notion.com/reference/request-limits", "read": "2026-12-20", "what": "rich text content 2000 characters, 100 elements per array, 500 KB per payload, 429 Retry-After" },
+        { "url": "https://developers.notion.com/reference/file-upload", "read": "2026-12-20", "what": "File Upload API: supported types only, read back through a URL valid for one hour — why it is NOT the primary path" },
+        { "url": "https://developers.notion.com/reference/status-codes", "read": "2026-12-20", "what": "401 unauthorized, 403 restricted_resource, 404 object_not_found, 429 rate_limited" }
+      ],
+      "notes": "Primary path: the ciphertext as base64 in `code` blocks (plain text) under one child page per object, read back deterministically through the blocks API on the configured origin. The File Upload API is documented in the driver header as the secondary path and not built: it refuses unknown file types (ciphertext has none) and serves bytes back only through a time-limited URL on another host."
+    },
+    {
+      "kind": "fileverse",
+      "display": "Fileverse (an agent portal: a public IPFS pin in the owner's Pinata account + a public Portal contract record, via the owner's @fileverse/agents Agent)",
+      "class": "public-network",
+      "auth": "the owner's own Agent from @fileverse/agents (an EOA key as the Safe owner + a Pimlico API key + PinataStorageProvider({ pinataJWT, pinataGateway })), injected as `client` after the owner's setupStorage(); plus the owner's gateway origin; the kit imports nothing",
+      "driver": "drivers/fileverse.mjs",
+      "factory": "createFileverseDriver",
+      "fake": "helpers/fake-fileverse.mjs",
+      "fake_factory": "startFakeFileverse",
+      "max_object_bytes": 67108864,
+      "write_once": "yes — create() makes a new file id each time; update()/delete()/unpin() exist on the SDK and are never called; a re-pointed record reads as integrity",
+      "docs": [
+        { "url": "https://github.com/fileverse/agents", "read": "2026-12-20", "what": "SDK source agent/index.js + storage/index.js: Agent({ chain, viemAccount, pimlicoAPIKey, storageProvider }), setupStorage(namespace) → portalAddress, create(output) → { hash, fileId: bigint, portalAddress } (two Pinata uploads + one sponsored UserOperation, FileType PUBLIC), getFile(fileId) → { portal, namespace, metadataIpfsHash, contentIpfsHash } (a contract read, no bytes); PinataStorageProvider({ pinataJWT, pinataGateway }); 'We don't support encryption of files yet'" },
+        { "url": "https://registry.npmjs.org/@fileverse%2Fagents", "read": "2026-12-20", "what": "@fileverse/agents 2.0.1 (17 Mar 2025), MIT in package.json; depends on pinata-web3 (deprecated), viem, permissionless" },
+        { "url": "https://docs.pinata.cloud/files/private-ipfs", "read": "2026-12-20", "what": "anything pinned to public IPFS can be read by anyone holding the CID" },
+        { "url": "https://docs.pinata.cloud/gateways/retrieving-files", "read": "2026-12-20", "what": "retrieval: https://<gateway>/ipfs/<cid>" },
+        { "url": "https://docs.pinata.cloud/files/uploading-files", "read": "2026-12-20", "what": "CIDv1 default, raw leaves, 256 KiB chunks — a file ≤ 256 KiB is one raw block" },
+        { "url": "https://pinata.cloud/pricing", "read": "2026-12-20", "what": "Free: 1 GB storage, 10 GB bandwidth/mo, 500 files; largest file 1 GB; billed monthly above" },
+        { "url": "https://docs.pimlico.io/guides/pricing", "read": "2026-12-20", "what": "Free plan = testnets only (Sepolia); mainnets (Gnosis) need pay-as-you-go with a card — why gnosis is behind the double lock" },
+        { "url": "https://www.npmjs.com/package/@fileverse/api", "read": "2026-12-20", "what": "@fileverse/api 1.0.10 is a local server for end-to-end-encrypted markdown dDocs — document-shaped, not a byte store; not used" }
+      ],
+      "notes": "Fileverse has no documented third-party byte-store API. Through the Agents SDK a file is pinned to PUBLIC IPFS by the owner's Pinata account and recorded as FileType PUBLIC on a Portal contract (Sepolia default, Gnosis mainnet): anyone reading the chain can enumerate the CID, and an unpin or an on-chain 'deleted' does not un-copy what others fetched — an irrevocable public copy, like Swarm. So exposure is public-network, the gate also needs artist_choice: public, and the consent names the chain and the portal. put = create(bytes) + getFile → ref <portal>/<fileId>/<cid>; get = getFile + ONE GET of /ipfs/<cid> on the owner's gateway origin. gnosis only with allowMainnet + OHANA_MAINNET=1 (a sponsored UserOperation is billed). The 64 MiB cap is this kit's (the packet's recommendation), not an SDK number."
+    }
+  ]
+}

@@ -21,6 +21,11 @@
       "bytes": 9315,
       "source": "packages/wallet-friends/src/lessons.json"
     },
+    "data/providers.json": {
+      "sha256": "515c75e483ccc6b827d85a3b25e11fc0b6c2e5cef3882dfb5c844f89c68b7259",
+      "bytes": 10995,
+      "source": "packages/reserve/src/adapters/providers.json"
+    },
     "data/vectors/capsule-v1.json": {
       "sha256": "050cc5ee073c07821af77460833d7a108307866cfe8032ef04822f41dea2a4bc",
       "bytes": 61645,
@@ -30,6 +35,11 @@
       "sha256": "4da450e950aed8d422f667f880d0d493a836fffb360128d9c88f169f612f4e44",
       "bytes": 26556,
       "source": "spec/vectors/secrets.json"
+    },
+    "data/vectors/thirds-v1.json": {
+      "sha256": "cce7bd34e87fee0e8adf1677c576cb1135e7d893d496258012c659703cce9d74",
+      "bytes": 9624,
+      "source": "spec/vectors/thirds-v1.json"
     },
     "js/cw/scan.mjs": {
       "sha256": "6ce045faead514a587c6da92dd9c9541016802c200b86ff6bc30b47366122fa0",
@@ -530,6 +540,11 @@
       "sha256": "e75d0d369cbfcab3c475402a2b74efd7da91d5e46a04478c119f727d2ceda5fb",
       "bytes": 12465,
       "source": "packages/reserve/src/adapters/brain-local.mjs"
+    },
+    "vendor/reserve/adapters/thirds-verdict.mjs": {
+      "sha256": "7fc5727ea6a1194f02ac5571b46a0f3bc8a3dbb8ad4c3ab9210581ea2a519965",
+      "bytes": 4939,
+      "source": "packages/reserve/src/adapters/thirds-verdict.mjs"
     },
     "vendor/reserve/skill.mjs": {
       "sha256": "9d2ddd8be52ae3d2ee9912aaa2f78540d83d7e9213a06ac8e67dbcf3a8cb9b0c",
