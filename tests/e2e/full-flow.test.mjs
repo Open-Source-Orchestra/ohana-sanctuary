@@ -117,9 +117,9 @@ describe('e2e/full-flow · the Sanctuary Kit, end to end', { concurrency: false 
     const kd = join(root, 'sanctuary', 'keys');
     assert.equal(statSync(kd).mode & 0o777, 0o700, 'the key folder is owner-only');
     const files = readdirSync(kd).sort();
-    assert.deepEqual(files, ['owner-ed25519.pkcs8', 'owner-ed25519.pub', 'recovery-x25519.pkcs8', 'recovery-x25519.pub', 'ref.key']);
+    assert.deepEqual(files, ['owner-ed25519.pkcs8', 'owner-ed25519.pub', 'owner-mldsa65.pkcs8', 'owner-mldsa65.pub', 'recovery-mlkem768.pkcs8', 'recovery-mlkem768.pub', 'recovery-x25519.pkcs8', 'recovery-x25519.pub', 'ref.key']);   // the hybrid key set (law L26, 21 Dec 2026): nine files — the classical halves, the post-quantum halves, the agent_ref key
     for (const f of files) assert.equal(statSync(join(kd, f)).mode & 0o777, 0o600, f + ' is 0600');
-    for (const f of ['owner-ed25519.pkcs8', 'recovery-x25519.pkcs8', 'ref.key']) {   // L2: not one form of a secret half appears in anything the CLI said
+    for (const f of ['owner-ed25519.pkcs8', 'owner-mldsa65.pkcs8', 'recovery-x25519.pkcs8', 'recovery-mlkem768.pkcs8', 'ref.key']) {   // L2: not one form of a secret half appears in anything the CLI said
       const raw = readFileSync(join(kd, f));
       const forms = [raw.toString('base64'), raw.toString('base64url'), raw.toString('hex'), raw.subarray(-32).toString('hex'), raw.subarray(-32).toString('base64url')].filter((x) => x.length >= 20);
       assert.deepEqual(secretish(init.out + init.err, forms), [], f + ' never printed');
@@ -212,7 +212,7 @@ describe('e2e/full-flow · the Sanctuary Kit, end to end', { concurrency: false 
     assert.equal(statSync(join(root, 'bell', '.hub-key')).mode & 0o777, 0o600, 'the hub key is a 0600 file');
     assert.ok(hubKey.length >= 32 && !(S.hub.out() + S.hub.err()).includes(hubKey), 'the hub key is never printed');
     await startBell();
-    S.secrets = [hubKey, ...['owner-ed25519.pkcs8', 'recovery-x25519.pkcs8', 'ref.key'].map((f) => readFileSync(join(root, 'sanctuary', 'keys', f)).toString('base64'))];
+    S.secrets = [hubKey, ...['owner-ed25519.pkcs8', 'owner-mldsa65.pkcs8', 'recovery-x25519.pkcs8', 'recovery-mlkem768.pkcs8', 'ref.key'].map((f) => readFileSync(join(root, 'sanctuary', 'keys', f)).toString('base64'))];
 
     // the beacon is honest: she is resting, nobody is "thinking"
     const face = async () => (await hubBeacon(HUB)).agents.find((a) => a.face === 'aria');
@@ -321,7 +321,7 @@ describe('e2e/full-flow · the Sanctuary Kit, end to end', { concurrency: false 
   const MATCHA = 'the tea is now matcha.';
   const restoreFull = async (capDir, dest, extra = []) => {
     const k = keyFiles(S.root);
-    return node(CAPSULE_BIN, ['restore', capDir, '--dest', dest, '--hydrate', 'full', '--x25519-key-file', k.recovery, '--owner-pub', k.ownerPub, '--json', ...extra]);
+    return node(CAPSULE_BIN, ['restore', capDir, '--dest', dest, '--hydrate', 'full', '--x25519-key-file', k.recovery, '--mlkem-key-file', k.recoveryMlkem, '--owner-pub', k.ownerPub, '--json', ...extra]);   // the Reserve's capsules are 0.2: hybrid wraps open with both halves
   };
   const readLedger = (dir) => readFileSync(join(dir, 'core', 'growth.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => ({ line: l, ev: JSON.parse(l) }));
 
@@ -407,7 +407,7 @@ describe('e2e/full-flow · the Sanctuary Kit, end to end', { concurrency: false 
     const reports = {};
     for (const [hydrate, project] of [['project', DOOR_HOST], ['full', null]]) {
       const dN = join(S.base, 'x-node-' + hydrate); const dP = join(S.base, 'x-py-' + hydrate);
-      const common = ['--hydrate', hydrate, ...(project ? ['--project', project] : []), '--x25519-key-file', k.recovery, '--owner-pub', k.ownerPub, '--json'];
+      const common = ['--hydrate', hydrate, ...(project ? ['--project', project] : []), '--x25519-key-file', k.recovery, '--mlkem-key-file', k.recoveryMlkem, '--owner-pub', k.ownerPub, '--json'];   // a 0.2 capsule: both halves of the recovery key (Python needs its optional pqcrypto backend for this row)
       const n = await node(CAPSULE_BIN, ['restore', cap, '--dest', dN, ...common]);
       const p = await py(['restore', cap, '--dest', dP, ...common, '--ref-key-file', k.ref]);
       assert.equal(n.code, 0, 'node: ' + n.out + n.err); assert.equal(p.code, 0, 'python: ' + p.out + p.err);
@@ -449,10 +449,12 @@ describe('e2e/full-flow · the Sanctuary Kit, end to end', { concurrency: false 
     assert.equal(made.code, 0, made.out + made.err);
     const pc = JSON.parse(made.out);
     assert.equal(pc.dir, join(S.base, 'x-py-capsule', pc.capsule_id));
-    const deep = await node(CAPSULE_BIN, ['verify', pc.dir, '--deep', '--x25519-key-file', k.recovery, '--owner-pub', k.ownerPub, '--json']);
+    // a capsule Python made with the Ed25519 half alone is a classical (0.1) artifact: under a hybrid vault it is anchored by the owner BUNDLE (reported legacy), never by the owner_id (PQ-1)
+    const bundleFile = join(S.base, 'owner-bundle.json'); writeFileSync(bundleFile, JSON.stringify(k.ownerAnchor));   // public halves only (the --owner-bundle FILE the CLIs read)
+    const deep = await node(CAPSULE_BIN, ['verify', pc.dir, '--deep', '--x25519-key-file', k.recovery, '--owner-bundle', bundleFile, '--json']);
     assert.equal(deep.code, 0, deep.out + deep.err);
     const back = join(S.base, 'x-py-back');
-    const rb = await node(CAPSULE_BIN, ['restore', pc.dir, '--dest', back, '--hydrate', 'full', '--x25519-key-file', k.recovery, '--owner-pub', k.ownerPub, '--json']);
+    const rb = await node(CAPSULE_BIN, ['restore', pc.dir, '--dest', back, '--hydrate', 'full', '--x25519-key-file', k.recovery, '--owner-bundle', bundleFile, '--json']);
     assert.equal(rb.code, 0, rb.out + rb.err);
     assert.deepEqual(treeOf(back), treeOf(src), 'a capsule made by Python restores, in Node, to exactly the tree it was made from');
     // a capsule the owner did not sign is refused by BOTH restorers (the check can fail)

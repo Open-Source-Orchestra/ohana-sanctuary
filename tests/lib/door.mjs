@@ -126,6 +126,7 @@ export const keyFiles = (root) => ({
   // the owner's public BUNDLE (hybrid vault) or the same Ed25519 key (classical) — for --owner-bundle and the receipts' { ownerPub }
   ownerAnchor: ownerAnchorOf(join(root, 'sanctuary', 'keys')),
   recovery: join(root, 'sanctuary', 'keys', 'recovery-x25519.pkcs8'),
+  recoveryMlkem: join(root, 'sanctuary', 'keys', 'recovery-mlkem768.pkcs8'),   // the post-quantum half of a hybrid vault's recovery key: a 0.2 wrap opens with BOTH halves (law L26)
   ref: join(root, 'sanctuary', 'keys', 'ref.key'),
   owner: join(root, 'sanctuary', 'keys', 'owner-ed25519.pkcs8'),
 });

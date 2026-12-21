@@ -373,7 +373,7 @@ class TextEncoderLite {
 
 
 /** The public states a door may show (reserve spec §1 "public label"). */
-export const PUBLIC_STATES = ['awake', 'waking', 'going to rest', 'resting', 'asleep (cold)', 'paused for care', 'retired'];
+export const PUBLIC_STATES = ['awake', 'waking', 'going to rest', 'resting', 'asleep (cold)', 'paused for care', 'retired', 'being forgotten (cooling)', 'forgotten']; // the last two: thirds v0.2's forget (the Reserve's PUBLIC_LABEL, 21 Dec 2026)
 const VIEW_KEYS = ['spec', 'generated', 'agents'];
 const AGENT_KEYS = ['name', 'emoji', 'role', 'state', 'last_restore_verified_at', 'lineage_root', 'faces'];
 // optional since the hcs-anchor hook (packages/hcs-anchor, 5 Dec 2026): the anchor of the latest receipt on a public Hedera Consensus Service topic — public facts of a public ledger, nothing else
