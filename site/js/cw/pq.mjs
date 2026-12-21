@@ -107,10 +107,10 @@ export const MLKEM_EXPANDED_BYTES = 2400;
 const MLKEM_ALG_ID = [0x30, 0x0b, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x02];
 function derTlv(buf, off) {
   if (off + 2 > buf.length) throw new Error('short');
-  const tag = buf[off]; const first = buf[off + 1]; off += 2;
-  let length = first;
-  if (first >= 0x80) {
-    const n = first & 0x7f;
+  const tag = buf[off]; const lenByte = buf[off + 1]; off += 2;
+  let length = lenByte;
+  if (lenByte >= 0x80) {
+    const n = lenByte & 0x7f;
     if (n === 0 || n > 2 || off + n > buf.length) throw new Error('length');
     length = 0; for (let i = 0; i < n; i++) length = (length << 8) | buf[off + i];
     off += n;

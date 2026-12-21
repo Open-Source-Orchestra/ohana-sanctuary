@@ -164,7 +164,7 @@ describe('the CLI', () => {
     const dir = await makeTmp('cli-');
     const r = cli(['keys-init', '--dir', dir]);
     assert.equal(r.status, 0);
-    assert.match(r.stdout, /created: owner public key [A-Za-z0-9_-]{43}/);
+    assert.match(r.stdout, /created: owner (?:public key [A-Za-z0-9_-]{43}|identity \(owner_id\) oid1:[A-Za-z0-9_-]{43})\b/, 'a classical set prints its Ed25519 key, a hybrid set (the default) its owner_id — public either way');
     const again = cli(['keys-init', '--dir', dir, '--json']);
     assert.equal(JSON.parse(again.stdout).created, false);
     for (const f of Object.values(KEY_FILES).filter((n) => !n.endsWith('.pub'))) assert.ok(!r.stdout.includes((await readFile(join(keysDir(dir), f))).toString('base64url')));

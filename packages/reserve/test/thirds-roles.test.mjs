@@ -299,7 +299,7 @@ describe('PUBLIC MEANS NO TAKEDOWN (thirds v0.2 §3) — a public yes carries no
     assert.deepEqual(checkConsent({ record: without, ownerPub: keys.publicKey, agentRef: 'agent-1', artistChoice: 'public' }), { ok: false, reason: 'no_takedown_ack' });
     const withAck = signConsent({ agentRef: 'agent-1', artistChoice: 'public', noTakedownAck: true, ownerKeys: keys });
     assert.equal(withAck.no_takedown_ack, true);
-    assert.deepEqual(checkConsent({ record: withAck, ownerPub: keys.publicKey, agentRef: 'agent-1', artistChoice: 'public' }), { ok: true });
+    assert.deepEqual(checkConsent({ record: withAck, ownerPub: keys.publicKey, agentRef: 'agent-1', artistChoice: 'public' }), { ok: true, sig_alg: 'ed25519', legacy: false }); // the gate says which signature it saw (pq lane)
     assert.deepEqual(checkConsent({ record: { ...without, no_takedown_ack: true }, ownerPub: keys.publicKey, agentRef: 'agent-1', artistChoice: 'public' }), { ok: false, reason: 'consent_signature_invalid' }, 'the acknowledgement is signed with the rest: it cannot be added afterwards');
     assert.throws(() => signConsent({ agentRef: 'agent-1', artistChoice: 'public', noTakedownAck: 'yes', ownerKeys: keys }), { code: 'bad_keys' });
     assert.throws(() => signConsent({ agentRef: 'agent-1', artistChoice: 'public', noTakedownAck: false, ownerKeys: keys }), { code: 'bad_keys' });
@@ -310,11 +310,11 @@ describe('PUBLIC MEANS NO TAKEDOWN (thirds v0.2 §3) — a public yes carries no
     const pub = signCloudConsent({ agentRef: 'agent-1', provider: 'storj', account: 'storj.net/addr', exposure: 'public-network', ownerKeys: keys });
     assert.deepEqual(checkCloudConsent({ ...base, record: pub }), { ok: false, reason: 'no_takedown_ack' });
     const ack = signCloudConsent({ agentRef: 'agent-1', provider: 'storj', account: 'storj.net/addr', exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
-    assert.deepEqual(checkCloudConsent({ ...base, record: ack }), { ok: true });
+    assert.deepEqual(checkCloudConsent({ ...base, record: ack }), { ok: true, sig_alg: 'ed25519', legacy: false });
     assert.deepEqual(checkCloudConsent({ ...base, record: { ...pub, no_takedown_ack: true } }), { ok: false, reason: 'consent_signature_invalid' });
     const priv = signCloudConsent({ agentRef: 'agent-1', provider: 's3', account: 'host/bucket', ownerKeys: keys });
     assert.equal(priv.no_takedown_ack, undefined);
-    assert.deepEqual(checkCloudConsent({ ...base, record: priv, provider: 's3', account: 'host/bucket', exposure: 'private-cloud', artistChoice: 'private' }), { ok: true }, 'a mirror needs no forever: it can be deleted to save money');
+    assert.deepEqual(checkCloudConsent({ ...base, record: priv, provider: 's3', account: 'host/bucket', exposure: 'private-cloud', artistChoice: 'private' }), { ok: true, sig_alg: 'ed25519', legacy: false }, 'a mirror needs no forever: it can be deleted to save money');
     const other = signCloudConsent({ agentRef: 'agent-2', provider: 'storj', account: 'storj.net/addr', exposure: 'public-network', ownerKeys: keys });
     assert.equal(checkCloudConsent({ ...base, record: other }).reason, 'no_takedown_ack', 'the acknowledgement is asked before the agent is compared');
     assert.throws(() => signCloudConsent({ agentRef: 'a', provider: 'storj', account: 'x', exposure: 'public-network', noTakedownAck: 1, ownerKeys: keys }), { code: 'bad_keys' });

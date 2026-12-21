@@ -486,7 +486,7 @@ export const MUTANTS = Object.freeze({
     'trusted ignores ownerMatches': { patches: [[CORE_ENGINE, 'trusted: sigOk && idOk && ownerMatches', 'trusted: sigOk && idOk']], red: TRUSTED_OWNER },
     'trusted ignores the signature': { patches: [[CORE_ENGINE, 'trusted: sigOk && idOk && ownerMatches', 'trusted: idOk && ownerMatches']], red: /(?:bad-signature|copied-owner-pub|no-signature) × owner: shallow verify trusted === false/ },
     'the opt-out beats a wrong anchor': { patches: [[CORE_ENGINE, 'if (expectedOwnerPub !== undefined && expectedOwnerPub !== null) {', 'if (allowUntrusted !== true && expectedOwnerPub !== undefined && expectedOwnerPub !== null) {']], red: /× other\+opt-out: shallow verify reports exactly/ },
-    'the predecessor is not held to the anchor': { patches: [['src/verify.mjs', 'prev = await readAndCheckHeader(fsSource(o.previousDir), { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted }, prevErrors);', 'prev = await readAndCheckHeader(fsSource(o.previousDir), { allowUntrusted: true }, prevErrors);']], red: /chain-hop × owner/, chain: true },
+    'the predecessor is not held to the anchor': { patches: [['src/verify.mjs', 'prev = await readAndCheckHeader(fsSource(o.previousDir), { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted, acceptLegacy: o.acceptLegacy ?? true }, prevErrors);', 'prev = await readAndCheckHeader(fsSource(o.previousDir), { allowUntrusted: true }, prevErrors);']], red: /chain-hop × owner/, chain: true },
   },
   web: {
     'the default flipped to fail-open': { patches: [['cw/engine.mjs', '} else if (allowUntrusted !== true) {', '} else if (false) {']], red: FAIL_OPEN },
