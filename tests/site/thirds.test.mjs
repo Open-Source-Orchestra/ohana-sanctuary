@@ -135,7 +135,7 @@ test('the provider chips are the rows of providers.json (checked: spec, kind, di
   const chips = all(tree, cls('chip'));
   assert.equal(chips.length, doc.providers.length);
   assert.deepEqual(chips.map((c) => c.attrs['data-kind']), doc.providers.map((p) => p.kind));
-  for (const c of chips) { const t = textOf(c); assert.ok(t.includes(st.label) && t.includes('never run live · your hands'), t); assert.ok(['private-cloud', 'public-network'].includes(c.attrs['data-class'])); }
+  for (const c of chips) { const t = textOf(c); assert.ok(t.includes(st.label) && t.includes('never run live · your hands'), t); assert.ok(['private-cloud', 'public-network', 'network-with-operator', 'mirror-git'].includes(c.attrs['data-class'])); }
   assert.match(textOf(chips[0]), /MinIO · Cloudflare R2 · Backblaze B2/);
   assert.equal(all(tree, tid('providers-skipped')).length, 0);
   // no status row → the honest default, never an invented word

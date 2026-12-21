@@ -1553,7 +1553,7 @@ export class Reserve {
    * FORGET by crypto-shredding — the one irreversible act, so ALL THREE key-holders (steward · agent · witness, spec/thirds-0.1.md §2) sign it and a cooling period runs.
    * `shares` are the three holders' signed shares (forget.mjs signForgetShare) for one fresh request id. The agent must be at rest and registered `forgettable` (its
    * capsules are wrapped for its own shred key alone). → the `forget_pending` receipt; the agent is `forgetting` (no wake) until completeForget() or cancelForget().
-   * Nothing on any network is touched, now or later: Swarm and Arweave cannot delete and Filecoin only lapses — forgetting destroys the KEY, never a byte of a copy.
+   * Nothing on any network is touched, now or later: Swarm cannot delete; Filecoin and Storj only lapse when unpaid — forgetting destroys the KEY, never a byte of a copy.
    */
   async forget(slug, { shares, now } = {}) {
     await this.#ready();

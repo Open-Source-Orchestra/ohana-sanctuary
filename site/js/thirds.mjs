@@ -34,6 +34,7 @@ export const CLASS_WORDS = Object.freeze({
   'private-cloud': 'private cloud · your own account, read only with your credentials',
   'public-network': 'public network · anyone with the id can read the pin',
   'network-with-operator': 'a decentralized network run by one company (Storj): erasure-coded across independent node operators, cheap, deletable by your key — a third side of the triangle, said as what it is',
+  'mirror-git': 'a git repository you push to a remote (public GitHub for the public shelf, private for ciphertext): a mirror with no vote; files over 50 MiB refused, repositories kept small as GitHub asks',
 });
 export const NO_STATUS = 'no status line yet';
 const KIND = /^[a-z][a-z0-9-]{0,31}$/;

@@ -1,6 +1,6 @@
 {
   "spec": "ohana-thirds/0.2",
-  "about": "Role vectors for spec/thirds-0.2.md (the permanent triangle and the mirrors). Every hash is a synthetic placeholder (a repeated hex digit), never a real capsule. `sides` is the per-side input of verdictOf (the TRIANGLE: swarm · filecoin · third — the only votes); `mirrors` are the owner's own places and their copies (ZERO votes); `anchoredHash` is present only when the anchor was looked up. `expect.verdict`/`canonical` come from verdictOf over the sides ALONE; `expect.mirrors_repair` is mirrorPlan's list of mirrors rewritten FROM the triangle (never the reverse). `write` cases give the sides that accepted a put and expect writeState. Replayed by packages/reserve/test/thirds-vectors.test.mjs; an implementation must reproduce every `expect`.",
+  "about": "Role vectors for spec/thirds-0.2.md (the permanent triangle and the mirrors). Every hash is a synthetic placeholder (a repeated hex digit), never a real capsule. `sides` is the per-side input of verdictOf (the TRIANGLE: swarm · filecoin · third — the only votes); `mirrors` are the owner's own places and their copies (ZERO votes); `anchoredHash` is present only when the anchor was looked up. `expect.verdict`/`canonical` come from verdictOf over the sides ALONE; `expect.mirrors_repair` is mirrorPlan's list of mirrors rewritten FROM the triangle (never the reverse). `write` cases give the sides that accepted a put and expect writeState. Replayed by packages/reserve/test/thirds-vectors.test.mjs; an implementation must reproduce every `expect`. `declared` cases (c01–c03) give a content class's sides and expect declaredVerdict: a class that declares the design's three networks may reach CANONICAL_3; a class with two declared never does (CANONICAL_2_REPAIRING · fewer_than_three_declared).",
   "license": "CC BY-SA 4.0 (text) · the replay test is GPL-3.0-or-later",
   "hashes": {
     "A": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -8,31 +8,308 @@
     "C": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
   },
   "cases": [
-    { "id": "r01", "title": "3/3 sides agree, both mirrors agree → CANONICAL_3, nothing to repair", "sides": { "swarm": "A", "filecoin": "A", "third": "A" }, "mirrors": { "disk": "A", "drive": "A" },
-      "expect": { "verdict": "CANONICAL_3", "canonical": "A", "mirrors_repair": [] } },
-    { "id": "r02", "title": "3/3 sides agree, one mirror holds OTHER bytes → the verdict is unchanged; that mirror is rewritten FROM the triangle", "sides": { "swarm": "A", "filecoin": "A", "third": "A" }, "mirrors": { "disk": "B", "drive": "A" },
-      "expect": { "verdict": "CANONICAL_3", "canonical": "A", "mirrors_repair": ["disk"] } },
-    { "id": "r03", "title": "3/3 sides agree, a mirror is missing the object (a fresh mirror, or one dropped to save money and brought back) → repaired from the triangle", "sides": { "swarm": "A", "filecoin": "A", "third": "A" }, "mirrors": { "disk": null },
-      "expect": { "verdict": "CANONICAL_3", "canonical": "A", "mirrors_repair": ["disk"] } },
-    { "id": "r04", "title": "MIRRORS NEVER VOTE: two sides hold A, the third is missing, TWO mirrors hold B → A is canonical (CANONICAL_2_REPAIRING) and both mirrors are overwritten", "sides": { "swarm": "A", "filecoin": "A", "third": null }, "mirrors": { "disk": "B", "drive": "B" },
-      "expect": { "verdict": "CANONICAL_2_REPAIRING", "canonical": "A", "mirrors_repair": ["disk", "drive"] } },
-    { "id": "r05", "title": "MIRRORS NEVER BREAK A TIE: sides 1-1-1 without an anchor and every mirror holding A → DISPUTED; no mirror is written, no side is written", "sides": { "swarm": "A", "filecoin": "B", "third": "C" }, "mirrors": { "disk": "A", "drive": "A" },
-      "expect": { "verdict": "DISPUTED", "canonical": null, "mirrors_repair": [] } },
-    { "id": "r06", "title": "the anchor (not a mirror) breaks the tie: sides 1-1-1, anchor names B → B canonical by the anchor; a mirror holding A is overwritten with B", "sides": { "swarm": "A", "filecoin": "B", "third": "C" }, "anchoredHash": "B", "mirrors": { "disk": "A" },
-      "expect": { "verdict": "CANONICAL_ANCHORED_REPAIRING", "canonical": "B", "mirrors_repair": ["disk"] } },
-    { "id": "r07", "title": "NO SIDE HOLDS IT, both mirrors do → LOST (no_copies): a working copy is not memory of record; nothing is written", "sides": { "swarm": null, "filecoin": null, "third": null }, "mirrors": { "disk": "A", "drive": "A" },
-      "expect": { "verdict": "LOST", "canonical": null, "mirrors_repair": [] } },
-    { "id": "r08", "title": "one side holds it, two are missing, no anchor, a mirror agrees → still LOST (below_quorum): the mirror's agreement is not a second vote", "sides": { "swarm": "A", "filecoin": null, "third": null }, "mirrors": { "disk": "A" },
-      "expect": { "verdict": "LOST", "canonical": null, "mirrors_repair": [] } },
-    { "id": "r09", "title": "DROP EVERY MIRROR: the same sides as r02 with no mirrors at all → the very same verdict (mirrors may be added or removed between sessions)", "sides": { "swarm": "A", "filecoin": "A", "third": "A" }, "mirrors": {},
-      "expect": { "verdict": "CANONICAL_3", "canonical": "A", "mirrors_repair": [] } },
-    { "id": "r10", "title": "two sides agree on EVIL against an honest third whose hash the anchor names → DISPUTED (quorum_contradicts_anchor); the mirrors, whatever they hold, are left alone", "sides": { "swarm": "B", "filecoin": "B", "third": "A" }, "anchoredHash": "A", "mirrors": { "disk": "A", "drive": "B" },
-      "expect": { "verdict": "DISPUTED", "canonical": null, "mirrors_repair": [] } },
-    { "id": "w01", "title": "write: all three sides accepted → COMPLETE", "write": { "of": 3, "accepted": 3 }, "expect": { "state": "COMPLETE" } },
-    { "id": "w02", "title": "write: two of three accepted → PENDING_COMPLETE (the third is owed; the Reserve tick retries it)", "write": { "of": 3, "accepted": 2 }, "expect": { "state": "PENDING_COMPLETE" } },
-    { "id": "w03", "title": "write: one of three accepted → put_failed (a version one network holds is never canonical)", "write": { "of": 3, "accepted": 1 }, "expect": { "state": "put_failed" } },
-    { "id": "w04", "title": "write: none accepted → put_failed", "write": { "of": 3, "accepted": 0 }, "expect": { "state": "put_failed" } },
-    { "id": "w05", "title": "write: a steward's stricter quorum of 3 — two of three accepted is put_failed, not pending", "write": { "of": 3, "accepted": 2, "quorum": 3 }, "expect": { "state": "put_failed" } },
-    { "id": "w06", "title": "write: four sides, three accepted → PENDING_COMPLETE", "write": { "of": 4, "accepted": 3 }, "expect": { "state": "PENDING_COMPLETE" } }
+    {
+      "id": "r01",
+      "title": "3/3 sides agree, both mirrors agree → CANONICAL_3, nothing to repair",
+      "sides": {
+        "swarm": "A",
+        "filecoin": "A",
+        "third": "A"
+      },
+      "mirrors": {
+        "disk": "A",
+        "drive": "A"
+      },
+      "expect": {
+        "verdict": "CANONICAL_3",
+        "canonical": "A",
+        "mirrors_repair": []
+      }
+    },
+    {
+      "id": "r02",
+      "title": "3/3 sides agree, one mirror holds OTHER bytes → the verdict is unchanged; that mirror is rewritten FROM the triangle",
+      "sides": {
+        "swarm": "A",
+        "filecoin": "A",
+        "third": "A"
+      },
+      "mirrors": {
+        "disk": "B",
+        "drive": "A"
+      },
+      "expect": {
+        "verdict": "CANONICAL_3",
+        "canonical": "A",
+        "mirrors_repair": [
+          "disk"
+        ]
+      }
+    },
+    {
+      "id": "r03",
+      "title": "3/3 sides agree, a mirror is missing the object (a fresh mirror, or one dropped to save money and brought back) → repaired from the triangle",
+      "sides": {
+        "swarm": "A",
+        "filecoin": "A",
+        "third": "A"
+      },
+      "mirrors": {
+        "disk": null
+      },
+      "expect": {
+        "verdict": "CANONICAL_3",
+        "canonical": "A",
+        "mirrors_repair": [
+          "disk"
+        ]
+      }
+    },
+    {
+      "id": "r04",
+      "title": "MIRRORS NEVER VOTE: two sides hold A, the third is missing, TWO mirrors hold B → A is canonical (CANONICAL_2_REPAIRING) and both mirrors are overwritten",
+      "sides": {
+        "swarm": "A",
+        "filecoin": "A",
+        "third": null
+      },
+      "mirrors": {
+        "disk": "B",
+        "drive": "B"
+      },
+      "expect": {
+        "verdict": "CANONICAL_2_REPAIRING",
+        "canonical": "A",
+        "mirrors_repair": [
+          "disk",
+          "drive"
+        ]
+      }
+    },
+    {
+      "id": "r05",
+      "title": "MIRRORS NEVER BREAK A TIE: sides 1-1-1 without an anchor and every mirror holding A → DISPUTED; no mirror is written, no side is written",
+      "sides": {
+        "swarm": "A",
+        "filecoin": "B",
+        "third": "C"
+      },
+      "mirrors": {
+        "disk": "A",
+        "drive": "A"
+      },
+      "expect": {
+        "verdict": "DISPUTED",
+        "canonical": null,
+        "mirrors_repair": []
+      }
+    },
+    {
+      "id": "r06",
+      "title": "the anchor (not a mirror) breaks the tie: sides 1-1-1, anchor names B → B canonical by the anchor; a mirror holding A is overwritten with B",
+      "sides": {
+        "swarm": "A",
+        "filecoin": "B",
+        "third": "C"
+      },
+      "anchoredHash": "B",
+      "mirrors": {
+        "disk": "A"
+      },
+      "expect": {
+        "verdict": "CANONICAL_ANCHORED_REPAIRING",
+        "canonical": "B",
+        "mirrors_repair": [
+          "disk"
+        ]
+      }
+    },
+    {
+      "id": "r07",
+      "title": "NO SIDE HOLDS IT, both mirrors do → LOST (no_copies): a working copy is not memory of record; nothing is written",
+      "sides": {
+        "swarm": null,
+        "filecoin": null,
+        "third": null
+      },
+      "mirrors": {
+        "disk": "A",
+        "drive": "A"
+      },
+      "expect": {
+        "verdict": "LOST",
+        "canonical": null,
+        "mirrors_repair": []
+      }
+    },
+    {
+      "id": "r08",
+      "title": "one side holds it, two are missing, no anchor, a mirror agrees → still LOST (below_quorum): the mirror's agreement is not a second vote",
+      "sides": {
+        "swarm": "A",
+        "filecoin": null,
+        "third": null
+      },
+      "mirrors": {
+        "disk": "A"
+      },
+      "expect": {
+        "verdict": "LOST",
+        "canonical": null,
+        "mirrors_repair": []
+      }
+    },
+    {
+      "id": "r09",
+      "title": "DROP EVERY MIRROR: the same sides as r02 with no mirrors at all → the very same verdict (mirrors may be added or removed between sessions)",
+      "sides": {
+        "swarm": "A",
+        "filecoin": "A",
+        "third": "A"
+      },
+      "mirrors": {},
+      "expect": {
+        "verdict": "CANONICAL_3",
+        "canonical": "A",
+        "mirrors_repair": []
+      }
+    },
+    {
+      "id": "r10",
+      "title": "two sides agree on EVIL against an honest third whose hash the anchor names → DISPUTED (quorum_contradicts_anchor); the mirrors, whatever they hold, are left alone",
+      "sides": {
+        "swarm": "B",
+        "filecoin": "B",
+        "third": "A"
+      },
+      "anchoredHash": "A",
+      "mirrors": {
+        "disk": "A",
+        "drive": "B"
+      },
+      "expect": {
+        "verdict": "DISPUTED",
+        "canonical": null,
+        "mirrors_repair": []
+      }
+    },
+    {
+      "id": "w01",
+      "title": "write: all three sides accepted → COMPLETE",
+      "write": {
+        "of": 3,
+        "accepted": 3
+      },
+      "expect": {
+        "state": "COMPLETE"
+      }
+    },
+    {
+      "id": "w02",
+      "title": "write: two of three accepted → PENDING_COMPLETE (the third is owed; the Reserve tick retries it)",
+      "write": {
+        "of": 3,
+        "accepted": 2
+      },
+      "expect": {
+        "state": "PENDING_COMPLETE"
+      }
+    },
+    {
+      "id": "w03",
+      "title": "write: one of three accepted → put_failed (a version one network holds is never canonical)",
+      "write": {
+        "of": 3,
+        "accepted": 1
+      },
+      "expect": {
+        "state": "put_failed"
+      }
+    },
+    {
+      "id": "w04",
+      "title": "write: none accepted → put_failed",
+      "write": {
+        "of": 3,
+        "accepted": 0
+      },
+      "expect": {
+        "state": "put_failed"
+      }
+    },
+    {
+      "id": "w05",
+      "title": "write: a steward's stricter quorum of 3 — two of three accepted is put_failed, not pending",
+      "write": {
+        "of": 3,
+        "accepted": 2,
+        "quorum": 3
+      },
+      "expect": {
+        "state": "put_failed"
+      }
+    },
+    {
+      "id": "w06",
+      "title": "write: four sides, three accepted → PENDING_COMPLETE",
+      "write": {
+        "of": 4,
+        "accepted": 3
+      },
+      "expect": {
+        "state": "PENDING_COMPLETE"
+      }
+    },
+    {
+      "id": "c01",
+      "title": "content class `memory` declares the three networks and all three agree → CANONICAL_3",
+      "sides": {
+        "swarm": "A",
+        "filecoin": "A",
+        "third": "A"
+      },
+      "mirrors": {},
+      "declared": 3,
+      "expect": {
+        "verdict": "CANONICAL_3",
+        "canonical": "A",
+        "mirrors_repair": []
+      }
+    },
+    {
+      "id": "c02",
+      "title": "content class `media` declares TWO networks (filecoin · storj) and both agree → it never claims CANONICAL_3: CANONICAL_2_REPAIRING, reason fewer_than_three_declared (the design's third network is missing)",
+      "sides": {
+        "filecoin": "A",
+        "third": "A"
+      },
+      "mirrors": {
+        "disk": "A"
+      },
+      "declared": 2,
+      "expect": {
+        "verdict": "CANONICAL_2_REPAIRING",
+        "canonical": "A",
+        "mirrors_repair": [],
+        "reason": "fewer_than_three_declared"
+      }
+    },
+    {
+      "id": "c03",
+      "title": "content class with two networks disagreeing and no anchor → DISPUTED as ever (the rule is identical per class)",
+      "sides": {
+        "filecoin": "A",
+        "third": "B"
+      },
+      "mirrors": {
+        "disk": "A"
+      },
+      "declared": 2,
+      "expect": {
+        "verdict": "DISPUTED",
+        "canonical": null,
+        "mirrors_repair": []
+      }
+    }
   ]
 }

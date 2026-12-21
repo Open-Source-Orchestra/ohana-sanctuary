@@ -33,7 +33,7 @@ function down(inner, ops) { const self = { ...inner }; for (const op of ops) sel
 const rejects = async (p) => p.then(() => null, (e) => e);
 /** the triangle: swarm · filecoin · third, two mirrors (a disk and a drive) */
 function triangle({ mirrors = 2, pending, anchored } = {}) {
-  const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('arweave');
+  const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('storj');
   const disk = mem('disk'); const drive = mem('drive');
   const M = [disk, drive].slice(0, mirrors);
   const t = createThirdsStorage({ triangle: { third, swarm, filecoin }, mirrors: M, ...(pending ? { pending } : {}), ...(anchored ? { anchored } : {}) });
@@ -161,7 +161,7 @@ describe('thirds v0.2 · the mirrors take every write and the first read, and ca
   });
 
   test('a mirror that is DOWN hides nothing: the put still COMPLETEs (mirror failure reported by class), get serves from the triangle', async () => {
-    const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('arweave'); const disk = mem('disk');
+    const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('storj'); const disk = mem('disk');
     const t = createThirdsStorage({ triangle: { swarm, filecoin, third }, mirrors: [down(disk, ['put', 'get'])] });
     const r = await t.put(P, HELLO);
     assert.equal(r.state, 'COMPLETE'); assert.deepEqual(r.mirrors, [{ name: 'disk', ok: false, class: 'offline' }]);
@@ -174,7 +174,7 @@ describe('thirds v0.2 · the mirrors take every write and the first read, and ca
 
 describe('thirds v0.2 · write states: COMPLETE · PENDING_COMPLETE · put_failed, and the pending list', () => {
   test('one side down at put → PENDING_COMPLETE with the owed side named; pending() lists it; completePending() rewrites that side once it is back and clears it; a second put of the same path replaces the entry', async () => {
-    const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('arweave');
+    const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('storj');
     const pending = [];
     const t = createThirdsStorage({ triangle: { swarm, filecoin, third: down(third, ['put']) }, pending });
     const r = await t.put(P, HELLO);
@@ -199,7 +199,7 @@ describe('thirds v0.2 · write states: COMPLETE · PENDING_COMPLETE · put_faile
   });
 
   test('two sides down → put_failed (state in details, the one written copy named); a pending object whose canonical hash moved on is superseded; one whose triangle has no canonical hash stays pending (no_canonical) and nothing is written', async () => {
-    const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('arweave');
+    const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('storj');
     const t = createThirdsStorage({ triangle: { swarm, filecoin: down(filecoin, ['put']), third: down(third, ['put']) } });
     const e = await rejects(t.put(P, HELLO));
     assert.equal(e.code, 'put_failed'); assert.equal(e.details.state, 'put_failed'); assert.equal(e.details.accepted, 1); assert.equal(e.details.thirds.swarm.ok, true);
@@ -220,9 +220,9 @@ describe('thirds v0.2 · write states: COMPLETE · PENDING_COMPLETE · put_faile
   });
 
   test('the Reserve tick finishes a PENDING_COMPLETE put: rest with the third side down → every object pending; the side returns; tick() → completed, the triangle CANONICAL_3 everywhere', async () => {
-    const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('arweave'); const disk = mem('disk');
+    const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('storj'); const disk = mem('disk');
     const pending = [];
-    const flaky = { ...third, put: async (p, b) => { if (flaky.down) throw new ReserveError('offline', 'arweave is unreachable'); return third.put(p, b); } };
+    const flaky = { ...third, put: async (p, b) => { if (flaky.down) throw new ReserveError('offline', 'storj is unreachable'); return third.put(p, b); } };
     flaky.down = true;
     const thirds = createThirdsStorage({ triangle: { swarm, filecoin, third: flaky }, mirrors: [disk], pending });
     const w = await makeWorld({ plainKeys: true, storageOverride: () => [thirds, createMemStorage({ id: 'beside-triangle' })] });
@@ -257,19 +257,19 @@ describe('PUBLIC MEANS NO TAKEDOWN (thirds v0.2 §3) — a public yes carries no
     assert.throws(() => signConsent({ agentRef: 'agent-1', artistChoice: 'public', noTakedownAck: 'yes', ownerKeys: keys }), { code: 'bad_keys' });
     assert.throws(() => signConsent({ agentRef: 'agent-1', artistChoice: 'public', noTakedownAck: false, ownerKeys: keys }), { code: 'bad_keys' });
   });
-  test('cloud: a public-network consent (arweave, fileverse) without no_takedown_ack is refused `no_takedown_ack`; a private-cloud consent needs none (a mirror is deletable); the reason comes after the exposure check and before the agent check', () => {
+  test('cloud: a public-network consent (storj, fileverse) without no_takedown_ack is refused `no_takedown_ack`; a private-cloud consent needs none (a mirror is deletable); the reason comes after the exposure check and before the agent check', () => {
     const keys = owner();
-    const base = { ownerPub: keys.publicKey, agentRef: 'agent-1', choice: 'ciphertext-copy', provider: 'arweave', account: 'arweave.net/addr', exposure: 'public-network', artistChoice: 'public' };
-    const pub = signCloudConsent({ agentRef: 'agent-1', provider: 'arweave', account: 'arweave.net/addr', exposure: 'public-network', ownerKeys: keys });
+    const base = { ownerPub: keys.publicKey, agentRef: 'agent-1', choice: 'ciphertext-copy', provider: 'storj', account: 'storj.net/addr', exposure: 'public-network', artistChoice: 'public' };
+    const pub = signCloudConsent({ agentRef: 'agent-1', provider: 'storj', account: 'storj.net/addr', exposure: 'public-network', ownerKeys: keys });
     assert.deepEqual(checkCloudConsent({ ...base, record: pub }), { ok: false, reason: 'no_takedown_ack' });
-    const ack = signCloudConsent({ agentRef: 'agent-1', provider: 'arweave', account: 'arweave.net/addr', exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
+    const ack = signCloudConsent({ agentRef: 'agent-1', provider: 'storj', account: 'storj.net/addr', exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
     assert.deepEqual(checkCloudConsent({ ...base, record: ack }), { ok: true });
     assert.deepEqual(checkCloudConsent({ ...base, record: { ...pub, no_takedown_ack: true } }), { ok: false, reason: 'consent_signature_invalid' });
     const priv = signCloudConsent({ agentRef: 'agent-1', provider: 's3', account: 'host/bucket', ownerKeys: keys });
     assert.equal(priv.no_takedown_ack, undefined);
     assert.deepEqual(checkCloudConsent({ ...base, record: priv, provider: 's3', account: 'host/bucket', exposure: 'private-cloud', artistChoice: 'private' }), { ok: true }, 'a mirror needs no forever: it can be deleted to save money');
-    const other = signCloudConsent({ agentRef: 'agent-2', provider: 'arweave', account: 'arweave.net/addr', exposure: 'public-network', ownerKeys: keys });
+    const other = signCloudConsent({ agentRef: 'agent-2', provider: 'storj', account: 'storj.net/addr', exposure: 'public-network', ownerKeys: keys });
     assert.equal(checkCloudConsent({ ...base, record: other }).reason, 'no_takedown_ack', 'the acknowledgement is asked before the agent is compared');
-    assert.throws(() => signCloudConsent({ agentRef: 'a', provider: 'arweave', account: 'x', exposure: 'public-network', noTakedownAck: 1, ownerKeys: keys }), { code: 'bad_keys' });
+    assert.throws(() => signCloudConsent({ agentRef: 'a', provider: 'storj', account: 'x', exposure: 'public-network', noTakedownAck: 1, ownerKeys: keys }), { code: 'bad_keys' });
   });
 });

@@ -4,7 +4,7 @@
 // thirds-roles.mjs — the ROLES of memory in thirds v0.2 (spec/thirds-0.2.md, after Shaka's words of 21 Dec 2026: "Swarm and Filecoin have to reach consensus to
 // update; one cannot verify a change solo … should we add a separate third node … so the user's node can change while the three-layer sanctuary lives on") as
 // one PURE module beside thirds-verdict.mjs: no node: import, no I/O, no adapter — only the rules a composite applies to its two kinds of places:
-//   * the TRIANGLE — three public networks with three economies (swarm · filecoin · a pluggable `third`: Arweave pay-once by default, Storj through the S3 driver) —
+//   * the TRIANGLE — three public networks with three economies (swarm · filecoin · a pluggable `third`: Storj — Shaka's call of 21 Dec 2026; Arweave considered, not wired) —
 //     the sides that VOTE (one vote each, THE VERDICT of thirds-verdict.mjs over their hashes alone);
 //   * the MIRRORS — the owner's own places (a disk, Drive, Notion, S3-compatibles, one or many) — written on every put, read first, repaired FROM the triangle,
 //     never the other way, and worth ZERO votes: a mirror lives in the owner's failure domain (same card, same laptop, same account takeover), so a mirror that could
@@ -18,6 +18,21 @@ export const ROLES = Object.freeze(['triangle', 'legacy']);
 export const TRIANGLE_ORDER = Object.freeze(['swarm', 'filecoin', 'third']);
 /** what a put ended as: every side accepted · a quorum accepted and the rest is owed (the Reserve tick retries) · fewer than the quorum (refused, nothing hidden) */
 export const WRITE_STATES = Object.freeze(['COMPLETE', 'PENDING_COMPLETE', 'put_failed']);
+/** the design's three networks: a triangle (or a content class's triangle) that declares fewer never claims the whole-triangle verdict */
+export const DESIGN_SIDES = 3;
+
+/**
+ * CONTENT CLASSES (spec/thirds-0.2.md §1.6, Shaka's words of 21 Dec 15:50 BKK: "include all three for video content and all content, public and private"): the triangle is
+ * declared PER CONTENT CLASS (`memory` — text, receipts, kb; `media` — images, audio, video), and a class MAY declare fewer than the design's three networks (Swarm's
+ * recurring price dominates for media). The verdict rule is identical per class, with ONE honest adjustment: a class with fewer than three sides declared never claims
+ * CANONICAL_3 — every declared side agreeing is CANONICAL_2_REPAIRING with reason `fewer_than_three_declared` (the design's third network is what is missing). Pure.
+ */
+export function declaredVerdict(v, declared) {
+  if (!v || typeof v !== 'object') throw new ReserveError('bad_verdict_input', 'declaredVerdict needs a verdict');
+  if (!Number.isInteger(declared) || declared < 1) throw new ReserveError('bad_verdict_input', 'declaredVerdict: declared must be a positive integer');
+  if (v.verdict === 'CANONICAL_3' && declared < DESIGN_SIDES) return { ...v, verdict: 'CANONICAL_2_REPAIRING', reason: 'fewer_than_three_declared', declared };
+  return { ...v, declared };
+}
 
 /**
  * The write state of one put (spec/thirds-0.2.md §2): `accepted` sides out of `of`, against the `quorum`.

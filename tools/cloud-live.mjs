@@ -12,7 +12,7 @@
 //       "gdrive":    { "folderId": "…", "accessToken": "ya29.…" }                    ← a CURRENT access token you minted with your own OAuth client (scope drive.file); it expires in an hour
 //       "notion":    { "parentPageId": "…", "token": "ntn_…" }                          ← your internal integration's token; the page must be shared with the connection
 //       "fileverse": { "chain": "sepolia"|"gnosis", "namespace": "…", "sdkDir": "/abs/dir with node_modules/@fileverse/agents", "walletKeyFile": "/abs/0600 file holding 0x + 64 hex", "pimlicoApiKey": "…", "pinataJwt": "…", "pinataGateway": "<name>.mypinata.cloud" },
-//       "arweave":   { "endpoint": "https://arweave.net", "walletFile": "/abs/0600 JWK file (the RSA-4096 wallet; AR on it)" } }        ← thirds v0.2: the pay-once third side; EVERY put is a real AR fee (mainnet only: --i-mean-mainnet + OHANA_MAINNET=1); --check-only reads /price only
+//       "storj":     { "bucket": "…", "accessKeyId": "…", "secretAccessKey": "…" }   ← the hosted gateway (gateway.storjshare.io, region us-1): S3 credentials from an access grant restricted to ONE bucket (thirds v0.2: the third side of the triangle)
 //   The Fileverse wallet key is NOT in the config: it sits in its own 0600 file named by walletKeyFile (the filecoin-live pattern, law L2); a wallet made only for this, never a main wallet.
 //   Fileverse is sepolia by default; gnosis (mainnet: a sponsored UserOperation billed to your Pimlico pay-as-you-go plan) needs `--i-mean-mainnet` AND OHANA_MAINNET=1 (laws L16/L19).
 //
@@ -40,14 +40,14 @@ import { createS3Driver } from '../packages/reserve/src/adapters/drivers/s3.mjs'
 import { createGDriveDriver } from '../packages/reserve/src/adapters/drivers/gdrive.mjs';
 import { createNotionDriver } from '../packages/reserve/src/adapters/drivers/notion.mjs';
 import { createFileverseDriver } from '../packages/reserve/src/adapters/drivers/fileverse.mjs';
-import { createArweaveDriver } from '../packages/reserve/src/adapters/drivers/arweave.mjs';
+import { createStorjDriver } from '../packages/reserve/src/adapters/drivers/storj.mjs';
 import { generateOwnerKeys } from '../packages/reserve/src/capsule-bridge.mjs';
 import { cidOfBytes } from '../packages/reserve/src/cid.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PROVIDERS = ['s3', 'gdrive', 'notion', 'fileverse', 'arweave'];
+const PROVIDERS = ['s3', 'gdrive', 'notion', 'fileverse', 'storj'];
 const SECRET_FLAG = /^--?(?:key|private-key|privatekey|api-key|apikey|secret|seed|mnemonic|passphrase|password|token|access-key|jwt)(?:=|$)/i;
-export const USAGE = 'usage: OHANA_LIVE=1 OHANA_CLOUD_CONFIG=<abs 0600 json> node tools/cloud-live.mjs <s3|gdrive|notion|fileverse|arweave> [--check-only] [--fixtures DIR] [--i-mean-mainnet  (fileverse on gnosis · arweave: a real AR fee; also OHANA_MAINNET=1)]';
+export const USAGE = 'usage: OHANA_LIVE=1 OHANA_CLOUD_CONFIG=<abs 0600 json> node tools/cloud-live.mjs <s3|gdrive|notion|fileverse|storj> [--check-only] [--fixtures DIR] [--i-mean-mainnet  (fileverse on gnosis; also OHANA_MAINNET=1)]';
 export class LiveError extends Error { constructor(exit, message) { super(message); this.exit = exit; } }
 const out = (s) => process.stdout.write(s + '\n');
 
@@ -101,17 +101,6 @@ export function readWalletKey(path) {
   return key;
 }
 
-/** the Arweave wallet: a 0600 regular JWK file (kty RSA, 4096 bits, e AQAB, the private fields) — refused loose, linked, missing or not JSON; never echoed; the driver validates the key itself (law L2) */
-export function readWalletJwk(path) {
-  if (typeof path !== 'string' || !isAbsolute(path)) throw new LiveError(2, 'arweave.walletFile must be an absolute path to a 0600 JWK file');
-  let st; try { st = lstatSync(path); } catch { throw new LiveError(3, 'refused: the wallet file does not exist'); }
-  if (!st.isFile()) throw new LiveError(3, 'refused: the wallet path is not a regular file');
-  if (st.mode & 0o077) throw new LiveError(3, `refused: the wallet file is readable by others (mode ${(st.mode & 0o777).toString(8)}); chmod 600 it`);
-  let jwk; try { jwk = JSON.parse(readFileSync(path, 'utf8')); } catch { throw new LiveError(2, 'the wallet file is not JSON'); }
-  if (!jwk || typeof jwk !== 'object' || jwk.kty !== 'RSA') throw new LiveError(3, 'refused: the wallet file is not an RSA JWK');
-  return jwk;
-}
-
 /** the owner's install of the Fileverse SDK, loaded from the owner's directory (the kit stays zero-dependency) → { agents, storage, viem }; shapes from the SDK SOURCE, read 20 Dec 2026 */
 export async function loadFileverseSdk(sdkDir) {
   const agents = await import(pathToFileURL(join(sdkDir, 'node_modules', '@fileverse', 'agents', 'index.js')).href);
@@ -131,14 +120,7 @@ export async function buildDriver(provider, c, { env = {}, meanMainnet = false, 
   if (provider === 's3') return createS3Driver({ endpoint: c.endpoint, region: c.region ?? 'us-east-1', bucket: c.bucket, credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey, ...(c.sessionToken ? { sessionToken: c.sessionToken } : {}) }, virtualHost: c.virtualHost === true, writeOnce: c.writeOnce !== false });
   if (provider === 'gdrive') return createGDriveDriver({ folderId: c.folderId, tokenProvider: async () => c.accessToken });
   if (provider === 'notion') return createNotionDriver({ parentPageId: c.parentPageId, tokenProvider: async () => c.token });
-  if (provider === 'arweave') {
-    // Arweave has no testnet in this kit: a put is a real AR fee on mainnet → the double lock (laws L16/L19); --check-only asks /price and nothing else
-    if (!checkOnly && !meanMainnet) throw new LiveError(3, 'refused: an arweave put is a real AR fee on mainnet — add --i-mean-mainnet and OHANA_MAINNET=1 (laws L16/L19), or --check-only to read the price');
-    const jwk = readWalletJwk(c.walletFile);
-    const d = createArweaveDriver({ endpoint: c.endpoint ?? 'https://arweave.net', wallet: jwk });
-    if (checkOnly) { const p = await d.price(1024); return { checkOnly: true, kind: 'arweave', endpoint: d.describe().endpoint, address: d.describe().address, price_1kib: `${p.winston} winston (${p.ar} AR)` }; }
-    return d;
-  }
+  if (provider === 'storj') return createStorjDriver({ bucket: c.bucket, credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey, ...(c.sessionToken ? { sessionToken: c.sessionToken } : {}) }, ...(c.endpoint ? { endpoint: c.endpoint } : {}), ...(c.region ? { region: c.region } : {}) });
   if (provider === 'fileverse') {
     if (typeof c.sdkDir !== 'string' || !isAbsolute(c.sdkDir)) throw new LiveError(2, 'fileverse.sdkDir must be an absolute directory holding node_modules/@fileverse/agents (the kit stays zero-dependency)');
     if (typeof c.namespace !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,62}$/.test(c.namespace)) throw new LiveError(2, 'fileverse.namespace must be the short lower-case name you gave setupStorage()');
@@ -185,10 +167,6 @@ export async function main(argv, env, { loadSdk = loadFileverseSdk, cwd = proces
   const meanMainnet = argv.includes('--i-mean-mainnet');
   if (meanMainnet && env.OHANA_MAINNET !== '1') throw new LiveError(3, 'refused: --i-mean-mainnet also needs OHANA_MAINNET=1 in the environment (the double lock, laws L16/L19)');
   const driver = await buildDriver(provider, c, { env, meanMainnet, checkOnly, loadSdk, cwd });
-  if (driver.checkOnly && driver.kind === 'arweave') {
-    out(`arweave check: endpoint ${driver.endpoint} · wallet ${driver.address} · GET /price/1024 = ${driver.price_1kib} (read live; the fee is per 256 KiB chunk per transaction) — nothing posted, nothing spent`);
-    return 0;
-  }
   if (driver.checkOnly) {
     out(`fileverse check: chain ${driver.chain} · namespace ${driver.namespace} · gateway ${driver.gateway} · Agent constructed, setupStorage() NOT called`);
     out(`portal state ./creds/${driver.namespace}-${driver.chain}.json: ${driver.portalState}${driver.portalState === 'present' ? ' — a run without --check-only will LOAD it' : ' — a run without --check-only will be REFUSED until you deploy the portal by your own hands'}`);

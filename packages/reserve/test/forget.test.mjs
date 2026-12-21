@@ -31,7 +31,7 @@ const rid = () => randomBytes(16).toString('hex');
 const rejects = async (p) => p.then(() => null, (e) => e);
 /** a Reserve on a triangle (three mem sides + one mirror) with a FORGETTABLE agent whose holders are G (the agent's key) and W (a witness), and a fake anchor */
 async function forgetWorld({ forgettable = true, holders = true } = {}) {
-  const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('arweave'); const disk = mem('disk');
+  const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('storj'); const disk = mem('disk');
   const thirds = createThirdsStorage({ triangle: { swarm, filecoin, third }, mirrors: [disk] });
   const G = keys(); const W = keys();
   const anchored = [];

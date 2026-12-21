@@ -28,7 +28,8 @@ describe('src/adapters/providers.json — the registry of clouds the owner may c
     for (const p of reg.providers) {
       assert.match(p.kind, /^[a-z][a-z0-9-]{0,30}$/, p.kind);
       for (const k of ['display', 'auth', 'driver', 'factory', 'fake', 'fake_factory', 'write_once', 'notes']) assert.ok(typeof p[k] === 'string' && p[k].length > 0, `${p.kind}.${k}`);
-      assert.ok(EXPOSURES.includes(p.class), `${p.kind}.class`);
+      assert.ok(Object.hasOwn(reg.classes, p.class), `${p.kind}.class is a registry class`);
+      if (!EXPOSURES.includes(p.class)) assert.ok((typeof p.exposure_by === 'string' && p.exposure_by.length > 10) || EXPOSURES.includes(p.exposure), `${p.kind}: a class that is not an exposure says exposure (fixed) or exposure_by`);
       assert.ok(Number.isSafeInteger(p.max_object_bytes) && p.max_object_bytes > 0, `${p.kind}.max_object_bytes`);
       assert.ok(Array.isArray(p.docs) && p.docs.length >= 1, `${p.kind}.docs`);
       for (const d of p.docs) { assert.match(d.url, /^https:\/\//, p.kind); assert.match(d.read, /^\d{4}-\d{2}-\d{2}$/, p.kind); assert.ok(d.read <= today, `${p.kind}: a doc read in the future`); assert.ok(typeof d.what === 'string' && d.what.length > 5, p.kind); }
@@ -42,7 +43,9 @@ describe('src/adapters/providers.json — the registry of clouds the owner may c
       assert.equal(typeof fake[p.fake_factory], 'function', `${p.kind}: ${p.fake_factory} is exported by ${p.fake}`);
       const src = strip(await readFile(join(ROOT, 'src/adapters', p.driver), 'utf8'));
       assert.match(src, new RegExp(`kind: '${p.kind}'`), `${p.kind}: the driver says its kind`);
-      assert.match(src, new RegExp(`exposure: '${p.class}'`), `${p.kind}: the driver says the registry's class`);
+      if (EXPOSURES.includes(p.class)) assert.match(src, new RegExp(`exposure: '${p.class}'`), `${p.kind}: the driver says the registry's class`);
+      else if (EXPOSURES.includes(p.exposure)) assert.match(src, new RegExp(`exposure: '${p.exposure}'`), `${p.kind}: the driver says the row's fixed exposure`);
+      else for (const x of EXPOSURES) assert.ok(src.includes(`'${x}'`), `${p.kind}: the driver can take the exposure ${x}`);
       const mib = p.max_object_bytes / 1024 / 1024; const gib = mib / 1024;
       const forms = [String(p.max_object_bytes), `${mib} * 1024 * 1024`, `${gib} * 1024 * 1024 * 1024`, ...(mib === 1 ? ['1024 * 1024'] : []), ...(gib === 1 ? ['1024 * 1024 * 1024'] : [])];
       assert.ok(forms.some((f) => src.includes(f)), `${p.kind}: the driver's default limit is the registry's size (${p.max_object_bytes})`);

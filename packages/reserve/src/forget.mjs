@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // FORGET — `ohana-forget/0.1` (memory in thirds v0.2, spec/thirds-0.2.md §3, after Shaka's words of 21 Dec 2026: a thing on the triangle is "changed or deleted only
-// if all three agree"). Swarm and Arweave cannot delete; Filecoin only lapses. So forgetting is done the one honest way: CRYPTO-SHREDDING — the per-agent data key's
+// if all three agree"). Swarm cannot delete; Filecoin and Storj only lapse when unpaid. So forgetting is done the one honest way: CRYPTO-SHREDDING — the per-agent data key's
 // wraps are destroyed, an anchored `forgotten` receipt is written, and the ciphertext on the networks is left as noise. The law's wording: "forgotten by key destruction;
 // the sealed bytes remain on public networks and are unreadable by anyone, including us."
 //

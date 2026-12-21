@@ -6,7 +6,7 @@
 //
 // TWO KINDS OF PLACES (v0.2, spec/thirds-0.2.md §1):
 //   * the TRIANGLE — named SIDES that VOTE, one vote each: the design's three are `swarm` (public shelf), `filecoin` (cold proof of storage) and a pluggable
-//     `third` (Arweave pay-once by default; Storj through the S3 driver) — three public networks with three different economies, which is what a quorum is for.
+//     `third` (Storj — Shaka's call, 21 Dec 2026: Swarm · Filecoin · Storj; Arweave considered, not wired) — three public networks with three different economies, which is what a quorum is for.
 //     A side may hold one OR MANY member adapters (replicas): its answer is the hash a majority of its answering members agree on (members that disagree without
 //     a majority make the side ABSTAIN, members that all lack the object make it MISSING — no vote either way), so ten replicas of one network are one vote;
 //   * the MIRRORS — the owner's own places (a disk, Google Drive, Notion, an S3-compatible bucket, one or many): written on EVERY put, read FIRST (cheap, fast),
@@ -62,11 +62,11 @@ import { ReserveError, sha256Hex } from '../util.mjs';
 import { placeOf, sharesPlace } from '../places.mjs';
 import { asBytes, assertStorageAdapter, validateStoragePath, validateStoragePrefix } from './path.mjs';
 import { VERDICTS, tally, verdictOf } from './thirds-verdict.mjs';
-import { ROLES, TRIANGLE_ORDER, WRITE_STATES, mirrorPlan, writeState } from './thirds-roles.mjs';
+import { ROLES, TRIANGLE_ORDER, WRITE_STATES, DESIGN_SIDES, declaredVerdict, mirrorPlan, writeState } from './thirds-roles.mjs';
 
 /** the verdict rule itself lives in thirds-verdict.mjs (pure, copied into the preview site by tools/build-site.mjs); the roles in thirds-roles.mjs; re-exported here so every importer keeps its path */
 export { VERDICTS, verdictOf };
-export { ROLES, TRIANGLE_ORDER, WRITE_STATES, writeState, mirrorPlan };
+export { ROLES, TRIANGLE_ORDER, WRITE_STATES, DESIGN_SIDES, writeState, mirrorPlan, declaredVerdict };
 
 export const THIRDS_SPEC = 'ohana-thirds/0.2';
 export const LEGACY_SPEC = 'ohana-thirds/0.1';
@@ -211,7 +211,8 @@ export function createThirdsStorage({ thirds, triangle, mirrors = [], quorum = 2
     const hashes = Object.fromEntries(reads.map((r) => [r.third, r.hash])); // the SIDES alone: a mirror's hash never enters the verdict
     const present = reads.filter((r) => r.hash);
     const anchoredHash = present.length && anchored ? await anchorAmong(Object.values(hashes), anchorMemo()) : null;
-    const v = present.length === 0 && reads.every((r) => r.status === 'missing') ? null : verdictOf({ hashes, quorum, anchoredHash });
+    const v0 = present.length === 0 && reads.every((r) => r.status === 'missing') ? null : verdictOf({ hashes, quorum, anchoredHash });
+    const v = v0 && roles === 'triangle' ? declaredVerdict(v0, T.length) : v0; // a triangle (a content class) that declares fewer than three networks never claims CANONICAL_3
     const holder = v?.canonical ? reads.find((r) => r.hash === v.canonical) : null;
     const mirrorsRead = await readMirrors(p);
     return { path: p, reads, verdict: v, canonical: v?.canonical ?? null, from: holder?.third ?? null, bytes: holder?.bytes ?? null, mirrors: mirrorsRead };
@@ -240,7 +241,7 @@ export function createThirdsStorage({ thirds, triangle, mirrors = [], quorum = 2
     name,
     kind: 'thirds',
     describe: () => ({
-      adapter: 'thirds', spec: roles === 'triangle' ? THIRDS_SPEC : LEGACY_SPEC, roles, quorum, quorum_reachable: reachable, anchored: typeof anchored === 'function',
+      adapter: 'thirds', spec: roles === 'triangle' ? THIRDS_SPEC : LEGACY_SPEC, roles, quorum, quorum_reachable: reachable, sides_declared: T.length, design_sides: DESIGN_SIDES, anchored: typeof anchored === 'function',
       ...(roles === 'triangle' ? { triangle: Object.fromEntries(T.map((t) => [t.third, t.members.map((m) => m.describe())])) } : { thirds: Object.fromEntries(T.map((t) => [t.third, t.members.map((m) => m.describe())])), deprecation: DEPRECATION }),
       mirrors: M.map((m) => m.describe()), pending: pending.length,
     }),
@@ -418,11 +419,11 @@ export function createThirdsStorage({ thirds, triangle, mirrors = [], quorum = 2
       const summary = Object.fromEntries([['total', d.paths.length], ...VERDICTS.map((v) => [v, 0]), ...(M.length ? [['mirrors_to_repair', 0]] : [])]);
       for (const { path: p } of d.paths) {
         const x = await inspect(p);
-        const v = x.verdict ?? verdictOf({ hashes: Object.fromEntries(x.reads.map((r) => [r.third, r.hash])), quorum });
+        const v = x.verdict ?? (roles === 'triangle' ? declaredVerdict(verdictOf({ hashes: Object.fromEntries(x.reads.map((r) => [r.third, r.hash])), quorum }), T.length) : verdictOf({ hashes: Object.fromEntries(x.reads.map((r) => [r.third, r.hash])), quorum }));
         summary[v.verdict]++;
         const plan = M.length ? mirrorPlan({ canonical: v.canonical, mirrors: Object.fromEntries(x.mirrors.map((m) => [m.name, m.hash])) }) : null;
         if (plan) summary.mirrors_to_repair += plan.repair.length;
-        objects.push({ path: p, verdict: v.verdict, canonical: v.canonical, by: v.by, agreeing: v.agreeing, minority: v.minority, missing: v.missing, ...(v.reason ? { reason: v.reason } : {}), thirds: x.reads.map(publicRead), ...(M.length ? { mirrors: x.mirrors.map((m) => publicMirror(m, v.canonical)) } : {}) });
+        objects.push({ path: p, verdict: v.verdict, canonical: v.canonical, by: v.by, agreeing: v.agreeing, minority: v.minority, missing: v.missing, ...(v.reason ? { reason: v.reason } : {}), ...(v.declared !== undefined ? { declared: v.declared } : {}), thirds: x.reads.map(publicRead), ...(M.length ? { mirrors: x.mirrors.map((m) => publicMirror(m, v.canonical)) } : {}) });
       }
       return { prefix: d.prefix, quorum, objects, summary, unavailable: d.unavailable, rejected: d.rejected };
     },

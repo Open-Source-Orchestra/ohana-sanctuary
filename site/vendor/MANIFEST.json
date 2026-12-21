@@ -22,8 +22,8 @@
       "source": "packages/wallet-friends/src/lessons.json"
     },
     "data/providers.json": {
-      "sha256": "d33c6e4fc9dfa1c64d47b4d7cb1fe1cbe6c84419bc1706d641948022989d0b16",
-      "bytes": 20998,
+      "sha256": "ca66f7e4a0c55b4a0f4b8373536a9e7f609f51d9d768218036a57462e2690709",
+      "bytes": 21429,
       "source": "packages/reserve/src/adapters/providers.json"
     },
     "data/vectors/capsule-v1.json": {
