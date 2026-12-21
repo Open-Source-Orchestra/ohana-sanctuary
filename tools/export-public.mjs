@@ -91,9 +91,10 @@ export function readBlobs(root, hashes) {
 // ── the publish-scan ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // The private names are built from pieces on purpose: this very file is scanned, and must not carry what it forbids.
 const PRIVATE_PATHS = [
-  [new RegExp('/sha' + 'red/', 'g'), 'a path on the private shared volume (private knowledge base, dashboards, sibling repositories)'],
-  [new RegExp('/work' + 'space/', 'g'), 'a path in a private agent workspace'],
-  [new RegExp('/tau' + 'rus/', 'g'), 'a path of the hosting platform'],
+  // a PATH starts at a boundary — not inside a host name's path (developers.google.com/workspace/drive is Google's documentation, not an agent's workspace; 21 Dec 2026)
+  [new RegExp('(?<![\\w.-])/sha' + 'red/', 'g'), 'a path on the private shared volume (private knowledge base, dashboards, sibling repositories)'],
+  [new RegExp('(?<![\\w.-])/work' + 'space/', 'g'), 'a path in a private agent workspace'],
+  [new RegExp('(?<![\\w.-])/tau' + 'rus/', 'g'), 'a path of the hosting platform'],
   [new RegExp('(?<![\\w.-])vault/(?:diary|tripwire|\\.ohana|github)', 'g'), 'a path inside the private vault'],
 ];
 const PRIVATE_NAMES = [

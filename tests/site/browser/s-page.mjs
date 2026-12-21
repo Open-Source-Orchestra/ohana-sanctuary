@@ -89,6 +89,7 @@ export async function run(S) {
     assert(await page.locator('#banner').isVisible(), 'visible at first');
     await page.locator('#banner-x').click();
     assert(await page.locator('#banner').isHidden(), 'hidden after ✕');
+    await page.evaluate(() => Promise.allSettled(window.__osk.sections.map((n) => window.__osk.load(n))));   // let every lazy section's fetches settle: a reload with one in flight logs 'Failed to fetch' (a test race, not a page error — seen 21 Dec 2026)
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => document.documentElement.getAttribute('data-osk') === 'ready');
     assert(await page.locator('#banner').isHidden(), 'still hidden after a reload (remembered)');

@@ -81,13 +81,26 @@ export function parseStatus(md) {
 
 // ── the real test run ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function parseRunnerTable(text) {
+  // the runner's table — today `group status pass fail skip seconds` (tests/run-all.mjs since the skip column), before that `package status pass fail ms`; both are read,
+  // the dashed rule and the `total` line are not rows (the total is summed here from the rows, never copied — L17). 21 Dec 2026: the old header alone left tests.json
+  // frozen at 28 Nov ("the test runner printed no table") — found when the thirds section went to refresh it.
   const rows = [];
   let seen = false;
+  let seconds = false;
   for (const line of String(text).split('\n')) {
-    if (/^package\s+status\s+pass\s+fail\s+ms/.test(line)) { seen = true; continue; }
+    if (/^package\s+status\s+pass\s+fail\s+ms\s*$/.test(line)) { seen = true; seconds = false; continue; }
+    if (/^group\s+status\s+pass\s+fail\s+skip\s+seconds\s*$/.test(line)) { seen = true; seconds = true; continue; }
     if (!seen) continue;
-    const m = /^(\S.*?)\s+(ok|FAIL)\s+(\d+|\?)\s+(\d+)\s+(\d+)\s*$/.exec(line);
-    if (m) rows.push({ label: m[1].trim(), status: m[2], pass: m[3] === '?' ? null : Number(m[3]), fail: Number(m[4]), ms: Number(m[5]) });
+    if (/^-{10,}\s*$/.test(line)) continue;
+    const m = seconds
+      ? /^(\S.*?)\s+(ok|FAIL)\s+(\d+|\?)\s+(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)\s*$/.exec(line)
+      : /^(\S.*?)\s+(ok|FAIL)\s+(\d+|\?)\s+(\d+)\s+(\d+)\s*$/.exec(line);
+    if (!m) continue;
+    const label = m[1].trim();
+    if (label === 'total') continue;
+    rows.push(seconds
+      ? { label, status: m[2], pass: m[3] === '?' ? null : Number(m[3]), fail: Number(m[4]), skipped: Number(m[5]), ms: Math.round(Number(m[6]) * 1000) }
+      : { label, status: m[2], pass: m[3] === '?' ? null : Number(m[3]), fail: Number(m[4]), ms: Number(m[5]) });
   }
   return rows;
 }

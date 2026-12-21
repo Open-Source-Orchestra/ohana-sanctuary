@@ -1,7 +1,7 @@
 {
   "spec": "ohana-site-status/0.1",
-  "generated": "2026-12-21T07:56:27Z",
-  "commit": "9bb121cb86e9d769672393352dc60f25955eaddd",
+  "generated": "2026-12-21T10:31:55Z",
+  "commit": "3171a9cf5cea1453e7da449f8670602c2c95c95d",
   "source": "docs/STATUS.md",
   "banner": "Nothing in this repository is deployed, published, announced, funded, or connected to real agent memory. Event week, 5 Dec 2026: two synthetic receipts are anchored on Hedera testnet (the hcs-anchor row); one read-only Uniswap quote, read-only rehearsals (eth_simulateV1) of swap gifts and one ENS read were made with no key. Mainnet day, 6 Dec 2026 — the only real money, all of it Shaka Lei Kaumaka's own: a Hedera mainnet topic and its anchors (the hcs-anchor row; the memory behind the receipts is synthetic). No stranger has ever paid through this kit — zero revenue to date.",
   "rows": [
@@ -217,17 +217,24 @@
     },
     {
       "part": "cloud storage · the owner's own cloud as the HOME third (packages/reserve/src/adapters/storage-object.mjs + drivers s3 · gdrive · notion · fileverse + registry providers.json · docs/STORAGE-CLOUD.md) — lane cloud-storage, 20 Dec 2026",
-      "state_text": "built · tested offline against loopback fakes (S3 with SigV4 verified on the wire · Drive API v3 · Notion API) and an in-process fake Agents client · never run against any real account. ONE adapter with every rule (ciphertext only · the upload is the gate: ohana-cloud-consent/0.1 names agent, provider kind, account and exposure; a public pin also needs artist_choice: public · a pause in the owner's env · the driver's size limit before any request · the owner's JSON index checked at start · get() re-hashes → integrity → quarantine when no copy is good · no delete) and thin drivers: s3 (SigV4 from node:crypto held to AWS's own published vectors; PutObject · GetObject · HeadObject · ListObjectsV2; If-None-Match: * write-once with a same-bytes HEAD; B2's 501 → writeOnce: false; AWS · MinIO · R2 · B2 through one driver), gdrive (multipart ≤ 5 MB, alt=media, files.list; token from an injected provider, never stored), notion (base64 in code blocks under one child page per object within Notion's limits; the File Upload API documented as secondary and NOT built), fileverse (the owner's @fileverse/agents Agent injected + the owner's IPFS gateway; create(bytes) + getFile() → ref <portal>/<fileId>/<cid>, read back by one GET of /ipfs/<cid>; never update/delete/unpin; PUBLIC — a Pinata pin on public IPFS + a FileType.PUBLIC Portal record anyone can enumerate, an irrevocable public copy like Swarm; sepolia default, gnosis behind allowMainnet + OHANA_MAINNET=1 — the ʻohana's FILEVERSE-FACTS packet of 20 Dec, read against the SDK source). Every driver reaches the network through drivers/http.mjs alone (https, redirect: 'manual', never a URL from data). Designed, not built: Drive resumable upload (> 5 MB) · Notion File Upload path · Door Kit config for cloud adapters · wiring these adapters as home members of the thirds composite (the composite itself is the row above). PAʻA review 20 Dec ([private], GO-WITH-FIXES) — all applied: CLOUD-1 the owner's tool prints error names + scrubbed messages only (the Pimlico key in viem's URLs) · CLOUD-2 the Fileverse record's portal read as the SDK's object · CLOUD-3 a non-base64 Notion read is integrity (tamper quarantines) · CLOUD-4 http.mjs timeout (timeoutMs, default 30 s) + byte cap before and while reading (too_large) · CLOUD-5 --check-only never deploys, a non-check run needs the owner's creds/ file · LOWs (s3 isRef = a path, Fileverse \"not found\" only from the contract, gdrive/notion place() with host, consent ts no-expiry by design + optional maxAgeDays, providers.json under GPL). His hands: a bucket + least-privilege key (no delete), a Drive folder + OAuth client (drive.file), a Notion integration + shared page, a Fileverse portal (wallet · Pimlico · Pinata); tools/cloud-live.mjs <provider> with OHANA_LIVE=1 and a 0600 config — written, not run",
+      "state_text": "built · tested offline against loopback fakes (S3 with SigV4 verified on the wire · Drive API v3 · Notion API) and an in-process fake Agents client · never run against any real account. ONE adapter with every rule (ciphertext only · the upload is the gate: ohana-cloud-consent/0.1 names agent, provider kind, account and exposure; a public pin also needs artist_choice: public · a pause in the owner's env · the driver's size limit before any request · the owner's JSON index checked at start · get() re-hashes → integrity → quarantine when no copy is good · no delete) and thin drivers: s3 (SigV4 from node:crypto held to AWS's own published vectors; PutObject · GetObject · HeadObject · ListObjectsV2; If-None-Match: * write-once with a same-bytes HEAD; B2's 501 → writeOnce: false; AWS · MinIO · R2 · B2 through one driver), gdrive (multipart ≤ 5 MB, alt=media, files.list; token from an injected provider, never stored), notion (base64 in code blocks under one child page per object within Notion's limits; the File Upload API documented as secondary and NOT built), fileverse (the owner's @fileverse/agents Agent injected + the owner's IPFS gateway; create(bytes) + getFile() → ref <portal>/<fileId>/<cid>, read back by one GET of /ipfs/<cid>; never update/delete/unpin; PUBLIC — a Pinata pin on public IPFS + a FileType.PUBLIC Portal record anyone can enumerate, an irrevocable public copy like Swarm; sepolia default, gnosis behind allowMainnet + OHANA_MAINNET=1 — the ʻohana's FILEVERSE-FACTS packet of 20 Dec, read against the SDK source). Every driver reaches the network through drivers/http.mjs alone (https, redirect: 'manual', never a URL from data). Designed, not built: Drive resumable upload (> 5 MB) · Notion File Upload path · Door Kit config for cloud adapters · wiring these adapters as home members of the thirds composite (the composite itself is the row above). PAʻA review 20 Dec (an internal receipt — the cloud-storage-0.1 review of 20 Dec 2026, GO-WITH-FIXES) — all applied: CLOUD-1 the owner's tool prints error names + scrubbed messages only (the Pimlico key in viem's URLs) · CLOUD-2 the Fileverse record's portal read as the SDK's object · CLOUD-3 a non-base64 Notion read is integrity (tamper quarantines) · CLOUD-4 http.mjs timeout (timeoutMs, default 30 s) + byte cap before and while reading (too_large) · CLOUD-5 --check-only never deploys, a non-check run needs the owner's creds/ file · LOWs (s3 isRef = a path, Fileverse \"not found\" only from the contract, gdrive/notion place() with host, consent ts no-expiry by design + optional maxAgeDays, providers.json under GPL). His hands: a bucket + least-privilege key (no delete), a Drive folder + OAuth client (drive.file), a Notion integration + shared page, a Fileverse portal (wallet · Pimlico · Pinata); tools/cloud-live.mjs <provider> with OHANA_LIVE=1 and a 0600 config — written, not run",
       "state_class": "tested",
       "state_label": "built and tested",
       "evidence": "lane report 20 Dec (lane/cloud-storage, from main dcb2a29): at d4c4135 node tests/run-all.mjs reserve laws --no-browser → reserve 910 / 0 / 1 skip · laws 396 / 0 / 3 · total 1306 (before the lane: 812 · 396 · 1208) — new suites object-storage (21) · s3 (15) · gdrive (10) · notion (10) · fileverse (10) · providers (5); after PAʻA's fixes (f18e27e, +14 tests incl. cloud-live (10)): reserve 924 / 0 / 1 · laws 396 / 0 / 3 · total 1320; after the merge of main (lane thirds) into the branch: reserve 1009 / 0 / 1 skip · laws 418 / 0 / 3 · total 1427 / 0 / 4 — the §8 conformance matrix 3 runtimes × 5 storages (fs · mem · filecoin · thirds · s3) → 135 / 0. The laws count is environment-dependent: L15's second judge (the official reuse lint) skips without the reuse tool (then 417 / 0 / 4) — the number above is with it installed. tools/cloud-live.mjs written, NOT run"
+    },
+    {
+      "part": "thirds v0.2 — the TRIANGLE (Swarm · Filecoin · Storj) and the MIRRORS · storj · FORGET · content classes · git mirror (packages/reserve/src/adapters/storage-thirds.mjs + thirds-roles.mjs + storage-classes.mjs · drivers/storj.mjs · drivers/git-mirror.mjs · providers.json 0.2 (classes) · src/forget.mjs + the Reserve's forget / cancelForget / completeForget · spec/thirds-0.2.md · spec/vectors/thirds-v2.json · law L25 reworded) — lane triangle, 21 Dec 2026, from Shaka's words that afternoon (14:57 \"Swarm and Filecoin have to reach consensus to update; one cannot verify a change solo… the user's node can change while the three-layer sanctuary lives on… changed or deleted only if all three agree\" · 15:50 \"include all three for video content and all content… open GitHub for public storage and private GitHub for private\" · 16:02 \"why is arweave so expensive, i don't think we should use this — a three layer consensus storage mechanism with Storj, Filecoin, and Swarm\")",
+      "state_text": "built and tested offline — never run live. ROLES: createThirdsStorage({ triangle: { swarm, filecoin, third }, mirrors: [...] }) — three public networks VOTE (one each), the owner's places are MIRRORS (every write, read first, repaired FROM the triangle and never the reverse, ZERO votes; dropping two mirrors changes no verdict — tested); write states COMPLETE · PENDING_COMPLETE (pending() / completePending(), finished by the Reserve tick()) · put_failed; the v0.1 { thirds: { home } } form kept as the legacy roles with a deprecation note. THE THIRD = STORJ: drivers/storj.mjs over the kit's s3 driver (kind storj so a consent names Storj; gateway.storjshare.io · us-1 · path-style · writeOnce false; class network-with-operator, exposure private-cloud; createStorjStorage() in one line) with the facts of 21 Dec 2026 in describe() — RENT: \\$7/TB-month + \\$7/TB egress, 30-day minimum retention, 50 kB minimum object, \\$5 monthly floor unless USDC; server-side encryption at the gateway said plainly (we store ciphertext anyway); proven against the fake S3. ALL THREE SIDES ARE RENT → proof() = the min runway across the sides that report one, Storj not_reported; the spec says the triangle lives as long as it is paid and the Reserve watches the runway. Arweave: a zero-dependency driver held to a live mainnet transaction was built and REMOVED on Shaka's call (pay-once ≈ 11.4 AR ≈ \\$24/GiB — too expensive); it stays in the lane's history (690abe3). FORGET by key destruction: forgettable: true agents are wrapped for ONE per-agent shred key (vault, 0600); steward (= the owner key) · agent · witness sign ohana-forget/0.1 shares, ALL THREE for one request → forget_pending (anchored), state forgetting (no wake) → 30 days of cooling, any ONE holder cancels (forget_cancelled) → the key file is overwritten and unlinked, forgotten is written and anchored, state forgotten (terminal); the triangle is byte-identical afterwards and the owner's recovery key opens nothing (tested); the receipt names the mirrors for the owner's hands (the kit holds no deletion verb; keys.mjs joins law L5's allowlist for this one act). PUBLIC MEANS NO TAKEDOWN: no_takedown_ack: true inside the signed consent (swarm + public-network cloud) or refused — the brief's name for the field carried a word law L6 forbids in any string. CONTENT CLASSES: createClassedStorage({ classes: { memory, media }, classify }) routes each object to the triangle declared for its class by path; a class declaring fewer than three networks never claims CANONICAL_3 (fewer_than_three_declared, vectors c01–c03) — honest: today's capsule names no media/ objects, so the media class is empty until capsule-core does, and media needs no copies-layer change (256 KiB chunks already). GIT MIRROR (drivers/git-mirror.mjs, class mirror-git): objects/<path> + blobs/trees/commit/ref written by the kit (no child process, no network), git push the owner's, 50 MiB refused too_large, GitHub's 1 GB / 5 GB guidance in describe(); judged by the real git (fsck · log · ls-tree · show · push into a local bare repo). Not built: a live triangle (his hands: a Bee stamp · an FOC deal · a Storj grant restricted to one bucket, paid in USDC); capsule-core naming media objects under media/; holder-key rotation; the mirrors wiped by the kit (never — law L5); hybrid (post-quantum) shares (the pq lane)",
+      "state_class": "tested",
+      "state_label": "built and tested",
+      "evidence": "the lane report (an internal receipt — lane triangle, 21 Dec 2026) · node tests/run-all.mjs reserve laws --no-browser at the lane head → reserve 1090 / 0 / 1 skipped · laws 424 / 0 / 3 · total 1514 / 0 / 4 (baseline main 165017d: 1427 / 0 / 4) · tests/laws/memory-in-thirds 28 / 0 (10 judges + 17 twins + the row) · e2e sanctuary-copy + copies-from-index 38 / 0 · PAʻA review 21 Dec 2026 GO-WITH-FIXES → fixes applied the same day (an internal receipt — the PAʻA review of 21 Dec 2026): TRI-1 the cooling clock is the Reserve's alone (forget/cancelForget/completeForget take no now; shares fresh for ±300 s, share_stale) · TRI-2 three keys, three holders (holder_is_owner at register, signer_reused in the 3-of-3) · TRI-3/7 two-phase completion (receipt committed + anchored first, anchor retried by tick; key destroyed after and on every tick; key_gone on a cancel with the key gone; completed_by) · TRI-4 no_shred_key before any transition, never a stuck waking · TRI-5 a mirror in a side's place refused · TRI-6 COMPLETE_OF_DECLARED · TRI-8 L5 allowlist scoped to one call inside destroyAgentShredKey (mutation twins) · TRI-9 git mirror blob cache + maxRepoBytes (measured: 100 MiB of 64 KiB chunks, median 32 ms/put after vs 0.6–0.9 s and rising before) · TRI-10 bad_path for .git/.tmp- names, temp files outside objects/ · TRI-11/12/13/18/19 (scrubber, share expiry, fs never a side, Storj lapse mode, completed_by); four new law twins (x-now-complete · x-now-forget · x-owner-holder · x-signer); open: TRI-14, TRI-15, TRI-16, TRI-17 (LOW)"
     }
   ],
   "tests": {
     "command": "node tests/run-all.mjs",
-    "run_at": "2026-11-28T11:44:00Z",
-    "commit": "743c539",
-    "note": "the full run of node tests/run-all.mjs (browser parts under the shared lock) at 743c539, 28 Nov 2026 11:15-11:44Z; the laws row adds L9 re-run alone after its I-20 split (the run's one failure was that finding judged by the earlier test)",
+    "run_at": "2026-12-21T09:44:39Z",
+    "commit": "9b44fbc6aab7811b3378b146efe147f8064f064e",
+    "note": "the full run of node tests/run-all.mjs (browser parts under the shared lock) at 9b44fbc, 21 Dec 2026 — after that day's axe, table-reader and export-gate fixes",
     "exit": 0,
     "rows": [
       {
@@ -235,73 +242,147 @@
         "status": "ok",
         "pass": 315,
         "fail": 0,
-        "ms": 954400
+        "skipped": 0,
+        "ms": 590500
       },
       {
         "label": "capsule-core",
         "status": "ok",
         "pass": 352,
         "fail": 0,
-        "ms": 20800
+        "skipped": 0,
+        "ms": 20700
       },
       {
         "label": "capsule-py (pytest)",
         "status": "ok",
         "pass": 1208,
         "fail": 0,
-        "ms": 93100
+        "skipped": 0,
+        "ms": 109000
       },
       {
         "label": "door-kit",
         "status": "ok",
-        "pass": 332,
+        "pass": 340,
         "fail": 0,
-        "ms": 287200
+        "skipped": 0,
+        "ms": 266500
+      },
+      {
+        "label": "ens-names",
+        "status": "ok",
+        "pass": 32,
+        "fail": 0,
+        "skipped": 1,
+        "ms": 200
+      },
+      {
+        "label": "even-gift (pytest)",
+        "status": "ok",
+        "pass": 31,
+        "fail": 0,
+        "skipped": 0,
+        "ms": 600
       },
       {
         "label": "gift-rail",
         "status": "ok",
-        "pass": 296,
+        "pass": 377,
         "fail": 0,
-        "ms": 182400
+        "skipped": 0,
+        "ms": 190300
+      },
+      {
+        "label": "hcs-anchor",
+        "status": "ok",
+        "pass": 102,
+        "fail": 0,
+        "skipped": 8,
+        "ms": 2900
+      },
+      {
+        "label": "hcs-anchor (pytest)",
+        "status": "ok",
+        "pass": 23,
+        "fail": 0,
+        "skipped": 2,
+        "ms": 1900
+      },
+      {
+        "label": "ohana-family",
+        "status": "ok",
+        "pass": 20,
+        "fail": 0,
+        "skipped": 0,
+        "ms": 40100
+      },
+      {
+        "label": "orchestra-roster",
+        "status": "ok",
+        "pass": 9,
+        "fail": 0,
+        "skipped": 0,
+        "ms": 200
       },
       {
         "label": "pit-kit",
         "status": "ok",
         "pass": 178,
         "fail": 0,
-        "ms": 156400
+        "skipped": 0,
+        "ms": 137100
       },
       {
         "label": "reserve",
         "status": "ok",
-        "pass": 601,
+        "pass": 1009,
         "fail": 0,
-        "ms": 29000
+        "skipped": 1,
+        "ms": 55900
+      },
+      {
+        "label": "steward-permissions (pytest)",
+        "status": "ok",
+        "pass": 59,
+        "fail": 0,
+        "skipped": 0,
+        "ms": 6200
+      },
+      {
+        "label": "wallet-friends",
+        "status": "ok",
+        "pass": 43,
+        "fail": 0,
+        "skipped": 0,
+        "ms": 10000
       },
       {
         "label": "tests/e2e",
         "status": "ok",
-        "pass": 18,
+        "pass": 72,
         "fail": 0,
-        "ms": 1723300
+        "skipped": 0,
+        "ms": 1432100
       },
       {
         "label": "tests/laws",
         "status": "ok",
-        "pass": 383,
+        "pass": 420,
         "fail": 0,
-        "ms": 1723300
+        "skipped": 0,
+        "ms": 1432200
       },
       {
         "label": "tests/site",
         "status": "ok",
-        "pass": 492,
+        "pass": 546,
         "fail": 0,
-        "ms": 1723300
+        "skipped": 0,
+        "ms": 1432100
       }
     ],
-    "pass": 4175,
+    "pass": 5136,
     "fail": 0,
     "ok": true
   },

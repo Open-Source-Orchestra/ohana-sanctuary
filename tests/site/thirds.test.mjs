@@ -102,7 +102,8 @@ test('the demo renders: three tiles with data-third/data-state and a tap label, 
   const tree = renderDemo({ state, anchor: true, verdict: demoVerdict({ state, anchor: true }, H, verdictOf) }, { h });
   const tiles = all(tree, cls('third-tile'));
   assert.deepEqual(tiles.map((b) => [b.attrs['data-third'], b.attrs['data-state'], b.attrs.type]), [['home', 'A', 'button'], ['swarm', 'missing', 'button'], ['filecoin', 'B', 'button']]);
-  assert.match(tiles[1].attrs['aria-label'], /^SWARM: no copy — tap to change$/);
+  assert.equal(textOf(tiles[1]), '🐝SWARM no copy — tap to change', 'the name is the content: emoji (aria-hidden) · name · state · a visually hidden hint — no aria-label, so what is read is what is seen (axe label-content-name-mismatch)');
+  assert.equal(tiles[1].attrs['aria-label'], undefined);
   const box = all(tree, tid('thirds-verdict'))[0];
   assert.equal(box.attrs['data-verdict'], 'CANONICAL_ANCHORED_REPAIRING');
   const t = textOf(box);

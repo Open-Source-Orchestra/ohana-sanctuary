@@ -99,8 +99,9 @@ const names = (ids) => (ids.length ? ids.map((id) => (THIRDS.find((t) => t.id ==
 export function renderDemo({ state, anchor, verdict }, { h, onTile = () => {}, onAnchor = () => {} }) {
   const tiles = THIRDS.map((t) => {
     const s = state[t.id];
-    return h('button', { type: 'button', class: 'third-tile', 'data-third': t.id, 'data-state': s, 'aria-label': `${t.name}: ${STATE_WORDS[s]} — tap to change`, onclick: () => onTile(t.id) },
-      h('span', { class: 'te', 'aria-hidden': 'true', text: t.emoji }), h('span', { class: 'tn', text: t.name }), h('span', { class: 'ts', text: STATE_WORDS[s] }));
+    // the accessible name comes from the content itself (name · state · a visually hidden "tap to change"), so what a screen reader says IS what the eye sees
+    return h('button', { type: 'button', class: 'third-tile', 'data-third': t.id, 'data-state': s, onclick: () => onTile(t.id) },
+      h('span', { class: 'te', 'aria-hidden': 'true', text: t.emoji }), h('span', { class: 'tn', text: t.name }), ' ', h('span', { class: 'ts', text: STATE_WORDS[s] }), h('span', { class: 'vh', text: ' — tap to change' }));
   });
   const w = WORDS[verdict.verdict] || { short: '', long: '' };
   return [
