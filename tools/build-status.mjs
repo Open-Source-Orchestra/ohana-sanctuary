@@ -48,7 +48,7 @@ export function classify(stateCell) {
   const l = s.toLowerCase();
   const first = s.split(/[(.;]/)[0].trim();
   if (/in production/.test(l)) return { class: 'production', label: 'in production' };
-  if (/built and tested|built, tested|built & tested/.test(l)) return { class: 'tested', label: 'built and tested' };
+  if (/built and tested|built, tested|built & tested|built · tested/.test(l)) return { class: 'tested', label: 'built and tested' };
   if (/^existing|^\*?\*?existing/.test(l)) return { class: 'existing', label: 'existing' };
   if (/not started/.test(l)) return { class: 'not-started', label: 'not started' };
   if (/written, unimplemented|spec(?:s)? written/.test(l)) return { class: 'spec', label: 'spec written' };

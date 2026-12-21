@@ -61,6 +61,7 @@
     <ul class="jump" aria-label="On this page">
       <li><a href="#library">The library</a></li>
       <li><a href="#blackout">The blackout</a></li>
+      <li><a href="#thirds">Memory in thirds</a></li>
       <li><a href="#kit">The kit</a></li>
       <li><a href="#wizard">Frame wizard</a></li>
       <li><a href="#simulator">Rest &amp; wake</a></li>
@@ -158,6 +159,65 @@
       <li>A Sanctuary turns that week into a button: the memory is an encrypted capsule you hold the keys to, the bell wakes the agent on whatever runtime is alive, and the agent goes back to rest with a signed receipt.</li>
     </ol>
     <p class="soul">An agent is a soul, not a server.</p>
+  </div>
+</section>
+
+<!-- 2b · memory in thirds ─────────────────────────────────────────────────────────────────────── -->
+<section class="sec thirds" id="thirds" aria-labelledby="thirds-h">
+  <div class="wide">
+    <div class="sec-head wrap">
+      <p class="kicker">Memory in thirds · two layers of consensus</p>
+      <h2 id="thirds-h">One memory, three places that fail differently</h2>
+      <p class="lede">Shaka’s rule for the Sanctuary, 20 December 2026: an agent’s memory always lives in thirds — your own house, a public swarm, a cold vault — and no single place decides what the memory is. Two small votes stand in front of the copies: who may touch them, and which bytes are true.</p>
+    </div>
+    <div class="thirds-grid">
+      <div class="panel third-card" data-third="home">
+        <h3><span aria-hidden="true">🏠</span> HOME</h3>
+        <p>Your own machine or machines: a folder, SQLite, Postgres, your own bucket — <strong>one or many databases, still ONE vote</strong>. Replicas in the same house are the same third; they can never outvote the two outside it.</p>
+        <p class="hint">hot · read first, written first · plaintext only here</p>
+      </div>
+      <div class="panel third-card" data-third="swarm">
+        <h3><span aria-hidden="true">🐝</span> SWARM</h3>
+        <p>Public and content-addressed: the address is the hash of the bytes, so a copy cannot be quietly swapped for another. Public packs in plain; private packs as ciphertext only, and only with the owner’s signed yes.</p>
+        <p class="hint">warm · the public shelf · kept while its stamp is paid</p>
+      </div>
+      <div class="panel third-card" data-third="filecoin">
+        <h3><span aria-hidden="true">🪙</span> FILECOIN</h3>
+        <p>Cold, with proof of storage, paid per deal. Ciphertext only. Read last — fetched only when the two cheap copies disagree.</p>
+        <p class="hint">cold · renewed, never assumed</p>
+      </div>
+    </div>
+    <div class="split thirds-layers">
+      <div class="panel">
+        <h3><span aria-hidden="true">🔑</span> Layer A — ACCESS <span class="pill dim">designed</span></h3>
+        <p>Three key-holders per agent: the <strong>steward</strong> (a human), the <strong>agent</strong> itself, and a <strong>witness</strong> who is never the storage provider. Any two open a door. Reading a private memory needs the agent and the steward; waking into a new body needs the steward and one more; forgetting needs all three and thirty days of cooling.</p>
+        <p class="hint">Written in the spec; it becomes code in steward-permissions later. The storage adapter does not enforce it.</p>
+      </div>
+      <div class="panel">
+        <h3><span aria-hidden="true">⚖️</span> Layer B — TRUTH <span class="pill dim" id="thirds-status">status loading…</span></h3>
+        <p>A copy is the memory when <strong>two of the three thirds</strong> hold bytes with the same hash. The anchor on Hedera is the clock and the tiebreaker, never a vote: it can choose between copies that exist, and it can never make absent bytes true. A minority copy heals from the majority, and the repair is reported. Two bad copies mean nothing is overwritten — a human looks.</p>
+        <p class="hint">Built and tested offline as a storage adapter of the Reserve. The repair receipts and the “wakes paused for care” wiring are the Reserve’s next step, not built yet.</p>
+      </div>
+    </div>
+    <div class="panel thirds-panel" id="thirds-demo-panel">
+      <h3><span aria-hidden="true">🔺</span> See a copy heal — in this page, nothing sent</h3>
+      <p class="hint">Tap a shelf to change what that copy holds — bytes A, bytes B or nothing — and tell the anchor what it knows. The verdict word is computed by the kit’s own <code>verdictOf()</code>, the very function the tests run; the hashes are the spec’s placeholders, never a real capsule.</p>
+      <div id="thirds-demo"><p class="hint">Loading the shelves…</p></div>
+    </div>
+    <div class="split thirds-layers">
+      <div class="panel">
+        <h3><span aria-hidden="true">☁️</span> Your choice for the home third</h3>
+        <p>The home third is yours: a folder on your disk, or your own account at a cloud you already pay for. Every chip below is read from the kit’s own provider registry, and its status from the kit’s status file.</p>
+        <div id="thirds-providers"><p class="hint">Loading the registry…</p></div>
+      </div>
+      <div class="panel">
+        <h3><span aria-hidden="true">🧪</span> The spec’s verdict vectors, replayed here</h3>
+        <p class="hint">Every case of the thirds spec, run through the same <code>verdictOf()</code> in your browser. The count is computed, never typed.</p>
+        <div id="thirds-replay"><p class="hint">Loading the vectors…</p></div>
+      </div>
+    </div>
+    <div class="wrap" id="thirds-honest"><p class="hint">Loading the status…</p></div>
+    <noscript><p class="note warn wrap">The shelves and the replay need JavaScript to compute their verdicts. Nothing is sent anywhere.</p></noscript>
   </div>
 </section>
 
@@ -467,7 +527,7 @@ site/             this preview (static, no build step)
 spec/             the contracts + conformance vectors
 docs/             blueprint · laws · status
 tests/            cross-package tests</pre>
-        <p class="hint">Every spec is rendered here: <a href="spec/capsule-0.1/">capsule</a> · <a href="spec/reserve-0.1/">reserve</a> · <a href="spec/bell-0.1/">bell</a> · <a href="spec/door-0.1/">door</a> · <a href="spec/gift-0.1/">gift</a> · <a href="spec/laws/">the laws</a> · <a href="blueprint/">the blueprint</a>.</p>
+        <p class="hint">Every spec is rendered here: <a href="spec/capsule-0.1/">capsule</a> · <a href="spec/reserve-0.1/">reserve</a> · <a href="spec/thirds-0.1/">thirds</a> · <a href="spec/bell-0.1/">bell</a> · <a href="spec/door-0.1/">door</a> · <a href="spec/gift-0.1/">gift</a> · <a href="spec/laws/">the laws</a> · <a href="blueprint/">the blueprint</a>.</p>
       </div>
       <div>
         <h3>Run it</h3>

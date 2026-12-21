@@ -18,7 +18,7 @@ export async function run(S) {
       await page.evaluate(async () => { await Promise.all(window.__osk.sections.map((n) => window.__osk.load(n))); });
       await page.waitForTimeout(800);
       const per = [];
-      for (const id of ['kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
+      for (const id of ['thirds', 'kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
         await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'start' }), id);
         await page.waitForTimeout(1100);
         const p = await page.evaluate(PROBE);

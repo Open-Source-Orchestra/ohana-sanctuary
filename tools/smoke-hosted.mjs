@@ -67,7 +67,7 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
         return { links, tries: s.querySelectorAll('.landing-try > li').length, inlineScript: s.querySelectorAll('script').length, styleAttr: s.querySelectorAll('[style]').length, text: s.textContent };
       });
       const ok = !l.missing && l.tries >= 3 && l.links.length === l.tries + 4 && l.links.every((x) => x.h >= 44 && x.w >= 44 && !x.target && (!x.ext || /noopener/.test(x.rel || ''))) && l.links.filter((x) => x.ext).length === 4 && l.inlineScript === 0 && l.styleAttr === 0
-        && /Open Source Orchestra/.test(l.text) && /synthetic/.test(l.text) && /not public yet/.test(l.text) && /Machines made this/.test(l.text);
+        && /Open Source Orchestra/.test(l.text) && /synthetic/.test(l.text) && /the code is public/.test(l.text) && /Machines made this/.test(l.text);
       rec(`${vp}: the landing strip — every try (${l.tries}) and the four links, every target ≥ 44 px, no inline script, the honest lines and the credit`, ok, JSON.stringify(l).slice(0, 400));
     }
     const secure = await page.evaluate(() => ({ s: window.isSecureContext, subtle: !!(crypto && crypto.subtle) }));
@@ -106,6 +106,16 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
     await page.waitForFunction(() => /\d+ of \d+|passed|pass/.test(document.querySelector('#conf-sum').textContent) && document.querySelectorAll('#conf-list li').length > 0, null, { timeout: 60000 });
     const conf = await page.evaluate(() => ({ sum: document.querySelector('#conf-sum').textContent.trim(), fails: [...document.querySelectorAll('#conf-list li')].filter((li) => /fail|✗|✘/i.test(li.textContent)).length }));
     rec(`${vp}: capsule-web ran the byte-exact vectors in the browser, none failed`, conf.fails === 0 && /\d/.test(conf.sum), JSON.stringify(conf));
+    // memory in thirds: the shelves answer through the REAL verdictOf (3/3 → 2/3 repairing → disputed → anchored → lost), every vector agrees, the chips are drawn
+    await page.waitForFunction(() => window.__osk.thirds && document.querySelector('#thirds-demo [data-testid="thirds-verdict"]') && document.querySelectorAll('#thirds-providers .chip').length > 0, null, { timeout: 15000 });
+    const th = await page.evaluate(() => {
+      const t = window.__osk.thirds; const word = () => document.querySelector('#thirds-demo [data-testid="thirds-verdict"]').getAttribute('data-verdict');
+      const seq = [word()]; t.set('filecoin', 'B'); seq.push(word()); t.set('swarm', 'missing'); seq.push(word()); t.anchor(true); seq.push(word()); t.set('home', 'missing'); seq.push(word());
+      t.set('home', 'A'); t.set('swarm', 'A'); t.set('filecoin', 'A'); t.anchor(false); seq.push(word());
+      return { seq, replay: t.replay, chips: document.querySelectorAll('#thirds-providers .chip').length, sum: document.querySelector('#thirds-replay [data-testid="replay-sum"]').textContent.trim(), honest: document.querySelector('#thirds-honest').textContent.trim().slice(0, 160) };
+    });
+    rec(`${vp}: memory in thirds — the shelves answer through the real verdictOf (3/3 → 2/3 repairing → disputed → anchored → lost), every vector agrees, the provider chips are drawn`,
+      th.seq.join(' ') === 'CANONICAL_3 CANONICAL_2_REPAIRING DISPUTED CANONICAL_ANCHORED_REPAIRING LOST CANONICAL_3' && th.replay.total > 0 && th.replay.pass === th.replay.total && th.chips > 0 && /^\d+ of \d+ vectors agree/.test(th.sum) && /pass/.test(th.honest), JSON.stringify(th).slice(0, 400));
     // the gift card in demo mode opens
     await page.locator('#rail-open').click();
     await page.waitForFunction(() => { const h = document.querySelector('[data-ogr-host]'); const c = h && h.shadowRoot && h.shadowRoot.querySelector('.card'); return c && c.getAttribute('data-state') === 'intro' && /Demo — no real funds/.test(c.innerText); }, null, { timeout: 20000 });
@@ -139,13 +149,13 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
     await ra.locator('#play').click();
     rec(`${vp}: the theater and the radio run inside their frames and each plays its synthetic tone after a tap`, true, '');
     // every other page of the site loads under the same rules
-    for (const p of ['blueprint/', 'spec/capsule-0.1/', 'spec/reserve-0.1/', 'spec/bell-0.1/', 'spec/door-0.1/', 'spec/gift-0.1/', 'spec/laws/']) {
+    for (const p of ['blueprint/', 'spec/capsule-0.1/', 'spec/reserve-0.1/', 'spec/thirds-0.1/', 'spec/bell-0.1/', 'spec/door-0.1/', 'spec/gift-0.1/', 'spec/laws/']) {
       const r = await page.goto(url + p, { waitUntil: 'load', timeout: 30000 });
       await page.waitForSelector('#oso-frames[data-osof-ready]', { state: 'attached', timeout: 20000 });
       const sw = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       if (!(r.status() === 200 && sw)) throw new Error(`page ${p}: status ${r.status()}, no-horizontal-scroll ${sw}`);
     }
-    rec(`${vp}: the blueprint, five specs and the laws load under the prefix, wear the frame, no horizontal scroll`, true, '');
+    rec(`${vp}: the blueprint, six specs and the laws load under the prefix, wear the frame, no horizontal scroll`, true, '');
   } catch (e) { rec(`${vp}: smoke`, false, String(e.message).slice(0, 300)); }
   rec(`${vp}: only this origin was contacted, no console error, no 4xx/5xx`, external.length === 0 && errors.length === 0 && bad.length === 0, JSON.stringify({ external: external.slice(0, 3), errors: errors.slice(0, 3), bad: bad.slice(0, 3) }));
   await ctx.close();
@@ -161,7 +171,7 @@ if (flag('--audit')) {
       await page.evaluate(async () => { await Promise.all(window.__osk.sections.map((n) => window.__osk.load(n))); });
       await page.waitForTimeout(800);
       const per = [];
-      for (const id of ['landing', 'library', 'family', 'kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
+      for (const id of ['landing', 'library', 'family', 'thirds', 'kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
         if (!(await page.evaluate((i) => !!document.getElementById(i), id))) continue;
         await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'start' }), id);
         await page.waitForTimeout(1100);

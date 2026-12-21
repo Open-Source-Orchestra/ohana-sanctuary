@@ -117,6 +117,7 @@ const DOCS = [
   { src: 'docs/BLUEPRINT.md', dest: 'blueprint/index.html', title: 'The blueprint', kind: 'blueprint' },
   { src: 'spec/capsule-0.1.md', dest: 'spec/capsule-0.1/index.html', title: 'ohana-capsule/0.1 — the Memory Capsule', kind: 'spec' },
   { src: 'spec/reserve-0.1.md', dest: 'spec/reserve-0.1/index.html', title: 'ohana-reserve/0.1 — the Reserve', kind: 'spec' },
+  { src: 'spec/thirds-0.1.md', dest: 'spec/thirds-0.1/index.html', title: 'ohana-thirds/0.1 — memory in thirds', kind: 'spec' },
   { src: 'spec/bell-0.1.md', dest: 'spec/bell-0.1/index.html', title: 'ohana-bell/0.1 — the Bell', kind: 'spec' },
   { src: 'spec/door-0.1.md', dest: 'spec/door-0.1/index.html', title: 'ohana-door/0.1 — the Door Kit', kind: 'spec' },
   { src: 'spec/gift-0.1.md', dest: 'spec/gift-0.1/index.html', title: 'ohana-gift/0.1 — the Gift Rail', kind: 'spec' },

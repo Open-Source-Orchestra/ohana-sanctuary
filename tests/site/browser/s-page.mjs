@@ -114,7 +114,7 @@ export async function run(S) {
   });
 
   await scenario('DOCS: the blueprint and every spec are rendered pages — headings, a table of contents, a way back, no dead internal links', async ({ page }) => {
-    const urls = ['blueprint/', 'spec/capsule-0.1/', 'spec/reserve-0.1/', 'spec/bell-0.1/', 'spec/door-0.1/', 'spec/gift-0.1/', 'spec/laws/'];
+    const urls = ['blueprint/', 'spec/capsule-0.1/', 'spec/reserve-0.1/', 'spec/thirds-0.1/', 'spec/bell-0.1/', 'spec/door-0.1/', 'spec/gift-0.1/', 'spec/laws/'];
     const seen = new Set();
     for (const u of urls) {
       await page.goto(`${S.origin}/${u}`, { waitUntil: 'load' });

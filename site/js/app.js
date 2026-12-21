@@ -17,6 +17,7 @@ if (banner) {
 // ── lazy sections (the library is first on the page, so it loads at once; the family only breathes until someone taps — L10) ──
 const SECTIONS = {
   library: { el: '#shelf-public', section: '#library', load: () => import('./library.js').then((m) => m.initLibrary()) },
+  thirds: { el: '#thirds-demo', section: '#thirds', load: () => import('./thirds-demo.js').then((m) => m.initThirds()) },
   wizard: { el: '#wizard-root', section: '#wizard', load: () => import('./wizard.js').then((m) => m.initWizard()) },
   simulator: { el: '#sim-root', section: '#simulator', load: () => import('./simulator.js').then((m) => m.initSimulator()) },
   rail: { el: '#rail-root', section: '#gift', load: () => import('./rail-demo.js').then((m) => m.initRailDemo()) },
