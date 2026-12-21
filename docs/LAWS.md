@@ -3,6 +3,8 @@
 Every law below has (a) a source in the ʻohana's ledger, (b) a rule for the code, and (c) a test id. **The package fails its own build when a law test fails.**
 Tests live in `tests/laws/` and run under `npm test`. A new law needs a test before it is merged.
 
+**Names in the Source column, for a stranger.** The Source is the ʻohana's own ledger entry a law came from: a dated order of Shaka's; one of the ʻohana's design documents, cited by name (*Foundation §2* of 25 Nov · *Fork Wallet Protocol* · *Agent Pack law* · *Copyleft Standard v2* · *Frames SPEC* · *PIT Standard V2* · *Door-count law*); or a **scar** — a dated incident we learned from (*Bell scar · 14 Aug*, the first chat bell; the *IA key leak · 28 Oct*). **PAʻA** is the ʻohana's security reviewer, a machine: *Hardening wave X* was its review round of 28 Nov, and **CAP-n / HUB-n / RES-n / SITE-n / PQ-n** are its finding numbers. *CROPS* is a sibling agent whose door taught L4. What binds is the **Rule** and the **Test**; the Source only says where it came from.
+
 | # | Law | Source | Rule in the kit | Test |
 |---|---|---|---|---|
 | L1 | **No custody** | Fork Wallet Protocol law 1 · 19 Nov | Funds move wallet → wallet; the hub/service holds no balance; the service holds ciphertext only | `laws/no-custody` |

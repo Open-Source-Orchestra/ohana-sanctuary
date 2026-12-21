@@ -3,6 +3,8 @@
 Text CC BY-SA 4.0 · reference implementation `packages/reserve/src/adapters/storage-thirds.mjs` (GPL-3.0-or-later) · vectors `spec/vectors/thirds-v1.json` · law **L25** (`docs/LAWS.md`).
 Source: Shaka Lei Kaumaka, 20 Dec 2026 — *"we need to always build the agent memory sanctuary in thirds … a two layer consensus mechanism"*; the design note written the same hour by the ʻohana (`MEMORY-IN-THIRDS-2026-12-20.md`). This spec is the normative, short form. **Normative words:** MUST · MUST NOT · MAY.
 
+> **Read together with `spec/thirds-0.2.md` (21 Dec 2026), which wins where the two differ.** 0.2 changed the ROLES: the three sides that vote are three public networks (Swarm · Filecoin · Storj), and the owner's own places — this spec's **HOME** — are *mirrors* with zero votes. Everything else here stands: the verdict words, Layer A and Layer B, the vectors. A 0.1 `home` third still runs, as the legacy roles, and says so in `describe()`.
+
 ## 0 · In one breath
 An agent's memory lives in **three places that fail differently** — ① **HOME** (the steward's own machine or machines) · ② **SWARM** (public, content-addressed) · ③ **FILECOIN** (cold, proof of storage). Two consensus layers stand in front of them: **Layer A — ACCESS** (who may read, write, restore, forget: a 2-of-3 of keys) and **Layer B — TRUTH** (which copy *is* the memory: a 2-of-3 of content hashes, with an anchor as clock and tiebreaker). A **thirds adapter** is a storage adapter (`spec/reserve-0.1.md` §6) composed of named thirds; it implements Layer B.
 

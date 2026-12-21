@@ -1,7 +1,9 @@
 # Post-quantum ready, honestly — `docs/PQ.md`
 
-*21 Dec 2026 · the ʻohana · text CC BY-SA 4.0.* Shaka's order (21 Dec, 14:57 BKK): make the memory sanctuary ready for the post-quantum shift — not a plan, an integration — so that the people who
+*21 Dec 2026 · the ʻohana · text CC BY-SA 4.0.* Shaka's order (21 Dec 2026, 14:57 Chiang Mai time, UTC+7): make the memory sanctuary ready for the post-quantum shift — not a plan, an integration — so that the people who
 keep memory here can read what is true about it. This page is that reading. The contract is `spec/capsule-0.2.md`; the law is L26 in `docs/LAWS.md`; the test is `tests/laws/pq-ready.test.mjs`.
+
+**PQ-n** on this page are the finding numbers of PAʻA's review of this work (PAʻA is the ʻohana's security reviewer, a machine; its report is an internal receipt). Every sentence that names one says what changed because of it.
 
 ## 1 · The words we use
 
