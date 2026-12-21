@@ -1,8 +1,8 @@
 {
   "command": "node tests/run-all.mjs",
-  "run_at": "2026-11-28T11:44:00Z",
-  "commit": "743c539",
-  "note": "the full run of node tests/run-all.mjs (browser parts under the shared lock) at 743c539, 28 Nov 2026 11:15-11:44Z; the laws row adds L9 re-run alone after its I-20 split (the run's one failure was that finding judged by the earlier test)",
+  "run_at": "2026-12-21T09:44:39Z",
+  "commit": "9b44fbc6aab7811b3378b146efe147f8064f064e",
+  "note": "the full run of node tests/run-all.mjs (browser parts under the shared lock) at 9b44fbc, 21 Dec 2026 — after that day's axe, table-reader and export-gate fixes",
   "exit": 0,
   "rows": [
     {
@@ -10,73 +10,147 @@
       "status": "ok",
       "pass": 315,
       "fail": 0,
-      "ms": 954400
+      "skipped": 0,
+      "ms": 590500
     },
     {
       "label": "capsule-core",
       "status": "ok",
       "pass": 352,
       "fail": 0,
-      "ms": 20800
+      "skipped": 0,
+      "ms": 20700
     },
     {
       "label": "capsule-py (pytest)",
       "status": "ok",
       "pass": 1208,
       "fail": 0,
-      "ms": 93100
+      "skipped": 0,
+      "ms": 109000
     },
     {
       "label": "door-kit",
       "status": "ok",
-      "pass": 332,
+      "pass": 340,
       "fail": 0,
-      "ms": 287200
+      "skipped": 0,
+      "ms": 266500
+    },
+    {
+      "label": "ens-names",
+      "status": "ok",
+      "pass": 32,
+      "fail": 0,
+      "skipped": 1,
+      "ms": 200
+    },
+    {
+      "label": "even-gift (pytest)",
+      "status": "ok",
+      "pass": 31,
+      "fail": 0,
+      "skipped": 0,
+      "ms": 600
     },
     {
       "label": "gift-rail",
       "status": "ok",
-      "pass": 296,
+      "pass": 377,
       "fail": 0,
-      "ms": 182400
+      "skipped": 0,
+      "ms": 190300
+    },
+    {
+      "label": "hcs-anchor",
+      "status": "ok",
+      "pass": 102,
+      "fail": 0,
+      "skipped": 8,
+      "ms": 2900
+    },
+    {
+      "label": "hcs-anchor (pytest)",
+      "status": "ok",
+      "pass": 23,
+      "fail": 0,
+      "skipped": 2,
+      "ms": 1900
+    },
+    {
+      "label": "ohana-family",
+      "status": "ok",
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0,
+      "ms": 40100
+    },
+    {
+      "label": "orchestra-roster",
+      "status": "ok",
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "ms": 200
     },
     {
       "label": "pit-kit",
       "status": "ok",
       "pass": 178,
       "fail": 0,
-      "ms": 156400
+      "skipped": 0,
+      "ms": 137100
     },
     {
       "label": "reserve",
       "status": "ok",
-      "pass": 601,
+      "pass": 1009,
       "fail": 0,
-      "ms": 29000
+      "skipped": 1,
+      "ms": 55900
+    },
+    {
+      "label": "steward-permissions (pytest)",
+      "status": "ok",
+      "pass": 59,
+      "fail": 0,
+      "skipped": 0,
+      "ms": 6200
+    },
+    {
+      "label": "wallet-friends",
+      "status": "ok",
+      "pass": 43,
+      "fail": 0,
+      "skipped": 0,
+      "ms": 10000
     },
     {
       "label": "tests/e2e",
       "status": "ok",
-      "pass": 18,
+      "pass": 72,
       "fail": 0,
-      "ms": 1723300
+      "skipped": 0,
+      "ms": 1432100
     },
     {
       "label": "tests/laws",
       "status": "ok",
-      "pass": 383,
+      "pass": 420,
       "fail": 0,
-      "ms": 1723300
+      "skipped": 0,
+      "ms": 1432200
     },
     {
       "label": "tests/site",
       "status": "ok",
-      "pass": 492,
+      "pass": 546,
       "fail": 0,
-      "ms": 1723300
+      "skipped": 0,
+      "ms": 1432100
     }
   ],
-  "pass": 4175,
+  "pass": 5136,
   "fail": 0,
   "ok": true
 }
