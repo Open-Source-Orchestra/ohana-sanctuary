@@ -129,6 +129,11 @@ describe('public export (the gate that stands between the private repository and
     assert.ok(scanOne('a.md', `see ${P.ws}`).includes('private-path'));
     assert.ok(scanOne('a.md', `see ${P.pub}`).includes('private-path'));
     assert.ok(scanOne('a.md', 'at ' + '/tau' + 'rus/runs/1').includes('private-path'));
+    // a documentation URL whose path happens to contain the word is not a private path (the cloud lane's Google Drive sources, 21 Dec 2026) — while a quoted, spaced or file: path still is
+    assert.ok(!scanOne('a.md', 'read on https://developers.google.com/work' + 'space/drive/api/guides/manage-uploads').includes('private-path'));
+    assert.ok(!scanOne('a.md', 'see developers.google.com/work' + 'space/drive').includes('private-path'));
+    assert.ok(scanOne('a.md', `file://${P.ws}`).includes('private-path'));
+    assert.ok(scanOne('a.md', `'${P.ws}'`).includes('private-path'));
     assert.ok(scanOne('a.md', 'the file ' + '/work' + 'space/' + 'vau' + 'lt/diary-of-x').includes('private-path'));
     assert.ok(scanOne('a.md', `ping ${P.bot} now`).includes('private-name'));
     assert.ok(scanOne('a.md', `cat ~/${P.tgToken}`).includes('private-name'));
