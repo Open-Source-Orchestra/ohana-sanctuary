@@ -28,6 +28,7 @@ import { reserveMutant } from '../lib/no-ai-delete-helpers.mjs';
 import * as pristine from '../../packages/reserve/src/index.mjs';
 
 const FILE = 'adapters/storage-thirds.mjs';
+const VERDICT_FILE = 'adapters/thirds-verdict.mjs';   // THE VERDICT itself (verdictOf · tally) lives in its own pure module since 21 Dec 2026 (copied into the preview site); the twins that bend the rule patch it there
 const SRC = join(REPO, 'packages', 'reserve', 'src', FILE);
 const P = 'capsules/agent-x/1-cap/capsule.json';
 const HELLO = Buffer.from('{"capsule":"hello, thirds"}');
@@ -267,7 +268,7 @@ describe('laws/memory-in-thirds (L25) — mutation twins (one line broken in a t
     red('members as votes', await oneVoteProblems(m), /counted as a quorum at put/);
   });
   it('L25 · MUTATION (i-get): a quorum of one at the verdict → bytes served from one third → red', async (t) => {
-    const m = await reserveMutant(t, [[FILE, 'if (!tie && count >= quorum) {', 'if (!tie && count >= 1) {']]);
+    const m = await reserveMutant(t, [[VERDICT_FILE, 'if (!tie && count >= quorum) {', 'if (!tie && count >= 1) {']]);
     red('quorum of one', await oneVoteProblems(m), /served from ONE third alone/);
   });
   it('L25 · MUTATION (ii): a delete() added to the composite → red (on the object AND in the source text)', async (t) => {
@@ -297,7 +298,7 @@ describe('laws/memory-in-thirds (L25) — mutation twins (one line broken in a t
     red('anchor not consulted on get', await anchorProblems(m), /get\(\) returned bytes the anchor contradicts|stopped early/);
   });
   it('L25 · MUTATION (iv-vote): the anchor made a vote (an absent anchored hash becomes canonical) → red', async (t) => {
-    const m = await reserveMutant(t, [[FILE, 'if (anchor !== null && ranked.some(([h]) => h === anchor))', 'if (anchor !== null)']]);
+    const m = await reserveMutant(t, [[VERDICT_FILE, 'if (anchor !== null && ranked.some(([h]) => h === anchor))', 'if (anchor !== null)']]);
     red('anchor as a vote', await anchorProblems(m), /made an absent hash canonical/);
   });
   it('L25 · MUTATION (v): the member\'s own buffer kept instead of a copy → mutated bytes returned → red', async (t) => {
