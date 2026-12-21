@@ -19,7 +19,7 @@ export async function run(S) {
       await page.waitForTimeout(800);
       const per = [];
       for (const id of ['thirds', 'kit', 'wizard', 'simulator', 'gift', 'pit', 'open', 'builders']) {
-        await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'start' }), id);
+        await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'start', behavior: 'instant' }), id);
         await page.waitForTimeout(1100);
         const p = await page.evaluate(PROBE);
         per.push({ id, text: p.textHits.length, ctrl: p.ctrlHits.length, self: p.selfHits.length, side: p.sideLeaks.length, detail: JSON.stringify([p.textHits[0], p.ctrlHits[0], p.selfHits[0]]).slice(0, 240) });
