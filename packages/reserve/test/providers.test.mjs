@@ -20,7 +20,7 @@ const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\
 
 describe('src/adapters/providers.json — the registry of clouds the owner may choose', () => {
   test('the registry is well-formed: a spec, an about line, rows with every field; kinds unique and lower-case; classes from the adapter\'s own list; docs dated on or before today', () => {
-    assert.equal(reg.spec, 'ohana-cloud-providers/0.1'); assert.ok(typeof reg.about === 'string' && reg.about.length > 100);
+    assert.equal(reg.spec, 'ohana-cloud-providers/0.2'); assert.ok(typeof reg.about === 'string' && reg.about.length > 100);
     assert.ok(Array.isArray(reg.providers) && reg.providers.length >= 1);
     const kinds = reg.providers.map((p) => p.kind);
     assert.equal(new Set(kinds).size, kinds.length, 'kinds are unique');

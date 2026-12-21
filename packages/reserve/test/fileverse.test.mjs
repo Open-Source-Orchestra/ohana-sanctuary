@@ -27,7 +27,7 @@ function owner() { const o = generateOwnerKeys(); return { publicKey: o.publicKe
 function driverFor(f, over = {}) { return createFileverseDriver({ client: f.client, gatewayBase: f.gateway, portalAddress: f.portalAddress, chain: f.chain, namespace: f.namespace, ...over }); }
 function storageFor(f, keys, over = {}, gateOver = {}) {
   const d = driverFor(f, over);
-  const gate = { agentRef: AGENT, choice: 'ciphertext-copy', artistChoice: 'public', ownerPub: keys.publicKey, consent: signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: d.place(), exposure: 'public-network', ownerKeys: keys }), ...gateOver };
+  const gate = { agentRef: AGENT, choice: 'ciphertext-copy', artistChoice: 'public', ownerPub: keys.publicKey, consent: signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: d.place(), exposure: 'public-network', noTakedownAck: true, ownerKeys: keys }), ...gateOver };
   return { d, gate, st: createObjectStorage({ driver: d, gate }) };
 }
 const rejectsCode = async (p, code) => { let e = null; try { await p; } catch (x) { e = x; } assert.ok(e, 'expected a refusal'); assert.equal(e.code, code, e.message); return e; };
@@ -81,12 +81,12 @@ describe('the driver on the fake Agent + gateway', () => {
     let e = await rejectsCode(st.put(path, bytes), 'consent_required'); assert.match(e.message, /artist_choice_not_public/);
     gate.artistChoice = 'public'; gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: d.place(), exposure: 'private-cloud', ownerKeys: keys });
     e = await rejectsCode(st.put(path, bytes), 'consent_required'); assert.match(e.message, /consent_for_another_exposure/);
-    gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: `sepolia/0x${'cd'.repeat(20)}`, exposure: 'public-network', ownerKeys: keys });
+    gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: `sepolia/0x${'cd'.repeat(20)}`, exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
     e = await rejectsCode(st.put(path, bytes), 'consent_required'); assert.match(e.message, /consent_for_another_account/);
-    gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: `gnosis/${PORTAL}`, exposure: 'public-network', ownerKeys: keys });
+    gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: `gnosis/${PORTAL}`, exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
     e = await rejectsCode(st.put(path, bytes), 'consent_required'); assert.match(e.message, /consent_for_another_account/, 'a sepolia yes is not a gnosis yes: the chain is in the place');
     assert.equal(f.calls.length, 0, 'nothing reached the client'); assert.equal(f.requests.length, 0, 'nothing reached the gateway');
-    gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: d.place(), exposure: 'public-network', ownerKeys: keys });
+    gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: d.place(), exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
     const r = await st.put(path, bytes);
     const cid = cidOfBytes(bytes).cid;
     assert.deepEqual(r, { path, bytes: bytes.length, ref: `${PORTAL}/1/${cid}`, cid });

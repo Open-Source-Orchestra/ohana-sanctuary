@@ -8,7 +8,8 @@ import { canonicalize, parseCanonical, signDetached, verifyDetached } from './ca
 import { B64U_RE, HEX_RE, ReserveError, isInt, isIsoSecond, isPlainObject, sha256Hex } from './util.mjs';
 
 export const RECEIPT_SPEC = 'ohana-receipt/0.1';
-export const RECEIPT_TYPES = Object.freeze(['rested', 'rest_failed', 'woke', 'drill', 'failover', 'retired', 'quarantined', 'cleared']);
+// `forget_pending` · `forget_cancelled` · `forgotten`: memory in thirds v0.2 (spec/thirds-0.2.md §3) — forgetting by key destruction, three signatures and a cooling period
+export const RECEIPT_TYPES = Object.freeze(['rested', 'rest_failed', 'woke', 'drill', 'failover', 'retired', 'quarantined', 'cleared', 'forget_pending', 'forget_cancelled', 'forgotten']);
 const FIELDS = ['spec', 'type', 'agent_ref', 'seq', 'ts', 'capsule_id', 'capsule_seq', 'prev', 'copies', 'drill', 'reclaim', 'wake', 'detail', 'signer', 'id', 'sig'];
 const SIG_PREFIX = Buffer.from(`${RECEIPT_SPEC}/sig\n`, 'utf8');
 

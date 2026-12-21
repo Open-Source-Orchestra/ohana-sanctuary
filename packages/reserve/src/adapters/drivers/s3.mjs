@@ -216,3 +216,18 @@ export function createS3Driver({ endpoint, region = 'us-east-1', bucket, credent
   };
   return driver;
 }
+
+/**
+ * Build the S3 driver from a PRESET row of src/adapters/providers.json (`presets[]`, e.g. `storj`: the hosted Storj gateway) plus what only the owner has — the bucket and
+ * the credentials. A preset fills in endpoint, region and URL style and says whether the gateway keeps a conditional write; nothing else (no key, no grant, no price).
+ *   createS3DriverFromPreset(preset, { bucket, credentials, endpoint?, timeoutMs?, fetchImpl?, now?, maxBytes? })  — `endpoint` overrides the preset's (a test's fake, a self-hosted gateway)
+ */
+export function createS3DriverFromPreset(preset, { bucket, credentials, endpoint, timeoutMs, fetchImpl, now, maxBytes } = {}) {
+  if (!preset || typeof preset !== 'object' || preset.driver_kind !== 's3') throw new ReserveError('bad_adapter', 's3 driver: a preset row names driver_kind "s3"');
+  if (typeof preset.endpoint !== 'string' || typeof preset.region !== 'string') throw new ReserveError('bad_adapter', 's3 driver: a preset row needs endpoint and region');
+  return createS3Driver({
+    endpoint: endpoint ?? preset.endpoint, region: preset.region, bucket, credentials,
+    virtualHost: preset.path_style === false, writeOnce: preset.write_once === true,
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}), ...(fetchImpl !== undefined ? { fetchImpl } : {}), ...(now !== undefined ? { now } : {}), ...(maxBytes !== undefined ? { maxBytes } : {}),
+  });
+}

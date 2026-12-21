@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
+// FORGET — `ohana-forget/0.1` (memory in thirds v0.2, spec/thirds-0.2.md §3, after Shaka's words of 21 Dec 2026: a thing on the triangle is "changed or deleted only
+// if all three agree"). Swarm and Arweave cannot delete; Filecoin only lapses. So forgetting is done the one honest way: CRYPTO-SHREDDING — the per-agent data key's
+// wraps are destroyed, an anchored `forgotten` receipt is written, and the ciphertext on the networks is left as noise. The law's wording: "forgotten by key destruction;
+// the sealed bytes remain on public networks and are unreadable by anyone, including us."
+//
+// Layer A of the design (spec/thirds-0.1.md §2, the table): delete / forget needs S + G + W — ALL THREE key-holders — and 30 days. The roles are the design's:
+//   steward  (S) the human steward — the owner key the Reserve trusts
+//   agent    (G) the agent's own key (its Reserve vault)
+//   witness  (W) a witness — a second steward, a trusted friend, the ʻohana Reserve; never the storage provider
+// This module is the PURE part (no I/O): the signed SHARE each holder gives, its check, the 3-of-3 rule, the one-holder cancel, the cooling arithmetic. The Reserve
+// (reserve.mjs forget · cancelForget · completeForget · tick) does the rest: the state `forgetting` with its cooling period, the receipts, the key destruction (keys.mjs
+// destroyAgentShredKey), the honest list of mirrors for the owner's hands. Signatures are Ed25519 today (the kit's); the pq lane makes them hybrid — the record shape
+// carries `alg` so a hybrid share is told apart from a classical one, never confused.
+import { signDetached, verifyDetached } from './capsule-bridge.mjs';
+import { B64U_RE, ReserveError, isIsoSecond } from './util.mjs';
+
+export const FORGET_SPEC = 'ohana-forget/0.1';
+export const FORGET_ROLES = Object.freeze(['steward', 'agent', 'witness']);
+export const FORGET_ACTIONS = Object.freeze(['forget', 'cancel']);
+export const FORGET_COOLING_DAYS = 30;
+const REQUEST_ID_RE = /^[0-9a-f]{16,64}$/;
+const isKey = (k) => typeof k === 'string' && k.length === 43 && B64U_RE.test(k);
+
+/** canonical JSON of a share WITHOUT its signature: sorted keys, no whitespace (the form the consent gates sign too) */
+export function forgetCanonical(record) {
+  const { sig, ...rest } = record;
+  const walk = (v) => (Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, walk(v[k])])) : v);
+  return JSON.stringify(walk(rest));
+}
+
+/**
+ * One holder's signed SHARE of a forget (or a cancel). Signed in the holder's own process — the only place that holder's key lives.
+ *   { agentRef, role, requestId, action = 'forget', keys: { publicKey, secretKey }, now }
+ * → { spec, action, agent_ref, role, request_id, alg: 'ed25519', signer, ts, sig }
+ * `request_id` is a fresh hex id the requester picks (16..64 hex); every share of one request carries the same id, and the Reserve refuses an id it has seen — a set of
+ * three shares cannot be replayed after a cancel.
+ */
+export function signForgetShare({ agentRef, role, requestId, action = 'forget', keys, now = () => new Date().toISOString() }) {
+  if (!keys || !keys.secretKey || !isKey(keys.publicKey)) throw new ReserveError('bad_keys', 'signForgetShare needs the holder\'s key bundle { publicKey, secretKey }');
+  if (!FORGET_ROLES.includes(role)) throw new ReserveError('bad_keys', `signForgetShare: role must be one of ${FORGET_ROLES.join(', ')}`);
+  if (!FORGET_ACTIONS.includes(action)) throw new ReserveError('bad_keys', `signForgetShare: action must be one of ${FORGET_ACTIONS.join(', ')}`);
+  if (typeof requestId !== 'string' || !REQUEST_ID_RE.test(requestId)) throw new ReserveError('bad_keys', 'signForgetShare: requestId must be 16..64 lowercase hex');
+  if (typeof agentRef !== 'string' || !B64U_RE.test(agentRef) || agentRef.length !== 22) throw new ReserveError('bad_keys', 'signForgetShare: agentRef malformed');
+  const record = { spec: FORGET_SPEC, action, agent_ref: agentRef, role, request_id: requestId, alg: 'ed25519', signer: keys.publicKey, ts: now() };
+  return { ...record, sig: signDetached(keys.secretKey, Buffer.from(forgetCanonical(record), 'utf8')) };
+}
+
+/** validate one share's shape and signature against the holder key its role names → { ok: true, role } | { ok: false, reason } — never throws, never leaks the share */
+export function checkForgetShare({ share, holders, agentRef, requestId, action = 'forget' }) {
+  if (!share || typeof share !== 'object' || Array.isArray(share)) return { ok: false, reason: 'share_malformed' };
+  if (share.spec !== FORGET_SPEC || share.alg !== 'ed25519' || typeof share.sig !== 'string' || !isIsoSecond(String(share.ts).replace(/\.\d{3}Z$/, 'Z'))) return { ok: false, reason: 'share_malformed' };
+  if (!FORGET_ROLES.includes(share.role)) return { ok: false, reason: 'unknown_role' };
+  if (share.action !== action) return { ok: false, reason: 'share_for_another_action' };
+  if (share.agent_ref !== agentRef) return { ok: false, reason: 'share_for_another_agent' };
+  if (requestId !== undefined && share.request_id !== requestId) return { ok: false, reason: 'share_for_another_request' };
+  if (typeof share.request_id !== 'string' || !REQUEST_ID_RE.test(share.request_id)) return { ok: false, reason: 'share_malformed' };
+  const holder = holders?.[share.role];
+  if (!isKey(holder)) return { ok: false, reason: 'holder_missing' };
+  if (share.signer !== holder) return { ok: false, reason: 'share_not_by_holder' };
+  let good = false;
+  try { good = verifyDetached(holder, Buffer.from(forgetCanonical(share), 'utf8'), share.sig) === true; } catch { good = false; }
+  if (!good) return { ok: false, reason: 'share_signature_invalid' };
+  return { ok: true, role: share.role };
+}
+
+/**
+ * THE 3-OF-3: every role present exactly once, each share signed by the holder its role names, all for this agent, this request and the action `forget`.
+ * → { ok: true, request_id, by: ['steward', 'agent', 'witness'] } | { ok: false, reason, missing?: [role], role?: string }
+ * Two of three — however honest — is `needs_all_three` with the missing roles named: forgetting is the one irreversible act (spec/thirds-0.1.md §2).
+ */
+export function checkForgetShares({ shares, holders, agentRef }) {
+  if (!Array.isArray(shares) || shares.length === 0) return { ok: false, reason: 'shares_missing', missing: [...FORGET_ROLES] };
+  if (!holders || typeof holders !== 'object' || !FORGET_ROLES.every((r) => isKey(holders[r]))) return { ok: false, reason: 'holders_missing', missing: FORGET_ROLES.filter((r) => !isKey(holders?.[r])) };
+  const requestId = shares[0]?.request_id;
+  if (typeof requestId !== 'string' || !REQUEST_ID_RE.test(requestId)) return { ok: false, reason: 'share_malformed' };
+  const seen = new Set();
+  for (const s of shares) {
+    const r = checkForgetShare({ share: s, holders, agentRef, requestId, action: 'forget' });
+    if (!r.ok) return { ok: false, reason: r.reason, role: s?.role };
+    if (seen.has(r.role)) return { ok: false, reason: 'duplicate_role', role: r.role };
+    seen.add(r.role);
+  }
+  const missing = FORGET_ROLES.filter((r) => !seen.has(r));
+  if (missing.length) return { ok: false, reason: 'needs_all_three', missing };
+  return { ok: true, request_id: requestId, by: [...FORGET_ROLES] };
+}
+
+/** ANY ONE holder cancels during the cooling period: a `cancel` share for this agent and this request by one of the three → { ok: true, role } | { ok: false, reason } */
+export function checkCancelShare({ share, holders, agentRef, requestId }) {
+  return checkForgetShare({ share, holders, agentRef, requestId, action: 'cancel' });
+}
+
+/** the cooling period's end, as ISO seconds, from the request time (ms) and the days (default 30) */
+export function coolingUntil(requestedMs, days = FORGET_COOLING_DAYS) {
+  if (!Number.isFinite(requestedMs)) throw new ReserveError('bad_config', 'coolingUntil needs the request time in ms');
+  if (!(Number.isInteger(days) && days >= 0 && days <= 3650)) throw new ReserveError('bad_config', 'the cooling period is 0..3650 whole days');
+  return new Date(requestedMs + days * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/** validate a `holders` block as given at register: { agent, witness } (the steward is always the owner key) → { agent, witness } or throws bad_agent */
+export function normalizeHolders(h) {
+  if (h === undefined || h === null) return null;
+  if (!h || typeof h !== 'object' || Array.isArray(h)) throw new ReserveError('bad_agent', 'holders must be { agent: <ed25519 public key>, witness: <ed25519 public key> }');
+  for (const k of Object.keys(h)) if (!['agent', 'witness'].includes(k)) throw new ReserveError('bad_agent', `holders: unknown key "${k}" (the steward is always the owner key the Reserve trusts)`);
+  for (const r of ['agent', 'witness']) if (!isKey(h[r])) throw new ReserveError('bad_agent', `holders.${r} must be a 43-character base64url Ed25519 public key`);
+  if (h.agent === h.witness) throw new ReserveError('bad_agent', 'holders: the agent and the witness must be two different keys (one key cannot sign two of the three)');
+  return { agent: h.agent, witness: h.witness };
+}

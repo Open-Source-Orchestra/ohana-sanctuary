@@ -4,7 +4,7 @@
 // optional passphrase read from a file. Law L2: keys come from files (0600) or fds — never argv, never logs, never error text.
 // initKeys never overwrites; loadKeys refuses anything looser than owner-only; nothing here prints a secret.
 import { constants as C } from 'node:fs';
-import { mkdir, open, readFile, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes, KeyObject } from 'node:crypto';
 import { inspect } from 'node:util';
@@ -18,6 +18,10 @@ export const KEY_FILES = Object.freeze({
   ref: 'ref.key',
 });
 export const keysDir = (dir) => join(dir, 'sanctuary', 'keys');
+/** per-agent SHRED keys (memory in thirds v0.2, spec/thirds-0.2.md §3): <dir>/sanctuary/keys/agents/<slug>.x25519.pkcs8 — the ONE recipient a forgettable agent's capsules are wrapped for */
+export const agentKeysDir = (dir) => join(keysDir(dir), 'agents');
+export const SHRED_KID = 'agent-shred-1';
+const shredPath = (dir, slug) => join(agentKeysDir(dir), `${slug}.x25519.pkcs8`);
 
 /** The owner's credentials. Secrets live in private fields; printing, JSON and inspection show public keys only. */
 export class OwnerKeys {
@@ -112,6 +116,42 @@ export async function readPassphraseFile(path) {
   const raw = (await readSecretFile(path)).toString('utf8').replace(/\r?\n$/, '');
   if (raw.length === 0) throw new ReserveError('bad_keys', 'the passphrase file is empty');
   return raw;
+}
+
+/**
+ * FORGETTABLE AGENTS (memory in thirds v0.2): a per-agent X25519 "shred key" is the ONLY recipient such an agent's capsules are wrapped for — not the owner's recovery key, not a
+ * passphrase — so destroying this one 0600 file is destroying every wrap of every data key of that agent, everywhere: the ciphertext on the public networks becomes noise.
+ *   createAgentShredKey(dir, slug) → { kid, publicKey }     never overwrites (keys_exist); the directory is made 0700
+ *   loadAgentShredKey(dir, slug)   → X25519 private KeyObject  refuses a missing file (`no_shred_key`) or a loose mode
+ *   destroyAgentShredKey(dir, slug) → { kid, destroyed: true } overwrites the file with random bytes, syncs, then unlinks it — the ONE deletion verb of this module, allowed
+ *                                   only at the end of a FORGET three key-holders signed and a cooling period let stand (the Reserve's forget flow; law L5's allowlist names it)
+ */
+export async function createAgentShredKey(dir, slug) {
+  if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,47}$/.test(slug)) throw new ReserveError('bad_keys', 'a shred key is made for a valid slug');
+  await mkdir(agentKeysDir(dir), { recursive: true, mode: 0o700 });
+  await assertPrivate(agentKeysDir(dir), { dir: true });
+  const k = generateX25519();
+  await writeNew(shredPath(dir, slug), k.exportSecretPkcs8());
+  return { kid: SHRED_KID, publicKey: k.publicKey };
+}
+export async function loadAgentShredKey(dir, slug) {
+  if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,47}$/.test(slug)) throw new ReserveError('bad_keys', 'a shred key is loaded for a valid slug');
+  let raw;
+  try { raw = await readSecretFile(shredPath(dir, slug)); } catch (e) { if (e?.code === 'ENOENT') throw new ReserveError('no_shred_key', 'this agent\'s shred key is gone: its capsules cannot be opened by anyone (forgotten, or never made)'); throw e; }
+  return loadX25519SecretKey(raw);
+}
+export async function hasAgentShredKey(dir, slug) {
+  try { await stat(shredPath(dir, slug)); return true; } catch (e) { if (e?.code === 'ENOENT') return false; throw e; }
+}
+export async function destroyAgentShredKey(dir, slug) {
+  if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,47}$/.test(slug)) throw new ReserveError('bad_keys', 'a shred key is destroyed for a valid slug');
+  const p = shredPath(dir, slug);
+  await assertPrivate(p);
+  const st = await stat(p);
+  const fh = await open(p, C.O_WRONLY);
+  try { await fh.write(randomBytes(Math.max(st.size, 64)), 0, Math.max(st.size, 64), 0); await fh.sync(); } finally { await fh.close(); }
+  await unlink(p);
+  return { kid: SHRED_KID, destroyed: true };
 }
 
 /** Load an existing bundle from <dir>/sanctuary/keys/. Refuses missing files and permissions looser than owner-only. */

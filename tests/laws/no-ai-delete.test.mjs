@@ -297,6 +297,7 @@ const MAY_DELETE = new Map([
   ['sandbox.mjs', 'the approval-gated reclaim of a sandbox, and its own temp folders'], ['safefs.mjs', 'the descriptor-relative removal the sandbox module is built on, and atomic-write temp files'],
   ['runtime-common.mjs', 'the runtime adapters\' reclaim (approval checked first)'], ['lock.mjs', 'its own lock files'], ['fsutil.mjs', 'atomic-write temp files'], ['storage-fs.mjs', 'atomic-write temp files of a put (never a stored object)'],
   ['drill.mjs', 'the plaintext it restored for a drill'], ['drills.mjs', 'the plaintext it restored for a drill'],
+  ['keys.mjs', 'the destruction of ONE per-agent shred key file (0600, the Reserve\'s own vault) at the end of a FORGET the three key-holders signed and a cooling period let stand — forgetting by key destruction (spec/thirds-0.2.md §3, law L25); never a stored object, never a sandbox'],
 ]);
 export function lintDeleters(rel, src) {
   const base = rel.split('/').pop();
