@@ -21,6 +21,8 @@ Everything it does is reversible except reclamation — and reclamation is *owne
 | `cold` | resting + only archival copies remain; wake takes longer | no | "asleep (cold)" |
 | `retired` | will not wake again; lineage and receipts remain | no | "retired" |
 | `quarantined` | a drill/tamper/consent failure; **no wake, no rest** until the owner clears it | maybe | "paused for care" |
+| `forgetting` | memory in thirds 0.2 (`spec/thirds-0.2.md` §3): the three key-holders signed a forget; the 30-day cooling period runs; **no wake**; any one holder may cancel | no | "being forgotten (cooling)" |
+| `forgotten` | the agent's shred key was destroyed: the sealed bytes remain on public networks and are unreadable by anyone, including us; **terminal** | no | "forgotten" |
 
 Allowed transitions (anything else is an error and is itself logged):
 
@@ -31,6 +33,7 @@ active ──rest──► preparing_rest ──snapshot──► verifying ─�
    └──probes ok── waking ◄──wake── resting     active (rest aborted; receipt type "rest_failed"; copies kept)
 resting ─► cold ─► waking          any ─► quarantined ─(owner clears)─► resting|active
 resting|cold ─► retired            retired is terminal
+resting|cold ─► forgetting ─► forgotten     (3-of-3 signed · 30 days · key destroyed)   forgetting ─► resting|cold on a holder's cancel; forgotten is terminal
 ```
 
 * A `rest` that fails the drill returns the agent to `active` with a `rest_failed` receipt; **nothing is reclaimed.**
@@ -79,7 +82,7 @@ It never contains: `agent_ref`, storage locations, policy, budgets, capsule ids,
   "wake": null, "signer": "<b64u owner_pub>", "id": "<hex>", "sig": "<b64u>" }
 ```
 
-* Types: `rested` · `rest_failed` · `woke` · `drill` · `failover` · `retired` · `quarantined` · `cleared`.
+* Types: `rested` · `rest_failed` · `woke` · `drill` · `failover` · `retired` · `quarantined` · `cleared` · `forget_pending` · `forget_cancelled` · `forgotten` (the last three: memory in thirds 0.2, `spec/thirds-0.2.md` §3).
 * `id = hex(SHA256(canonical(receipt without id,sig)))`; `sig = b64u(Sign(sk, "ohana-receipt/0.1/sig\n" ‖ canonical(receipt without sig)))`.
 * Receipts are **hash-linked per agent** (`prev`, `seq`); a gap or fork is detected by `verifyChain`.
 * **A receipts file is one receipt per line and every line is the canonical encoding** of the receipt it parses to — the very bytes the `id` and `sig` cover. A verifier parses each line strictly (duplicate keys, floats, odd escapes refused) and requires `line == canonical(parse(line))`: a line that is not is not a receipt (`noncanonical_line`; `malformed_line` if it is not JSON at all). Otherwise two parsers can read two receipts under one signature (one parser keeps the last value of a duplicate key, another keeps the earlier one).

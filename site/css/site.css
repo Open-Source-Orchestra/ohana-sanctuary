@@ -489,6 +489,8 @@ html[data-stage] .cap-kind{font-size:.95rem}
 html[data-stage] .lib-caption{font-size:1.35rem;line-height:1.45}
 html[data-stage] .cap.tour{transform:translateY(-6px) scale(1.04)}
 .sec.family .of-family{border-color:#f2c49b;background:#fffdf8}
+.sec.family .of-family :is(h2,h3){color:inherit}   /* the grid's own dark ink on its cream/white cards — the page's h1–h4 rule (near-white on plum) must not reach in: axe color-contrast 1.04, found 21 Dec 2026, live since 9 Dec */
+#library .cap .cap-art svg text{display:none}   /* the fox's drawn name is unreadable at capsule size and would double the visible 'KuJo' (axe label-content-name-mismatch, 21 Dec 2026); his name is the cap's own line */
 .of-card.tour{border-color:#ffa94d;box-shadow:0 0 0 4px #ffa94d,0 0 28px 10px rgba(255,169,77,.65)}
 html[data-stage] .of-card.tour{transform:scale(1.03)}
 html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
@@ -513,10 +515,10 @@ html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
 .copies-line{margin:0 0 .6rem;font-weight:700;color:#1f7a70}
 .copies-list{list-style:none;margin:0;padding:0;display:grid;gap:.8rem}
 @media (min-width:900px){.copies-list{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}}
-.copy{min-width:0;padding:.75rem .9rem;border-radius:14px;background:#fffdf8;border:2px solid #f2c49b;color:#2a1f1a;line-height:1.45}
-.copy.chain-mainnet{border-color:#2a9d8f;box-shadow:0 0 0 3px rgba(42,157,143,.18)}
-.copy.chain-testnet,.copy.chain-calibration{border:2px dashed #e08a2a}
-.copy p{margin:.25rem 0}
+.copies-list .copy{min-width:0;padding:.75rem .9rem;border-radius:14px;background:#fffdf8;border:2px solid #f2c49b;color:#2a1f1a;line-height:1.45}
+.copies-list .copy.chain-mainnet{border-color:#2a9d8f;box-shadow:0 0 0 3px rgba(42,157,143,.18)}
+.copies-list .copy.chain-testnet,.copies-list .copy.chain-calibration{border:2px dashed #e08a2a}
+.copies-list .copy p{margin:.25rem 0}
 .copy-badges{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
 .copy-net,.copy-chain,.copy-layer{display:inline-block;padding:.1rem .55rem;border-radius:999px;font-size:.85rem;font-weight:700}
 .net-swarm{background:#ffe08a;color:#2a1f1a}
@@ -531,7 +533,7 @@ html[data-stage] .lib-night{animation:lib-day 120s ease-in-out infinite}
 .copy-btn{min-height:44px;min-width:44px;padding:.3rem .7rem;border-radius:10px;border:2px solid #2a9d8f;background:#fffdf8;color:#1f7a70;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
 .copy-btn:hover,.copy-btn:focus-visible{background:#e6fbf7}
 .copy-btn:focus-visible,.copy a:focus-visible{outline:3px solid #1f7a70;outline-offset:2px}
-.copy a{color:#0b5d55;font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.copies-list .copy a{color:#0b5d55;font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .copy-note{font-size:.9rem;color:#4b2a7a}
 .copy-proof,.copy-anchor{font-size:.9rem}
 .copy-state{color:#1b7a3a}

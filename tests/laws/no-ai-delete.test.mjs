@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { REPO, PKG, tmp } from '../lib/env.mjs';
 import { ohana, run } from '../lib/proc.mjs';
 import { buildDoor } from '../lib/door.mjs';
-import { settle, violation, tokenize, calls } from '../lib/lint-core.mjs';
+import { settle, violation, tokenize, calls, matching } from '../lib/lint-core.mjs';
 import { treeSig, treeRows, lostEntries, entryCount, reserveMutant, repoMutant, GATE_REMOVED, lifecycleProblems } from '../lib/no-ai-delete-helpers.mjs';
 import { closeWorld, makeWorld, wrapEngine, testClock, writePack, standardProbes, START } from '../../packages/reserve/test/helpers/world.mjs';
 import { makeTmp, cleanupAfterAll } from '../../packages/reserve/test/helpers/tmp.mjs';
@@ -291,17 +291,41 @@ export function lintReclaimDefinition(rel, src) {
   return /approved_by\s*!==\s*'owner'/.test(body) ? [] : [violation('L5', rel, src.slice(0, i).split('\n').length, 'reclaim() reaches the sandbox module without checking approval.approved_by === "owner"')];
 }
 const DELETERS = /^(?:rm|rmSync|rmdir|rmdirSync|unlink|unlinkSync|removeTree|removeTreeFd|removeEntryAt|reclaimSandbox)$/;
-/** The Reserve files that may hold a deletion verb, and the one sentence of why. A deletion verb anywhere else is a violation. */
+/**
+ * The Reserve files that may hold a deletion verb, and the one sentence of why. A deletion verb anywhere else is a violation.
+ * A STRING allows the file. An OBJECT `{ why, max, inside }` is a SCOPE, not a blanket (PAʻA review TRI-8, 21 Dec 2026): at most `max` deletion verbs, every one of them
+ * inside the function named `inside` — a second unlink anywhere else in that file (the owner key, say) goes red.
+ */
 const MAY_DELETE = new Map([
   ['reserve.mjs', 'its own temp and staging folders, the half-restored generation of a failed wake, a failed registration, and files the secret scan excluded from the Reserve\'s own fresh copy'],
   ['sandbox.mjs', 'the approval-gated reclaim of a sandbox, and its own temp folders'], ['safefs.mjs', 'the descriptor-relative removal the sandbox module is built on, and atomic-write temp files'],
   ['runtime-common.mjs', 'the runtime adapters\' reclaim (approval checked first)'], ['lock.mjs', 'its own lock files'], ['fsutil.mjs', 'atomic-write temp files'], ['storage-fs.mjs', 'atomic-write temp files of a put (never a stored object)'],
   ['drill.mjs', 'the plaintext it restored for a drill'], ['drills.mjs', 'the plaintext it restored for a drill'],
+  ['keys.mjs', { why: 'the destruction of ONE per-agent shred key file (0600, the Reserve\'s own vault) at the end of a FORGET the three key-holders signed and a cooling period let stand — forgetting by key destruction (spec/thirds-0.2.md §3, law L25); never a stored object, never a sandbox, never the owner\'s keys', max: 1, inside: 'destroyAgentShredKey' }],
 ]);
+/** the line span of `function <name>(…) { … }` (async, exported or not) in a token stream → { from, to } | null */
+export function functionSpan(toks, name) {
+  for (let i = 0; i + 2 < toks.length; i++) {
+    if (toks[i].k !== 'id' || toks[i].v !== 'function' || toks[i + 1].k !== 'id' || toks[i + 1].v !== name || toks[i + 2].k !== 'p' || toks[i + 2].v !== '(') continue;
+    const params = matching(toks, i + 2);
+    if (params < 0 || !toks[params + 1] || toks[params + 1].k !== 'p' || toks[params + 1].v !== '{') return null;
+    const close = matching(toks, params + 1);
+    return close < 0 ? null : { from: toks[i].line, to: toks[close].line };
+  }
+  return null;
+}
 export function lintDeleters(rel, src) {
   const base = rel.split('/').pop();
+  const toks = tokenize(src);
+  const found = calls(toks).filter((c) => DELETERS.test(c.callee.split('.').pop()));
+  const allow = MAY_DELETE.get(base);
+  if (!allow) return found.map((c) => violation('L5', rel, c.line, `${c.callee}(…) — a deletion verb in a file that is not allowed to have one`));
+  if (typeof allow === 'string') return [];
   const out = [];
-  for (const c of calls(tokenize(src))) if (DELETERS.test(c.callee.split('.').pop()) && !MAY_DELETE.has(base)) out.push(violation('L5', rel, c.line, `${c.callee}(…) — a deletion verb in a file that is not allowed to have one`));
+  const span = functionSpan(toks, allow.inside);
+  if (!span) { if (found.length) out.push(violation('L5', rel, found[0].line, `the allowlist admits deletion only inside ${allow.inside}(), which this file does not define`)); return out; }
+  for (const c of found) if (c.line < span.from || c.line > span.to) out.push(violation('L5', rel, c.line, `${c.callee}(…) — a deletion verb outside ${allow.inside}() (lines ${span.from}–${span.to}), the one place this file may delete`));
+  if (found.length > allow.max) out.push(violation('L5', rel, found[allow.max].line, `${found.length} deletion verbs in a file allowed ${allow.max} (inside ${allow.inside}())`));
   return out;
 }
 
@@ -326,6 +350,22 @@ describe('laws/no-ai-delete (L5) — static', () => {
     assert.equal(lintReclaimDefinition('x.mjs', "async reclaim({ slug, dir, approval }) {\n  if (!approval || approval.approved_by !== 'owner') throw new Error('x');\n  const r = await reclaimSandbox({ root, dir });\n}").length, 0);
     assert.equal(lintDeleters('packages/reserve/src/brain-local.mjs', 'await rm(dir, { recursive: true });').length, 1);
     assert.equal(lintDeleters('packages/reserve/src/sandbox.mjs', 'await rm(dir, { recursive: true });').length, 0);
+    // the SCOPED allowlist of keys.mjs (PAʻA TRI-8): the real file is green; a second unlink — outside destroyAgentShredKey, or a second one inside it — is red; a file without the function may not delete at all
+    const keysSrc = readFileSync(join(PKG('reserve'), 'src', 'keys.mjs'), 'utf8');
+    assert.equal((keysSrc.match(/\bunlink\(/g) ?? []).length, 1, 'keys.mjs holds exactly one unlink( today');
+    assert.deepEqual(lintDeleters('packages/reserve/src/keys.mjs', keysSrc), [], 'the real keys.mjs: one unlink, inside destroyAgentShredKey');
+    const outside = lintDeleters('packages/reserve/src/keys.mjs', keysSrc + '\nexport async function wipeOwner(dir) { await unlink(join(keysDir(dir), KEY_FILES.owner)); }\n');
+    assert.equal(outside.length, 2, 'a second unlink OUTSIDE the function: outside + over the count');
+    assert.match(outside[0].text, /outside destroyAgentShredKey/); assert.match(outside[1].text, /2 deletion verbs in a file allowed 1/);
+    const inside = lintDeleters('packages/reserve/src/keys.mjs', keysSrc.replace('await unlink(p);', 'await unlink(p); await unlink(p + ".bak");'));
+    assert.equal(inside.length, 1); assert.match(inside[0].text, /2 deletion verbs in a file allowed 1/);
+    const rmInside = lintDeleters('packages/reserve/src/keys.mjs', keysSrc.replace('await unlink(p);', 'await rm(p);'));
+    assert.deepEqual(rmInside, [], 'the verb may change; the place and the count may not');
+    assert.equal(lintDeleters('packages/reserve/src/keys.mjs', 'await unlink(x);').length, 1, 'a keys.mjs without destroyAgentShredKey may delete nothing');
+    assert.match(lintDeleters('packages/reserve/src/keys.mjs', 'await unlink(x);')[0].text, /does not define/);
+    const span = functionSpan(tokenize(keysSrc), 'destroyAgentShredKey');
+    assert.ok(span && span.from < span.to, 'the function span was found: ' + JSON.stringify(span));
+    assert.equal(functionSpan(tokenize(keysSrc), 'noSuchFunction'), null);
   });
 });
 

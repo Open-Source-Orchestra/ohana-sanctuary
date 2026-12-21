@@ -17,18 +17,28 @@
 //   (viii) ONE PLACE PER THIRD (THIRDS-5) — two thirds whose members share one place are refused `bad_adapter` by check() and before the first operation.
 // MUTATION TWINS: (i) members counted as votes at put · a quorum of one at get; (ii) a delete() added; (iii) get returning the first copy · repair taking the first copy
 // as truth; (iv) the anchor not consulted on verify/repair · the lazy stop ignoring the anchor · the anchor not consulted after the read · the anchor made a vote;
-// (v) the member's buffer kept instead of a copy; (vi) listings taken as they come; (vii) LOST thrown as integrity; (viii) the place check disabled.
+// (v) the member's buffer kept instead of a copy; (vi) listings taken as they come; (vii) LOST thrown as integrity; (viii) the place check disabled; (x) two of three
+// accepted · the cooling ignored · the key left in the vault · the caller's clock re-allowed at completion and at request (PAʻA TRI-1) · the owner's key as a holder ·
+// one signer under two roles (PAʻA TRI-2).
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { REPO } from '../lib/env.mjs';
+import { randomBytes } from 'node:crypto';
+import { REPO, tmp } from '../lib/env.mjs';
 import { reserveMutant } from '../lib/no-ai-delete-helpers.mjs';
 import * as pristine from '../../packages/reserve/src/index.mjs';
+import { signForgetShare, FORGET_ROLES } from '../../packages/reserve/src/forget.mjs';
+import { hasAgentShredKey } from '../../packages/reserve/src/keys.mjs';
+import { objectBase, downloadCopy, classify } from '../../packages/reserve/src/copies.mjs';
+import { generateOwnerKeys, generateX25519, scanForSecrets, verifyCapsule } from '../../packages/capsule-core/src/index.mjs';
+import { writePack, standardProbes, testClock } from '../../packages/reserve/test/helpers/world.mjs';
 
 const FILE = 'adapters/storage-thirds.mjs';
 const VERDICT_FILE = 'adapters/thirds-verdict.mjs';   // THE VERDICT itself (verdictOf · tally) lives in its own pure module since 21 Dec 2026 (copied into the preview site); the twins that bend the rule patch it there
+const RESERVE_FILE = 'reserve.mjs';                    // the forget flow (v0.2 §3) lives in the Reserve; the twins that bend it patch it there
+const FORGET_FILE = 'forget.mjs';                      // the pure 3-of-3 rule
 const SRC = join(REPO, 'packages', 'reserve', 'src', FILE);
 const P = 'capsules/agent-x/1-cap/capsule.json';
 const HELLO = Buffer.from('{"capsule":"hello, thirds"}');
@@ -225,6 +235,126 @@ async function onePlaceProblems(impl) {
   return problems;
 }
 
+/** (ix) MIRRORS NEVER VOTE (v0.2 §1): the owner's places take every write and the first read, are repaired FROM the triangle and never the reverse, and cast ZERO votes → [problem] */
+async function mirrorsNeverVoteProblems(impl) {
+  const problems = [];
+  const EVIL = Buffer.from('same-evil');
+  const [swarm, filecoin, third, disk, drive] = mems(impl, 'swarm', 'filecoin', 'third', 'disk', 'drive');
+  const t = impl.createThirdsStorage({ triangle: { swarm, filecoin, third }, mirrors: [disk, drive] });
+  await t.put(P, HELLO);
+  // two mirrors agreeing on evil, one side missing, two sides honest: the two sides decide; two mirrors are not two votes
+  disk._files.set(P, Buffer.from(EVIL)); drive._files.set(P, Buffer.from(EVIL)); third._files.clear();
+  const v = await outcome(t.verify('capsules'));
+  if (!v.ok) problems.push(`verify failed with mirrors present: ${v.code}`);
+  else {
+    const o = v.value.objects[0];
+    if (o?.verdict !== 'CANONICAL_2_REPAIRING' || o?.canonical !== sha(HELLO)) problems.push(`two mirrors outvoted (or tied) the triangle: ${o?.verdict} canonical ${o?.canonical === sha(EVIL) ? 'EVIL' : o?.canonical === sha(HELLO) ? 'honest' : o?.canonical} (must be CANONICAL_2_REPAIRING on the honest hash)`);
+  }
+  const get = await outcome(t.get(P));
+  if (!get.ok) problems.push(`get() refused honest bytes the triangle agrees on: ${get.code}`);
+  else if (sha(get.value) !== sha(HELLO)) problems.push('get() served the mirrors\' evil bytes against the triangle');
+  // the same sides with NO mirror at all must give the same verdicts (mirrors come and go)
+  const bare = impl.createThirdsStorage({ triangle: { swarm, filecoin, third } });
+  const vb = await outcome(bare.verify('capsules'));
+  if (v.ok && vb.ok) { const a = v.value.objects.map((o) => [o.path, o.verdict, o.canonical]); const b = vb.value.objects.map((o) => [o.path, o.verdict, o.canonical]); if (JSON.stringify(a) !== JSON.stringify(b)) problems.push('dropping the mirrors changed a verdict'); }
+  // repair: the mirrors are rewritten FROM the triangle; no side is ever written from a mirror
+  const r = await outcome(t.repair('capsules'));
+  if (!r.ok) problems.push(`repair failed: ${r.code}`);
+  else {
+    if (sha(disk._files.get(P)) !== sha(HELLO) || sha(drive._files.get(P)) !== sha(HELLO)) problems.push('a mirror holding other bytes was not rewritten from the triangle');
+    if (sha(third._files.get(P) ?? Buffer.alloc(0)) !== sha(HELLO)) problems.push('the missing side was not repaired from the honest sides');
+    if (sha(swarm._files.get(P)) !== sha(HELLO) || sha(filecoin._files.get(P)) !== sha(HELLO)) problems.push('an honest side was overwritten (a mirror was taken as a source)');
+  }
+  return problems;
+}
+
+/** (x) FORGETTING IS KEY DESTRUCTION BY ALL THREE (v0.2 §3): 2-of-3 refused · a cooling period honoured · afterwards the shred key is gone, no network byte changed, no key the Reserve holds opens the capsule, no wake → [problem] */
+async function forgetProblems(impl, t) {
+  const problems = [];
+  const dir = tmp(t, 'ohana-l25-forget-');
+  const o = generateOwnerKeys(); const rec = generateX25519(); const G = generateOwnerKeys(); const W = generateOwnerKeys();
+  const ownerKeys = new impl.OwnerKeys({ publicKey: o.publicKey, secretKey: o.secretKey, recovery: { publicKey: rec.publicKey, secretKey: rec.secretKey } });
+  const [swarm, filecoin, third, disk] = mems(impl, 'swarm', 'filecoin', 'third', 'disk');
+  const thirds = impl.createThirdsStorage({ triangle: { swarm, filecoin, third }, mirrors: [disk] });
+  const clock = testClock();
+  const sandboxRoot = join(dir, 'sanctuary', 'sandboxes');
+  const local = impl.createLocalRuntime({ sandboxRoot, scan: scanForSecrets, clock });
+  const reserve = impl.createReserve({ dir, ownerKeys, refKey: randomBytes(32), runtimes: { local }, storage: [thirds, impl.createMemStorage({ id: 'beside' })], clock, tmpDir: join(dir, 'tmp') });
+  try {
+    const packDir = join(dir, 'pack');
+    await writePack(packDir);
+    await reserve.register({ slug: 'aria', name: 'Aria', srcDir: packDir, faces: ['aria'], doors: ['a.example'], probes: await standardProbes(packDir), forgettable: true, holders: { agent: G.publicKey, witness: W.publicKey } });
+    await reserve.rest('aria');
+    const e = reserve.get('aria');
+    const base = objectBase(e.agent_ref, e.head.seq, e.head.capsule_id);
+    const before = [swarm, filecoin, third].map(snapshot);
+    const keysOf = (role) => (role === 'steward' ? o : role === 'agent' ? G : W);
+    const share = (role, requestId, action = 'forget', atMs = clock()) => signForgetShare({ agentRef: e.agent_ref, role, requestId, action, keys: keysOf(role), now: () => new Date(atMs).toISOString() });
+    const id = randomBytes(8).toString('hex');
+    // (x-a) THE CLOCK IS THE RESERVE'S (PAʻA TRI-1): a back-dated request — shares signed 31 days ago and a caller's `now` to match — never completes with zero cooling
+    const idBack = randomBytes(8).toString('hex'); const tBack = clock() - 31 * 86_400_000;
+    const back = await outcome(reserve.forget('aria', { shares: FORGET_ROLES.map((r) => share(r, idBack, 'forget', tBack)), now: tBack }));
+    if (back.ok) {
+      const done0 = await outcome(reserve.completeForget('aria'));
+      if (done0.ok) { problems.push('a BACK-DATED request (shares and the caller\'s now 31 days in the past) COMPLETED a forget with zero cooling'); return problems; }
+      const undo = await outcome(reserve.cancelForget('aria', { share: share('witness', idBack, 'cancel') }));
+      if (!undo.ok) { problems.push(`the back-dated forget could not be cancelled: ${undo.code}`); return problems; }
+    } else if (back.code !== 'forget_refused') problems.push(`a back-dated share set was refused as ${back.code}, not forget_refused`);
+    // (x-b) THREE KEYS, THREE HOLDERS (PAʻA TRI-2): the owner's key is refused as a holder at register, and one signer under two roles is refused by the pure 3-of-3
+    const pipPack = join(dir, 'pack-pip');
+    await writePack(pipPack, { name: 'Pip', slug: 'pip', lineage: ['shaka', 'pip'] });
+    const ownerHolder = await outcome(reserve.register({ slug: 'pip', name: 'Pip', srcDir: pipPack, faces: ['pip'], doors: ['a.example'], probes: [{ id: 'identity', kind: 'file-contains', path: 'core/SOUL.md', needle: 'Pip' }], forgettable: true, holders: { agent: o.publicKey, witness: W.publicKey } }));
+    if (ownerHolder.ok) problems.push('the OWNER KEY was accepted as the agent holder at register: two keys would complete a "3-of-3"');
+    else if (ownerHolder.code !== 'holder_is_owner') problems.push(`the owner key as a holder was refused as ${ownerHolder.code}, not holder_is_owner`);
+    if (typeof impl.checkForgetShares === 'function') {
+      const idDup = randomBytes(8).toString('hex');
+      const byOwnerAsAgent = signForgetShare({ agentRef: e.agent_ref, role: 'agent', requestId: idDup, keys: o, now: () => new Date(clock()).toISOString() });
+      const reused = impl.checkForgetShares({ shares: [share('steward', idDup), byOwnerAsAgent, share('witness', idDup)], holders: { steward: o.publicKey, agent: o.publicKey, witness: W.publicKey }, agentRef: e.agent_ref, nowMs: clock() });
+      if (reused.ok) problems.push('ONE SIGNER under two roles satisfied the 3-of-3 (two keys, not three)');
+      else if (reused.reason !== 'signer_reused') problems.push(`one signer under two roles was refused as ${reused.reason}, not signer_reused`);
+    } else problems.push('the implementation does not export checkForgetShares (the pure 3-of-3 cannot be judged)');
+    const two = await outcome(reserve.forget('aria', { shares: [share('steward', id), share('agent', id)] }));
+    if (two.ok) problems.push('TWO of three holders forgot an agent (needs all three)');
+    else if (two.code !== 'forget_refused') problems.push(`2-of-3 refused as ${two.code}, not forget_refused`);
+    if (reserve.state('aria') !== 'resting') problems.push(`a refused forget changed the state to ${reserve.state('aria')}`);
+    const three = await outcome(reserve.forget('aria', { shares: FORGET_ROLES.map((r) => share(r, id)) }));
+    if (!three.ok) { problems.push(`3-of-3 was refused: ${three.code}`); return problems; }
+    if (reserve.state('aria') !== 'forgetting') problems.push(`after 3-of-3 the state is ${reserve.state('aria')}, not forgetting`);
+    const early = await outcome(reserve.completeForget('aria'));
+    if (early.ok) problems.push('the forget COMPLETED before the cooling period (no time for a holder to cancel)');
+    else if (early.code !== 'cooling') problems.push(`an early completion is ${early.code}, not cooling`);
+    // (x-a) the CALLER'S clock fast-forwarded: ignored — the Reserve's clock stands still, so it is still cooling
+    const fastForward = await outcome(reserve.completeForget('aria', { now: clock() + 31 * 86_400_000 }));
+    if (fastForward.ok) problems.push('the CALLER\'S CLOCK completed the forget (now = +31 days while the Reserve clock stood still)');
+    else if (fastForward.code !== 'cooling') problems.push(`a fast-forwarded completion is ${fastForward.code}, not cooling`);
+    clock.advance(31 * 86_400_000);
+    const done = await outcome(reserve.completeForget('aria'));
+    if (!done.ok) { problems.push(`the forget did not complete after the cooling period: ${done.code}`); return problems; }
+    if (done.value.type !== 'forgotten') problems.push(`the completing receipt is ${done.value.type}, not forgotten`);
+    if (reserve.state('aria') !== 'forgotten') problems.push(`after completion the state is ${reserve.state('aria')}`);
+    if (await hasAgentShredKey(dir, 'aria')) problems.push('the shred key file SURVIVED the forget (nothing was destroyed)');
+    const after = reserve.get('aria');
+    if (after.shred_key?.publicKey) problems.push('the registry still carries the shred key\'s public half after the forget');
+    if (after.forgotten?.key_destruction !== 'destroyed') problems.push(`the registry does not record the destruction as done (${after.forgotten?.key_destruction})`);
+    if (JSON.stringify([swarm, filecoin, third].map(snapshot)) !== JSON.stringify(before)) problems.push('a byte on a side of the triangle changed during the forget (networks are never touched)');
+    const wake = await outcome(reserve.wake(reserve.makeWakeRequest({ agent: 'aria', door: 'a.example', face: 'aria', project: 'project:a.example', hydrate: 'project', session: 'x' })));
+    if (wake.ok) problems.push('a forgotten agent WOKE'); else if (wake.code !== 'agent_forgotten') problems.push(`the refused wake is ${wake.code}, not agent_forgotten`);
+    // the ciphertext is still on the triangle, intact — and the owner's recovery key does not open it
+    const copy = tmp(t, 'ohana-l25-forgotten-copy-');
+    const rels = (await thirds.list(base)).map((p) => p.slice(base.length + 1));
+    const dl = await downloadCopy({ adapter: thirds, base, rels, destDir: copy });
+    if (!dl.ok) problems.push('the sealed bytes are no longer readable from the triangle as bytes');
+    else {
+      const shallow = await verifyCapsule({ dir: copy, expectedOwnerPub: o.publicKey });
+      if (!shallow.ok) problems.push('the forgotten capsule\'s signed header no longer verifies (bytes were touched)');
+      const deep = await verifyCapsule({ dir: copy, expectedOwnerPub: o.publicKey, deep: { recipient: { type: 'x25519', secretKey: rec.secretKey } } });
+      if (deep.ok) problems.push('the OWNER\'S RECOVERY KEY opens a forgotten agent\'s capsule (it was wrapped for more than the shred key)');
+      else if (classify(deep.errors[0]?.class) !== 'wrong_key') problems.push(`the recovery key fails for another reason than wrong key: ${deep.errors[0]?.class}`);
+    }
+  } finally { await reserve.close().catch(() => {}); }
+  return problems;
+}
+
 const source = readFileSync(SRC, 'utf8');
 const mutate = (from, to) => { assert.equal(source.split(from).length - 1, 1, 'mutation target occurs exactly once: ' + from.slice(0, 60)); return source.replace(from, () => to); };
 const red = (what, problems, re) => { assert.ok(problems.length >= 1, `${what}: the judge must fail on the mutant`); assert.ok(problems.some((p) => re.test(p)), `${what}: for the right reason (${re}); got ${problems.join(' | ')}`); };
@@ -254,17 +384,26 @@ describe('laws/memory-in-thirds (L25) — the real Reserve', () => {
   it('L25 · (viii) two thirds over one place are refused by check() and before the first operation', async () => {
     assert.deepEqual(await onePlaceProblems(pristine), []);
   });
-  it('L25 · the law is in the table with its source (his words) and the spec exists', () => {
+  it('L25 · (ix) MIRRORS NEVER VOTE: two mirrors agreeing on evil do not outvote or tie the triangle, dropping them changes no verdict, repair rewrites mirrors from the triangle and never a side from a mirror', async () => {
+    assert.deepEqual(await mirrorsNeverVoteProblems(pristine), []);
+  });
+  it('L25 · (x) FORGETTING IS KEY DESTRUCTION BY ALL THREE: 2-of-3 refused, the cooling period honoured, then the shred key is gone, no network byte changed, the recovery key opens nothing, no wake', async (t) => {
+    assert.deepEqual(await forgetProblems(pristine, t), []);
+  });
+  it('L25 · the law is in the table with its source (his words), the two specs exist, and the row says the v0.2 rules (mirrors, forgetting, no takedown)', () => {
     const laws = readFileSync(join(REPO, 'docs', 'LAWS.md'), 'utf8');
     assert.match(laws, /^\| L25 \| \*\*Memory in thirds\*\*.*`laws\/memory-in-thirds` \|$/m);
     assert.match(laws, /in thirds… a two layer consensus/);
+    const row = laws.split('\n').find((l) => l.startsWith('| L25 |'));
+    for (const must of ['MIRRORS', 'ZERO votes', 'PENDING_COMPLETE', 'FORGETTING is key destruction', 'ALL THREE', 'cooling', 'unreadable by anyone, including us', 'no_takedown_ack']) assert.ok(row.includes(must), `the L25 row says "${must}"`);
     assert.match(readFileSync(join(REPO, 'spec', 'thirds-0.1.md'), 'utf8'), /^# `ohana-thirds\/0\.1`/m);
+    assert.match(readFileSync(join(REPO, 'spec', 'thirds-0.2.md'), 'utf8'), /^# `ohana-thirds\/0\.2`/m);
   });
 });
 
 describe('laws/memory-in-thirds (L25) — mutation twins (one line broken in a throw-away copy of the Reserve → the same judge is RED)', () => {
-  it('L25 · MUTATION (i-put): members counted as votes at put → home ×2 alone succeeds → red', async (t) => {
-    const m = await reserveMutant(t, [[FILE, 'if (ok) accepted++;', 'accepted += good.length;']]);
+  it('L25 · MUTATION (i-put): a side\'s members counted as votes at the put\'s refusal → home ×2 alone succeeds → red', async (t) => {
+    const m = await reserveMutant(t, [[FILE, "if (accepted < quorum) throw new ReserveError('put_failed',", "if (accepted < quorum && report[T[0].third].members.filter((x) => x.ok).length < quorum) throw new ReserveError('put_failed',"]]); // the refusal bent: a side's MEMBERS counted as votes
     red('members as votes', await oneVoteProblems(m), /counted as a quorum at put/);
   });
   it('L25 · MUTATION (i-get): a quorum of one at the verdict → bytes served from one third → red', async (t) => {
@@ -278,8 +417,48 @@ describe('laws/memory-in-thirds (L25) — mutation twins (one line broken in a t
     red('delete added (source)', noDeleteProblems(pristine, mutate(from, to)), /defines a deletion verb: delete/);
   });
   it('L25 · MUTATION (iii-get): get() returning the first copy present when nothing decides → red', async (t) => {
-    const m = await reserveMutant(t, [[FILE, 'if (!v.canonical) throw noBytes(v, p, reads);', 'if (!v.canonical) return Buffer.from(reads.find((r) => r.hash).bytes);']]);
+    const m = await reserveMutant(t, [[FILE, 'if (!v.canonical) throw noBytes(v, p, reads, mirrorsRead);', 'if (!v.canonical) return Buffer.from(reads.find((r) => r.hash).bytes);']]);
     red('disputed returned', await disputedProblems(m), /DISPUTED bytes were RETURNED/);
+  });
+  it('L25 · MUTATION (ix-vote): the mirrors\' hashes counted into the verdict → two evil mirrors tie or outvote the triangle → red', async (t) => {
+    const m = await reserveMutant(t, [[FILE, "const hashes = Object.fromEntries(reads.map((r) => [r.third, r.hash])); // the SIDES alone: a mirror's hash never enters the verdict", 'const hashes = Object.fromEntries([...reads.map((r) => [r.third, r.hash]), ...(await readMirrors(p)).map((m) => [m.name, m.hash])]);']]);
+    red('mirrors vote', await mirrorsNeverVoteProblems(m), /outvoted \(or tied\) the triangle|dropping the mirrors changed a verdict/);
+  });
+  it('L25 · MUTATION (x-two): two of three holders accepted by the pure rule → an agent is forgotten by two → red', async (t) => {
+    const m = await reserveMutant(t, [[FORGET_FILE, "if (missing.length) return { ok: false, reason: 'needs_all_three', missing };", "if (missing.length > 1) return { ok: false, reason: 'needs_all_three', missing };"]]);
+    red('two of three', await forgetProblems(m, t), /TWO of three holders forgot/);
+  });
+  it('L25 · MUTATION (x-cool): the cooling period ignored → the forget completes at once, no time to cancel → red', async (t) => {
+    const m = await reserveMutant(t, [[RESERVE_FILE, "if (nowMs < Date.parse(entry.forget.cooling_until)) throw new ReserveError('cooling',", "if (false) throw new ReserveError('cooling',"]]);
+    red('cooling ignored', await forgetProblems(m, t), /COMPLETED before the cooling period/);
+  });
+  it('L25 · MUTATION (x-key): the shred key left in the vault at completion → "forgotten" while the key survives → red', async (t) => {
+    const m = await reserveMutant(t, [[RESERVE_FILE, 'const key = had ? await destroyAgentShredKey(this.#dir, slug) : { kid: entry.shred_key?.kid ?? null, destroyed: false, already_gone: true };', "const key = { kid: entry.shred_key?.kid ?? null, destroyed: true }; void had;"]]);
+    red('key survives', await forgetProblems(m, t), /shred key file SURVIVED/);
+  });
+  it('L25 · MUTATION (x-now-complete, PAʻA TRI-1): completeForget re-allowed to take the caller\'s `now` → the steward fast-forwards 31 days and the key is destroyed with zero cooling → red', async (t) => {
+    const m = await reserveMutant(t, [
+      [RESERVE_FILE, 'async completeForget(slug) {', 'async completeForget(slug, opts = {}) {'],
+      [RESERVE_FILE, "return this.#run(() => this.#completeForget(slug, 'owner'));", "return this.#run(() => this.#completeForget(slug, 'owner', opts.now));"],
+      [RESERVE_FILE, 'async #completeForget(slug, completedBy) {', 'async #completeForget(slug, completedBy, now) {'],
+      [RESERVE_FILE, "const nowMs = this.#now(); // the cooling clock is the Reserve's — never the caller's (PAʻA TRI-1)", 'const nowMs = now === undefined ? this.#now() : toMs(now);'],
+    ]);
+    red('caller clock at completion', await forgetProblems(m, t), /CALLER'S CLOCK completed the forget/);
+  });
+  it('L25 · MUTATION (x-now-forget, PAʻA TRI-1): forget re-allowed to take the caller\'s `now` → a back-dated request has an expired cooling period at birth → red', async (t) => {
+    const m = await reserveMutant(t, [
+      [RESERVE_FILE, 'async forget(slug, { shares } = {}) {', 'async forget(slug, { shares, now } = {}) {'],
+      [RESERVE_FILE, "const nowMs = this.#now(); // the cooling clock is the Reserve's — never a caller's (PAʻA TRI-1)", 'const nowMs = now === undefined ? this.#now() : toMs(now);'],
+    ]);
+    red('caller clock at request', await forgetProblems(m, t), /BACK-DATED request .* COMPLETED/);
+  });
+  it('L25 · MUTATION (x-owner-holder, PAʻA TRI-2): the owner\'s key accepted as a holder at register → one human holds two of the three → red', async (t) => {
+    const m = await reserveMutant(t, [[FORGET_FILE, "for (const r of ['agent', 'witness']) if (h[r] === steward) throw new ReserveError('holder_is_owner',", "for (const r of []) if (h[r] === steward) throw new ReserveError('holder_is_owner',"]]);
+    red('owner as holder', await forgetProblems(m, t), /OWNER KEY was accepted as the agent holder/);
+  });
+  it('L25 · MUTATION (x-signer, PAʻA TRI-2): one signer under two roles accepted by the pure 3-of-3 → two keys forget → red', async (t) => {
+    const m = await reserveMutant(t, [[FORGET_FILE, "if (signers.has(r.signer)) return { ok: false, reason: 'signer_reused', role: r.role };", "if (false) return { ok: false, reason: 'signer_reused', role: r.role };"]]);
+    red('signer reused', await forgetProblems(m, t), /ONE SIGNER under two roles/);
   });
   it('L25 · MUTATION (iii-repair): repair() taking the first copy as the truth → red', async (t) => {
     const m = await reserveMutant(t, [[FILE, 'if (!x.canonical) { refused.push', 'if (!x.canonical) { const f = x.reads.find((r) => r.hash); x.canonical = f.hash; x.bytes = f.bytes; x.from = f.third; } if (false) { refused.push']]);

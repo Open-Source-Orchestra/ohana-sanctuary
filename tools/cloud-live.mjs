@@ -11,7 +11,8 @@
 //     { "s3":        { "endpoint": "https://…", "region": "us-east-1", "bucket": "…", "accessKeyId": "…", "secretAccessKey": "…", "sessionToken": "…"?, "virtualHost": false?, "writeOnce": true? },
 //       "gdrive":    { "folderId": "…", "accessToken": "ya29.…" }                    ← a CURRENT access token you minted with your own OAuth client (scope drive.file); it expires in an hour
 //       "notion":    { "parentPageId": "…", "token": "ntn_…" }                          ← your internal integration's token; the page must be shared with the connection
-//       "fileverse": { "chain": "sepolia"|"gnosis", "namespace": "…", "sdkDir": "/abs/dir with node_modules/@fileverse/agents", "walletKeyFile": "/abs/0600 file holding 0x + 64 hex", "pimlicoApiKey": "…", "pinataJwt": "…", "pinataGateway": "<name>.mypinata.cloud" } }
+//       "fileverse": { "chain": "sepolia"|"gnosis", "namespace": "…", "sdkDir": "/abs/dir with node_modules/@fileverse/agents", "walletKeyFile": "/abs/0600 file holding 0x + 64 hex", "pimlicoApiKey": "…", "pinataJwt": "…", "pinataGateway": "<name>.mypinata.cloud" },
+//       "storj":     { "bucket": "…", "accessKeyId": "…", "secretAccessKey": "…" }   ← the hosted gateway (gateway.storjshare.io, region us-1): S3 credentials from an access grant restricted to ONE bucket (thirds v0.2: the third side of the triangle)
 //   The Fileverse wallet key is NOT in the config: it sits in its own 0600 file named by walletKeyFile (the filecoin-live pattern, law L2); a wallet made only for this, never a main wallet.
 //   Fileverse is sepolia by default; gnosis (mainnet: a sponsored UserOperation billed to your Pimlico pay-as-you-go plan) needs `--i-mean-mainnet` AND OHANA_MAINNET=1 (laws L16/L19).
 //
@@ -39,13 +40,14 @@ import { createS3Driver } from '../packages/reserve/src/adapters/drivers/s3.mjs'
 import { createGDriveDriver } from '../packages/reserve/src/adapters/drivers/gdrive.mjs';
 import { createNotionDriver } from '../packages/reserve/src/adapters/drivers/notion.mjs';
 import { createFileverseDriver } from '../packages/reserve/src/adapters/drivers/fileverse.mjs';
+import { createStorjDriver } from '../packages/reserve/src/adapters/drivers/storj.mjs';
 import { generateOwnerKeys } from '../packages/reserve/src/capsule-bridge.mjs';
 import { cidOfBytes } from '../packages/reserve/src/cid.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PROVIDERS = ['s3', 'gdrive', 'notion', 'fileverse'];
+const PROVIDERS = ['s3', 'gdrive', 'notion', 'fileverse', 'storj'];
 const SECRET_FLAG = /^--?(?:key|private-key|privatekey|api-key|apikey|secret|seed|mnemonic|passphrase|password|token|access-key|jwt)(?:=|$)/i;
-export const USAGE = 'usage: OHANA_LIVE=1 OHANA_CLOUD_CONFIG=<abs 0600 json> node tools/cloud-live.mjs <s3|gdrive|notion|fileverse> [--check-only] [--fixtures DIR] [--i-mean-mainnet  (fileverse on gnosis; also OHANA_MAINNET=1)]';
+export const USAGE = 'usage: OHANA_LIVE=1 OHANA_CLOUD_CONFIG=<abs 0600 json> node tools/cloud-live.mjs <s3|gdrive|notion|fileverse|storj> [--check-only] [--fixtures DIR] [--i-mean-mainnet  (fileverse on gnosis; also OHANA_MAINNET=1)]';
 export class LiveError extends Error { constructor(exit, message) { super(message); this.exit = exit; } }
 const out = (s) => process.stdout.write(s + '\n');
 
@@ -118,6 +120,7 @@ export async function buildDriver(provider, c, { env = {}, meanMainnet = false, 
   if (provider === 's3') return createS3Driver({ endpoint: c.endpoint, region: c.region ?? 'us-east-1', bucket: c.bucket, credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey, ...(c.sessionToken ? { sessionToken: c.sessionToken } : {}) }, virtualHost: c.virtualHost === true, writeOnce: c.writeOnce !== false });
   if (provider === 'gdrive') return createGDriveDriver({ folderId: c.folderId, tokenProvider: async () => c.accessToken });
   if (provider === 'notion') return createNotionDriver({ parentPageId: c.parentPageId, tokenProvider: async () => c.token });
+  if (provider === 'storj') return createStorjDriver({ bucket: c.bucket, credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey, ...(c.sessionToken ? { sessionToken: c.sessionToken } : {}) }, ...(c.endpoint ? { endpoint: c.endpoint } : {}), ...(c.region ? { region: c.region } : {}) });
   if (provider === 'fileverse') {
     if (typeof c.sdkDir !== 'string' || !isAbsolute(c.sdkDir)) throw new LiveError(2, 'fileverse.sdkDir must be an absolute directory holding node_modules/@fileverse/agents (the kit stays zero-dependency)');
     if (typeof c.namespace !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,62}$/.test(c.namespace)) throw new LiveError(2, 'fileverse.namespace must be the short lower-case name you gave setupStorage()');
@@ -181,7 +184,7 @@ export async function main(argv, env, { loadSdk = loadFileverseSdk, cwd = proces
   // one synthetic object through the adapter, with a throwaway owner key: ciphertext-shaped random bytes, no memory of anyone
   const owner = generateOwnerKeys();
   const agentRef = 'live-' + randomBytes(8).toString('hex');
-  const gate = { agentRef, choice: 'ciphertext-copy', artistChoice: 'public', ownerPub: owner.publicKey, consent: signCloudConsent({ agentRef, provider: driver.kind, account: driver.place(), exposure: driver.exposure, ownerKeys: owner }) };
+  const gate = { agentRef, choice: 'ciphertext-copy', artistChoice: 'public', ownerPub: owner.publicKey, consent: signCloudConsent({ agentRef, provider: driver.kind, account: driver.place(), exposure: driver.exposure, ...(driver.exposure === 'public-network' ? { noTakedownAck: true } : {}), ownerKeys: owner }) }; // a public pin: the throwaway owner acknowledges that the pin cannot be taken down, for its random bytes (thirds v0.2 §3)
   const st = createObjectStorage({ driver, gate });
   const path = `capsules/${agentRef}/1-live/chunks/00.chunk`;
   const bytes = randomBytes(1024);

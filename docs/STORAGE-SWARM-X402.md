@@ -43,6 +43,8 @@
 * **Public unless encrypted.** Anyone with a reference can read it from any Swarm gateway — that is how `verify` works.
 * **Limits** (its README defaults; production values unknown): ≤ 5 BZZ per stamp request, 0.5 BZZ per caller IP per day for unpaid spend (a settled x402 payment bypasses the daily budget, not the per-request ceiling), 10 MB per upload.
 
+**Public means no takedown (thirds v0.2 §4, 21 Dec 2026).** A Swarm copy of the public shelf can never be unsaid: once pinned, anyone may fetch it and nobody — this kit included — can take it down. So the owner's `artist_choice: public` consent (`ohana-swarm-consent/0.1`) now carries the owner's own acknowledgement INSIDE the signed record, `no_takedown_ack: true` (`signConsent({ …, noTakedownAck: true })`); a public record without it is refused `no_takedown_ack`, and `tools/sanctuary-copy.mjs consent --capsule … --network swarm` asks for `--i-know-no-takedown` before it signs. The private layer goes to Swarm as ciphertext and is forgotten by key destruction (`spec/thirds-0.2.md` §3) — the bytes stay as noise; nothing is ever removed.
+
 ## 4 · The facts this rests on (re-check with `quote` before a real run)
 
 | fact | source |

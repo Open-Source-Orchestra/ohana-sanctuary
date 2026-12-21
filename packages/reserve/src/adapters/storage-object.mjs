@@ -59,11 +59,13 @@ export function cloudConsentCanonical(record) {
  * The owner signs consent for ONE agent's ciphertext copy on ONE provider account (in the owner's process — the only place the owner key lives).
  *   provider  the driver kind (`s3`, `gdrive`, …)   account  the driver's place() string   exposure  'private-cloud' | 'public-network'
  */
-export function signCloudConsent({ agentRef, provider, account, exposure = 'private-cloud', choice = CLOUD_COPY_CHOICE, ownerKeys, now = () => new Date().toISOString() }) {
+export function signCloudConsent({ agentRef, provider, account, exposure = 'private-cloud', choice = CLOUD_COPY_CHOICE, noTakedownAck, ownerKeys, now = () => new Date().toISOString() }) {
   if (!ownerKeys || typeof ownerKeys.publicKey !== 'string') throw new ReserveError('bad_keys', 'signCloudConsent needs the owner key bundle');
   if (!EXPOSURES.includes(exposure)) throw new ReserveError('bad_keys', 'signCloudConsent: exposure must be private-cloud or public-network');
+  if (noTakedownAck !== undefined && noTakedownAck !== true) throw new ReserveError('bad_keys', 'signCloudConsent: noTakedownAck is either left out or exactly true (the owner answered "yes, this can never be unsaid")');
   const { secretKey, fields } = consentSignerFields(ownerKeys); // owner_pub (+ sig_alg, owner_keys for a hybrid, post-quantum owner)
-  const record = { consent: CLOUD_CONSENT_SPEC, scope: CLOUD_CONSENT_SCOPE, provider: String(provider), account: String(account), exposure, agent_ref: String(agentRef), choice: String(choice), ...fields, ts: now() };
+  // PUBLIC MEANS NO TAKEDOWN (thirds v0.2 §3, 21 Dec 2026): a yes to a public-network provider carries the owner's own acknowledgement, signed with the rest — the gate refuses a record without it
+  const record = { consent: CLOUD_CONSENT_SPEC, scope: CLOUD_CONSENT_SCOPE, provider: String(provider), account: String(account), exposure, agent_ref: String(agentRef), choice: String(choice), ...(noTakedownAck === true ? { no_takedown_ack: true } : {}), ...fields, ts: now() };
   return { ...record, sig: signConsentBytes(secretKey, cloudConsentCanonical(record)) };
 }
 
@@ -84,6 +86,7 @@ export function checkCloudConsent({ record, ownerPub, agentRef, choice, provider
   if (record.provider !== provider) return { ok: false, reason: 'consent_for_another_provider' };
   if (record.account !== account) return { ok: false, reason: 'consent_for_another_account' };
   if (record.exposure !== exposure) return { ok: false, reason: 'consent_for_another_exposure' };
+  if (exposure === 'public-network' && record.no_takedown_ack !== true) return { ok: false, reason: 'no_takedown_ack' }; // a public pin cannot be taken down: the signed yes must say the owner knows it can never be unsaid (thirds v0.2 §3)
   if (record.agent_ref !== agentRef) return { ok: false, reason: 'consent_for_another_agent' };
   if (record.choice !== CLOUD_COPY_CHOICE) return { ok: false, reason: 'consent_not_ciphertext_copy' };
   // owner BY KIND, then the signature: a classical record under the owner bundle is `legacy: true` (refused with acceptLegacy: false); a hybrid record needs BOTH halves (law L26)

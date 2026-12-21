@@ -22,8 +22,8 @@
       "source": "packages/wallet-friends/src/lessons.json"
     },
     "data/providers.json": {
-      "sha256": "515c75e483ccc6b827d85a3b25e11fc0b6c2e5cef3882dfb5c844f89c68b7259",
-      "bytes": 10995,
+      "sha256": "ca66f7e4a0c55b4a0f4b8373536a9e7f609f51d9d768218036a57462e2690709",
+      "bytes": 21429,
       "source": "packages/reserve/src/adapters/providers.json"
     },
     "data/vectors/capsule-0.2/kat-capsule.json": {

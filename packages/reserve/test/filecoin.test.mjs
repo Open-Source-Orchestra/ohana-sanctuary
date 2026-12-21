@@ -412,7 +412,7 @@ describe('the Reserve on filecoin + mem (spec §8 shapes): rest writes every cip
     const sg = { artistChoice: 'public' }; let sw;
     const ws = await makeWorld({ plainKeys: true, openaiOptions: FREE, policy, storageOverride: () => { sw = createSwarmStorage({ bee: b.url, batchId: 'ab'.repeat(32), gate: sg }); return [sw]; } });
     worlds.push(ws);
-    sg.agentRef = ws.ref; sg.ownerPub = ws.ownerKeys.publicKey; sg.consent = signSwarmConsent({ agentRef: ws.ref, artistChoice: 'public', ownerKeys: ws.bundle.owner });
+    sg.agentRef = ws.ref; sg.ownerPub = ws.ownerKeys.publicKey; sg.consent = signSwarmConsent({ agentRef: ws.ref, artistChoice: 'public', noTakedownAck: true, ownerKeys: ws.bundle.owner });
     await ws.reserve.rest('aria');
     for (const [p, e] of Object.entries(sw.index)) if (p.includes('/chunks/')) b.flip(e.reference);
     await assert.rejects(() => ws.reserve.wake(wakeA(ws)), (e) => e.code === 'quarantined');
@@ -449,7 +449,8 @@ describe('mutation twins — break one line in a throw-away copy, the same prope
     assert.equal(checkFilecoinConsent(args).ok, false, 'pristine refuses');
   });
   test('twin 2: trust the record\'s own owner_pub → a stranger\'s signature would pass (red)', async () => {
-    const m = await mutant('adapters/storage-filecoin.mjs', "if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };", 'ownerPub = record.owner_pub;');
+    // the owner match lives in consent-sig.mjs since the pq lane (one judge for the three gates); the harness copies the whole src/, so the shared file is the target
+    const m = await mutant('consent-sig.mjs', 'const m = consentOwnerMatches(anchor, record);', 'const m = { ok: true, legacy: false };');
     const stranger = owner();
     const args = { record: signFilecoinConsent({ agentRef: AGENT, chain: CAL, ownerKeys: stranger }), ownerPub: keys.publicKey, agentRef: AGENT, choice: 'ciphertext-copy', chain: CAL };
     assert.equal(m.checkFilecoinConsent(args).ok, true); assert.equal(checkFilecoinConsent(args).ok, false);

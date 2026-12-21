@@ -38,10 +38,12 @@ export function consentCanonical(record) {
 }
 
 /** The owner signs consent for ONE agent's public copy (in the owner's process — the only place the owner key lives). */
-export function signConsent({ agentRef, artistChoice, ownerKeys, now = () => new Date().toISOString() }) {
+export function signConsent({ agentRef, artistChoice, noTakedownAck, ownerKeys, now = () => new Date().toISOString() }) {
   if (!ownerKeys || typeof ownerKeys.publicKey !== 'string') throw new ReserveError('bad_keys', 'signConsent needs the owner key bundle');
+  if (noTakedownAck !== undefined && noTakedownAck !== true) throw new ReserveError('bad_keys', 'signConsent: noTakedownAck is either left out or exactly true (the owner answered "yes, this can never be unsaid")');
   const { secretKey, fields } = consentSignerFields(ownerKeys); // owner_pub (+ sig_alg, owner_keys for a hybrid, post-quantum owner)
-  const record = { consent: CONSENT_SPEC, scope: CONSENT_SCOPE, agent_ref: String(agentRef), artist_choice: String(artistChoice), ...fields, ts: now() };
+  // PUBLIC MEANS NO TAKEDOWN (thirds v0.2 §3, 21 Dec 2026): a public yes carries the owner's own acknowledgement that a public pin can never be unsaid, signed with the rest; the gate refuses a public record without it
+  const record = { consent: CONSENT_SPEC, scope: CONSENT_SCOPE, agent_ref: String(agentRef), artist_choice: String(artistChoice), ...(noTakedownAck === true ? { no_takedown_ack: true } : {}), ...fields, ts: now() };
   return { ...record, sig: signConsentBytes(secretKey, consentCanonical(record)) };
 }
 
@@ -59,6 +61,7 @@ export function checkConsent({ record, ownerPub, agentRef, artistChoice, acceptL
   if (record.consent !== CONSENT_SPEC || record.scope !== CONSENT_SCOPE) return { ok: false, reason: 'consent_record_malformed' };
   if (record.agent_ref !== agentRef) return { ok: false, reason: 'consent_for_another_agent' };
   if (record.artist_choice !== 'public') return { ok: false, reason: 'consent_not_public' };
+  if (record.no_takedown_ack !== true) return { ok: false, reason: 'no_takedown_ack' }; // a public pin cannot be taken down: the signed yes must say the owner knows a public pin can never be unsaid (thirds v0.2 §3)
   return judgeConsentOwnerAndSignature(record, ownerPub, consentCanonical(record), { acceptLegacy });
 }
 

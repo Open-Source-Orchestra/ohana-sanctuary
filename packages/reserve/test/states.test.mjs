@@ -13,9 +13,11 @@ const SPEC_EDGES = [
   ...['active', 'preparing_rest', 'verifying', 'resting', 'waking', 'cold'].map((s) => [s, 'quarantined']),
 ];
 const ADDITIONS = [['preparing_rest', 'active'], ['waking', 'resting'], ['waking', 'cold'], ['active', 'waking']];
+// memory in thirds v0.2 (21 Dec 2026): forgetting by key destruction — resting|cold → forgetting (3-of-3 signed, cooling) → forgotten (terminal) | back to resting|cold (any holder cancels)
+const FORGET_EDGES = [['resting', 'forgetting'], ['cold', 'forgetting'], ['forgetting', 'resting'], ['forgetting', 'cold'], ['forgetting', 'forgotten']];
 
 test('the transition table is exactly the spec diagram plus the documented additions — nothing else is allowed', () => {
-  const allowed = new Set([...SPEC_EDGES, ...ADDITIONS].map(([a, b]) => `${a}>${b}`));
+  const allowed = new Set([...SPEC_EDGES, ...ADDITIONS, ...FORGET_EDGES].map(([a, b]) => `${a}>${b}`));
   for (const from of STATES) for (const to of STATES) {
     assert.equal(canTransition(from, to), allowed.has(`${from}>${to}`), `${from} → ${to}`);
   }
@@ -27,6 +29,8 @@ test('an illegal transition throws illegal_transition; retired is terminal', () 
   assert.throws(() => assertTransition('active', 'not-a-state'), { code: 'illegal_transition' });
   assert.deepEqual(TRANSITIONS.retired, []);
   for (const s of STATES) assert.equal(canTransition('retired', s), false);
+  assert.deepEqual(TRANSITIONS.forgotten, [], 'forgotten is terminal too: no wake, no rest, no clear');
+  for (const s of STATES) assert.equal(canTransition('forgotten', s), false);
   assert.equal(canTransition('retired', 'quarantined'), false);
 });
 
@@ -39,6 +43,7 @@ test('a rest never skips the drill: active can only reach resting through prepar
 test('public labels are the honest words of the spec table', () => {
   assert.deepEqual({ ...PUBLIC_LABEL }, {
     active: 'awake', preparing_rest: 'going to rest', verifying: 'going to rest', resting: 'resting', waking: 'waking', cold: 'asleep (cold)', retired: 'retired', quarantined: 'paused for care',
+    forgetting: 'being forgotten (cooling)', forgotten: 'forgotten',
   });
   for (const s of STATES) assert.ok(BEACON_WORD[s], `beacon word for ${s}`);
   assert.equal(BEACON_WORD.active, 'awake');

@@ -10,7 +10,8 @@
 //                                                                     re-scanned (capsule-core's secret scanner + the family shield's hashed words);
 //                                                                     ANY finding refuses the whole bundle (exit 3, file:line, never the text).
 //                                                                     It prints the file list, the count and the bytes, and writes FILE.tar.manifest.json.
-//   consent  --bundle FILE.tar | --capsule DIR  --network swarm|filecoin [--chain calibration|mainnet]  --owner-key-file F  --out F
+//   consent  --bundle FILE.tar | --capsule DIR  --network swarm|filecoin [--chain calibration|mainnet] [--i-know-no-takedown]  --owner-key-file F  --out F
+//                                                                     (--capsule on swarm is a PUBLIC pin that can never be unsaid: --i-know-no-takedown is required and the record carries no_takedown_ack)
 //                                                                     the OWNER signs one record (Ed25519): for a bundle it binds the tar's sha-256 AND
 //                                                                     the sha-256 of its file list (re-derived from the tar, printed before signing);
 //                                                                     for a capsule it names the agent. For filecoin --chain is required and bound
@@ -561,7 +562,7 @@ export async function main(argv, { env = process.env, load = loadSdk, fetchImpl 
     capsule: { type: 'string' }, bundle: { type: 'string' }, dir: { type: 'string' }, out: { type: 'string' }, network: { type: 'string' }, chain: { type: 'string' },
     'owner-key-file': { type: 'string' }, 'owner-pub-file': { type: 'string' }, 'consent-file': { type: 'string' }, bee: { type: 'string' }, gateway: { type: 'string' },
     'batch-file': { type: 'string' }, 'index-out': { type: 'string' }, 'confirm-timeout-s': { type: 'string' }, json: { type: 'boolean' },
-    'i-mean-mainnet': { type: 'boolean' }, copies: { type: 'string' }, 'min-copies': { type: 'string' }, 'check-only': { type: 'boolean' }, index: { type: 'string' } }, strict: true });
+    'i-mean-mainnet': { type: 'boolean' }, 'i-know-no-takedown': { type: 'boolean' }, copies: { type: 'string' }, 'min-copies': { type: 'string' }, 'check-only': { type: 'boolean' }, index: { type: 'string' } }, strict: true });
   const say = (o) => out((v.json ? JSON.stringify(o) : Object.entries(o).map(([k, x]) => `${k}: ${typeof x === 'object' ? JSON.stringify(x) : x}`).join('\n')) + '\n');
   const listFiles = (files) => { if (!v.json) for (const f of files) out(`  ${String(f.bytes).padStart(9)} B  ${f.path}\n`); };
   if (cmd === 'plan') {
@@ -597,7 +598,12 @@ export async function main(argv, { env = process.env, load = loadSdk, fetchImpl 
       if (v.network === 'filecoin') {
         out(`you are signing: a CIPHERTEXT copy of capsule ${c.header.capsule_id} (agent ${c.header.agent_ref}, ${c.rels.length} objects, ${c.bytes} B) may live on ${where} — anyone may copy the ciphertext; it opens only with the recipients' keys; it cannot be taken back\n`);
         rec = signFilecoinConsent({ agentRef: c.header.agent_ref, chain: v.chain, ownerKeys });
-      } else rec = signConsent({ agentRef: c.header.agent_ref, artistChoice: 'public', ownerKeys });
+      } else {
+        // PUBLIC MEANS NO TAKEDOWN (thirds v0.2 §3): a Swarm copy can never be unsaid — the human says so in the command, and the record carries it signed
+        if (v['i-know-no-takedown'] !== true) throw new Usage('a PUBLIC Swarm copy can never be unsaid: add --i-know-no-takedown to say you know, or do not sign');
+        out(`you are signing: a PUBLIC copy of capsule ${c.header.capsule_id} (agent ${c.header.agent_ref}, ${c.rels.length} objects, ${c.bytes} B) on ${where} — anyone may read the ciphertext; it can never be taken back\n`);
+        rec = signConsent({ agentRef: c.header.agent_ref, artistChoice: 'public', noTakedownAck: true, ownerKeys });
+      }
     } else throw new Usage('consent needs --bundle or --capsule');
     await writeFile(v.out, JSON.stringify(rec, null, 1) + '\n', { mode: 0o644 });
     return say({ consent: v.out, owner_pub: ownerKeys.publicKey, scope: rec.scope, ...(rec.chain ? { chain: rec.chain } : {}) });

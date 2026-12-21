@@ -296,7 +296,7 @@ describe('fetch: the keyless read-back a judge can run (no SDK, no key — plain
     const x = await agent(); const network = new Map(); const BATCH = 'cd'.repeat(32);
     const up = await startFakeBee({ batches: [BATCH], network }); const gw = await startFakeBee({ batches: [], network });
     try {
-      const consent = signConsent({ agentRef: x.a.agent_ref, artistChoice: 'public', ownerKeys: ownerKeys(x.a.owner) });
+      const consent = signConsent({ agentRef: x.a.agent_ref, artistChoice: 'public', noTakedownAck: true, ownerKeys: ownerKeys(x.a.owner) });
       const out = await capsuleToSwarm({ dir: x.a.dir, bee: up.url, gateway: gw.url, batch: BATCH, consent, ownerPub: x.a.ownerPub, confirm: FAST });
       assert.equal(out.objects, x.a.objects); assert.equal(out.proofs, x.a.objects); assert.equal(out.verified_from, gw.url);
     } finally { await up.close(); await gw.close(); }

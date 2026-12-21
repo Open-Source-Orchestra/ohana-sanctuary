@@ -102,7 +102,8 @@ test('the demo renders: three tiles with data-third/data-state and a tap label, 
   const tree = renderDemo({ state, anchor: true, verdict: demoVerdict({ state, anchor: true }, H, verdictOf) }, { h });
   const tiles = all(tree, cls('third-tile'));
   assert.deepEqual(tiles.map((b) => [b.attrs['data-third'], b.attrs['data-state'], b.attrs.type]), [['home', 'A', 'button'], ['swarm', 'missing', 'button'], ['filecoin', 'B', 'button']]);
-  assert.match(tiles[1].attrs['aria-label'], /^SWARM: no copy — tap to change$/);
+  assert.equal(textOf(tiles[1]), '🐝SWARM no copy — tap to change', 'the name is the content: emoji (aria-hidden) · name · state · a visually hidden hint — no aria-label, so what is read is what is seen (axe label-content-name-mismatch)');
+  assert.equal(tiles[1].attrs['aria-label'], undefined);
   const box = all(tree, tid('thirds-verdict'))[0];
   assert.equal(box.attrs['data-verdict'], 'CANONICAL_ANCHORED_REPAIRING');
   const t = textOf(box);
@@ -135,7 +136,7 @@ test('the provider chips are the rows of providers.json (checked: spec, kind, di
   const chips = all(tree, cls('chip'));
   assert.equal(chips.length, doc.providers.length);
   assert.deepEqual(chips.map((c) => c.attrs['data-kind']), doc.providers.map((p) => p.kind));
-  for (const c of chips) { const t = textOf(c); assert.ok(t.includes(st.label) && t.includes('never run live · your hands'), t); assert.ok(['private-cloud', 'public-network'].includes(c.attrs['data-class'])); }
+  for (const c of chips) { const t = textOf(c); assert.ok(t.includes(st.label) && t.includes('never run live · your hands'), t); assert.ok(['private-cloud', 'public-network', 'network-with-operator', 'mirror-git'].includes(c.attrs['data-class'])); }
   assert.match(textOf(chips[0]), /MinIO · Cloudflare R2 · Backblaze B2/);
   assert.equal(all(tree, tid('providers-skipped')).length, 0);
   // no status row → the honest default, never an invented word
@@ -143,7 +144,7 @@ test('the provider chips are the rows of providers.json (checked: spec, kind, di
   assert.ok(textOf(renderProviders(view, { h })[0]).includes(NO_STATUS));
   // refusals
   assert.match(providersView('{not json').refused, /not JSON/);
-  assert.match(providersView({ spec: 'x', providers: [] }).refused, /not an ohana-cloud-providers\/0\.1 registry/);
+  assert.match(providersView({ spec: 'x', providers: [] }).refused, /not an ohana-cloud-providers\/0\.2 registry/);
   assert.match(textOf(renderProviders(providersView({ spec: 'x' }), { h })[0]), /could not be read/);
   const odd = providersView({ spec: PROVIDERS_SPEC, providers: [doc.providers[0], { kind: 'weird', display: 'X', class: 'magic' }, { kind: 'NO CAPS', display: 'Y', class: 'private-cloud' }] });
   assert.deepEqual([odd.items.length, odd.skipped], [1, 2]);

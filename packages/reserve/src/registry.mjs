@@ -44,6 +44,9 @@ export function validateRegistry(data) {
     if (e.seen !== undefined && !(Array.isArray(e.seen) && e.seen.length <= 400 && e.seen.every((s) => typeof s === 'string' && /^[0-9a-f]{16}:\d{1,16}$/.test(s)))) bad(`${slug}.seen`);
     if (e.spend !== undefined && !(isPlainObject(e.spend) && Array.isArray(e.spend.b) && e.spend.b.length <= 400 && e.spend.b.every((s) => typeof s === 'string' && s.length <= 64))) bad(`${slug}.spend`);
     if (e.receipt_head !== null && e.receipt_head !== undefined && !(isPlainObject(e.receipt_head) && isInt(e.receipt_head.seq, 1) && HEX_RE(64).test(e.receipt_head.id))) bad(`${slug}.receipt_head`);
+    if (e.holders !== undefined && !(isPlainObject(e.holders) && ['agent', 'witness'].every((r) => typeof e.holders[r] === 'string' && e.holders[r].length === 43 && B64U_RE.test(e.holders[r])))) bad(`${slug}.holders`);
+    if (e.shred_key !== undefined && !(isPlainObject(e.shred_key) && (e.shred_key.kid === null || typeof e.shred_key.kid === 'string'))) bad(`${slug}.shred_key`);
+    if (e.forget !== undefined && !(isPlainObject(e.forget) && isIsoSecond(e.forget.cooling_until) && typeof e.forget.request_id === 'string' && ['resting', 'cold'].includes(e.forget.from))) bad(`${slug}.forget`);
   }
   return data;
 }

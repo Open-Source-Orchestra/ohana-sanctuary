@@ -149,7 +149,7 @@ describe('to Swarm (fakes): success needs stewardship AND an independent node se
     const { up, gw } = await swarmPair();
     await assert.rejects(capsuleToSwarm({ dir, bee: up.url, gateway: gw.url, batch: BATCH, consent: null, ownerPub: k.publicKey, confirm: FAST }), /consent/);
     assert.equal(up.requests.length, 0);
-    const consent = signConsent({ agentRef: header.agent_ref, artistChoice: 'public', ownerKeys: k });
+    const consent = signConsent({ agentRef: header.agent_ref, artistChoice: 'public', noTakedownAck: true, ownerKeys: k });
     const out = await capsuleToSwarm({ dir, bee: up.url, gateway: gw.url, batch: BATCH, consent, ownerPub: k.publicKey, confirm: FAST });
     assert.equal(out.objects, files.length); assert.equal(out.proofs, files.length); assert.equal(out.verified_from, gw.url);
     assert.ok(up.requests.filter((r) => r.method === 'POST').every((r) => r.headers['swarm-deferred-upload'] === 'false'));

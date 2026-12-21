@@ -185,7 +185,7 @@ describe('contracts with the real tools', () => {
       recipients: [{ kid: 'rec-1', type: 'x25519', publicKey: rec.publicKey }], policy: { allow: ['memory/**'], deny: [] } });
     const dir = c.dir ?? join(outDir, c.capsule_id ?? c.capsuleId);
     const header = JSON.parse(readFileSync(join(dir, 'capsule.json'), 'utf8'));
-    const outC = await capsuleToSwarm({ dir, bee: up.url, gateway: gw.url, batch: BATCH, consent: signConsent({ agentRef: header.agent_ref, artistChoice: 'public', ownerKeys: k }), ownerPub: k.publicKey, confirm: FAST });
+    const outC = await capsuleToSwarm({ dir, bee: up.url, gateway: gw.url, batch: BATCH, consent: signConsent({ agentRef: header.agent_ref, artistChoice: 'public', noTakedownAck: true, ownerKeys: k }), ownerPub: k.publicKey, confirm: FAST });
     const idxC = { written_at: new Date().toISOString(), network: 'swarm', ...outC };
     assert.throws(() => copyFromIndex(file('c.json', idxC), 'swarm', { capsuleLayer: 'synthetic' }), /verified_from .* is not a public https node/);
     const eC = copyFromIndex(file('c.json', { ...idxC, verified_from: GATEWAY }), 'swarm', { capsuleLayer: 'synthetic' }).entry;

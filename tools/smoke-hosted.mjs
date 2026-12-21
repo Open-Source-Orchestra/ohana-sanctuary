@@ -23,8 +23,9 @@ const flag = (n) => argv.includes(n);
 const url = (argv.find((a) => !a.startsWith('--')) || '').replace(/\/?$/, '/');
 const shotDir = process.env.SMOKE_SHOTS || '';
 const HOSTED = /^https:\/\/[a-z0-9.-]+\.taur\.link\/$/;
+const LIVE_DOORS = ['https://myagentohana.com/sanctuary/'];   // the real doors this kit's preview is deployed to (sysadmin, 9 Dec 2026): the same checks, after the push, on the real host
 const LOOPBACK = /^http:\/\/127\.0\.0\.1:\d+(?:\/[a-z0-9._-]+)*\/$/;
-if (!(HOSTED.test(url) || (flag('--loopback') && LOOPBACK.test(url)))) { console.error('usage: smoke-hosted.mjs https://<slug>-<tag>-<route>.taur.link/   |   smoke-hosted.mjs --loopback http://127.0.0.1:<port>/<prefix>/'); process.exit(2); }
+if (!(HOSTED.test(url) || LIVE_DOORS.includes(url) || (flag('--loopback') && LOOPBACK.test(url)))) { console.error('usage: smoke-hosted.mjs https://<slug>-<tag>-<route>.taur.link/   |   smoke-hosted.mjs https://myagentohana.com/sanctuary/   |   smoke-hosted.mjs --loopback http://127.0.0.1:<port>/<prefix>/'); process.exit(2); }
 const { chromium } = createRequire('/usr/lib/node_modules/x.js')('playwright');
 const origin = new URL(url).origin;           // the host: nothing may be requested from anywhere else
 const base = new URL(url).pathname;           // "/" or "/sanctuary/": the frame tag, dataset and door links must carry it
@@ -108,14 +109,14 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
     rec(`${vp}: capsule-web ran the byte-exact vectors in the browser, none failed`, conf.fails === 0 && /\d/.test(conf.sum), JSON.stringify(conf));
     // memory in thirds: the shelves answer through the REAL verdictOf (3/3 → 2/3 repairing → disputed → anchored → lost), every vector agrees, the chips are drawn
     await page.waitForFunction(() => window.__osk.thirds && document.querySelector('#thirds-demo [data-testid="thirds-verdict"]') && document.querySelectorAll('#thirds-providers .chip').length > 0, null, { timeout: 15000 });
-    const th = await page.evaluate(() => {
+    const thirds = await page.evaluate(() => {
       const t = window.__osk.thirds; const word = () => document.querySelector('#thirds-demo [data-testid="thirds-verdict"]').getAttribute('data-verdict');
       const seq = [word()]; t.set('filecoin', 'B'); seq.push(word()); t.set('swarm', 'missing'); seq.push(word()); t.anchor(true); seq.push(word()); t.set('home', 'missing'); seq.push(word());
       t.set('home', 'A'); t.set('swarm', 'A'); t.set('filecoin', 'A'); t.anchor(false); seq.push(word());
       return { seq, replay: t.replay, chips: document.querySelectorAll('#thirds-providers .chip').length, sum: document.querySelector('#thirds-replay [data-testid="replay-sum"]').textContent.trim(), honest: document.querySelector('#thirds-honest').textContent.trim().slice(0, 160) };
     });
     rec(`${vp}: memory in thirds — the shelves answer through the real verdictOf (3/3 → 2/3 repairing → disputed → anchored → lost), every vector agrees, the provider chips are drawn`,
-      th.seq.join(' ') === 'CANONICAL_3 CANONICAL_2_REPAIRING DISPUTED CANONICAL_ANCHORED_REPAIRING LOST CANONICAL_3' && th.replay.total > 0 && th.replay.pass === th.replay.total && th.chips > 0 && /^\d+ of \d+ vectors agree/.test(th.sum) && /pass/.test(th.honest), JSON.stringify(th).slice(0, 400));
+      thirds.seq.join(' ') === 'CANONICAL_3 CANONICAL_2_REPAIRING DISPUTED CANONICAL_ANCHORED_REPAIRING LOST CANONICAL_3' && thirds.replay.total > 0 && thirds.replay.pass === thirds.replay.total && thirds.chips > 0 && /^\d+ of \d+ vectors agree/.test(thirds.sum) && /pass/.test(thirds.honest), JSON.stringify(thirds).slice(0, 400));
     // the gift card in demo mode opens
     await page.locator('#rail-open').click();
     await page.waitForFunction(() => { const h = document.querySelector('[data-ogr-host]'); const c = h && h.shadowRoot && h.shadowRoot.querySelector('.card'); return c && c.getAttribute('data-state') === 'intro' && /Demo — no real funds/.test(c.innerText); }, null, { timeout: 20000 });

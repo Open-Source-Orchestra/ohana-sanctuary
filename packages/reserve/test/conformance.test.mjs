@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // Spec §8 — "every runtime/storage adapter must pass": the SAME suite runs against three runtime adapters (local brain · openai-compatible against a
-// mock server · taurus against a fake Taurus agent API) and five storage adapters (filesystem · in-memory · filecoin against a fake Synapse client, behind its
-// owner-signed consent gate, beside an in-memory copy · thirds: the memory-in-thirds composite over home ×2 + swarm + filecoin in-memory thirds, law L25 · s3 — the
+// mock server · taurus against a fake Taurus agent API) and six storage adapters (filesystem · in-memory · filecoin against a fake Synapse client, behind its
+// owner-signed consent gate, beside an in-memory copy · thirds: the memory-in-thirds composite over home ×2 + swarm + filecoin in-memory thirds (the 0.1 legacy roles), law L25 ·
+// triangle: the 0.2 roles — three in-memory SIDES (swarm · filecoin · third) that vote and two in-memory MIRRORS that never do · s3 — the
 // object storage adapter on the s3 driver against a fake S3 that verifies SigV4, behind the cloud consent gate, beside an in-memory copy). Law L13: any model, any
 // server. (Restart safety is in crash.test.mjs.)
 // The `thirds` column proves ONE thing: a thirds adapter whose thirds AGREE behaves like any single adapter under the Reserve — the damage helpers below hurt every
@@ -39,6 +40,7 @@ async function build(rtKind, stKind, extra = {}) {
   const storageOverride = stKind === 'mem' ? () => [createCountingStorage(createMemStorage({ id: 'mem-copy-alpha-7f3' })), createMemStorage({ id: 'mem-copy-beta-9c1' })]
     : stKind === 'filecoin' ? () => [createCountingStorage(createFilecoinStorage({ client: synapse.client, gate })), createMemStorage({ id: 'mem-beside-filecoin-2c4' })]
       : stKind === 'thirds' ? () => [createCountingStorage(createThirdsStorage({ thirds: { home: [createMemStorage({ id: 'thirds-home-pg-1' }), createMemStorage({ id: 'thirds-home-pg-2' })], swarm: createMemStorage({ id: 'thirds-swarm' }), filecoin: createMemStorage({ id: 'thirds-filecoin' }) } })), createMemStorage({ id: 'mem-beside-thirds-5e1' })]
+      : stKind === 'triangle' ? () => [createCountingStorage(createThirdsStorage({ triangle: { swarm: createMemStorage({ id: 'tri-swarm' }), filecoin: createMemStorage({ id: 'tri-filecoin' }), third: createMemStorage({ id: 'tri-storj' }) }, mirrors: [createMemStorage({ id: 'tri-disk', name: 'disk' }), createMemStorage({ id: 'tri-drive', name: 'drive' })] })), createMemStorage({ id: 'mem-beside-triangle-7a2' })]
         : stKind === 's3' ? () => { s3driver = createS3Driver({ endpoint: s3.url, bucket: s3.bucket, region: s3.region, credentials: S3_KEY }); return [createCountingStorage(createObjectStorage({ driver: s3driver, gate })), createMemStorage({ id: 'mem-beside-s3-5e8' })]; }
           : (s) => [createCountingStorage(s[0]), s[1]];
   const w = await makeWorld({ plainKeys: true, openai: rtKind === 'openai', openaiOptions: FREE, taurus: rtKind === 'taurus', taurusOptions: FREE_TAURUS, storageOverride, ...extra, agent: { runtime: rtKind, ...(extra.agent ?? {}) } });
@@ -53,7 +55,7 @@ const headBase = (w) => { const e = w.reserve.get('aria'); return objectBase(e.a
 // storage-agnostic damage helpers (work on the files of a copy, whatever the adapter: fs files, mem entries, or the pieces a fake Filecoin service holds)
 async function chunkPaths(w, i) { const base = headBase(w); return (await w.storage[i].list(base)).filter((p) => p.includes('/chunks/')); }
 const innerOf = (w, i) => w.storage[i].inner ?? w.storage[i];
-const thirdsMembers = (inner) => inner._thirds.flatMap((t) => t.members);
+const thirdsMembers = (inner) => [...inner._thirds.flatMap((t) => t.members), ...(inner._mirrors ?? [])]; // every side member AND every mirror: the damage helpers hurt every copy identically
 async function flipChunks(w, i) {
   for (const p of await chunkPaths(w, i)) {
     const inner = innerOf(w, i);
@@ -80,7 +82,7 @@ const lastSystem = (w) => (w.kind.rtKind === 'taurus' ? w.fake.requests.at(-1).b
 const remoteCalls = (w) => (w.kind.rtKind === 'taurus' ? w.fake : w.mock).requests.length;
 
 for (const rtKind of ['local', 'openai', 'taurus']) {
-  for (const stKind of ['fs', 'mem', 'filecoin', 'thirds', 's3']) {
+  for (const stKind of ['fs', 'mem', 'filecoin', 'thirds', 'triangle', 's3']) {
     describe(`conformance · runtime=${rtKind} · storage=${stKind}`, () => {
       test('rest → wake round trip at core, project and full: the right files come back and the agent can show it', async () => {
         const w = await build(rtKind, stKind);

@@ -45,7 +45,7 @@ function memDriver({ kind = 'memcloud', exposure = 'private-cloud', maxBytes = 1
   return d;
 }
 function gateFor(keys, driver, { agentRef = AGENT, choice = 'ciphertext-copy', consent, artistChoice } = {}) {
-  return { agentRef, choice, artistChoice, ownerPub: keys.publicKey, consent: consent === undefined ? signCloudConsent({ agentRef, provider: driver.kind, account: driver.place(), exposure: driver.exposure, ownerKeys: keys }) : consent };
+  return { agentRef, choice, artistChoice, ownerPub: keys.publicKey, consent: consent === undefined ? signCloudConsent({ agentRef, provider: driver.kind, account: driver.place(), exposure: driver.exposure, ...(driver.exposure === 'public-network' ? { noTakedownAck: true } : {}), ownerKeys: keys }) : consent };
 }
 const P = (rest = '') => `capsules/${AGENT}/1-cap/${rest}`;
 
@@ -90,7 +90,7 @@ describe('the consent gate ohana-cloud-consent/0.1 — the one way through, ever
   });
   test('on a public-network provider (a public pin) the agent\'s artist_choice must be exactly public — the swarm rule, because a public copy cannot be taken down', () => {
     const keys = owner();
-    const good = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: 'gnosis/ns', exposure: 'public-network', ownerKeys: keys });
+    const good = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: 'gnosis/ns', exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
     const ok = (over = {}) => checkCloudConsent({ record: good, ownerPub: keys.publicKey, agentRef: AGENT, choice: 'ciphertext-copy', provider: 'fileverse', account: 'gnosis/ns', exposure: 'public-network', artistChoice: 'public', ...over });
     assert.equal(ok().ok, true);
     assert.equal(ok({ artistChoice: 'private' }).reason, 'artist_choice_not_public');
@@ -224,7 +224,7 @@ describe('the adapter on a mem driver — the shared rules', () => {
     let e = await rejectsCode(st.put(P('chunks/a.chunk'), Buffer.from('x')), 'consent_required'); assert.match(e.message, /artist_choice_not_public/);
     gate.artistChoice = 'public'; gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'pubpin', account: 'acct-1', exposure: 'private-cloud', ownerKeys: keys });
     e = await rejectsCode(st.put(P('chunks/a.chunk'), Buffer.from('x')), 'consent_required'); assert.match(e.message, /consent_for_another_exposure/);
-    gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'pubpin', account: 'acct-1', exposure: 'public-network', ownerKeys: keys });
+    gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'pubpin', account: 'acct-1', exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
     assert.equal((await st.put(P('chunks/a.chunk'), Buffer.from('x'))).ref, 'obj-1');
     assert.equal(st.describe().exposure, 'public-network');
   });
@@ -316,7 +316,7 @@ describe('the Reserve on a cloud copy + mem (spec §8 shapes): rest writes every
     let st;
     const w = await makeWorld({ plainKeys: true, openaiOptions: FREE, ...extra, storageOverride: () => { st = createCountingStorage(createObjectStorage({ driver, gate }), { name: 'counting:cloud' }); return extra.alone ? [st] : [st, createMemStorage({ id: 'mem-beside-cloud' })]; } });
     worlds.push(w); w.st = st;
-    gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signCloudConsent({ agentRef: w.ref, provider: driver.kind, account: driver.place(), exposure: driver.exposure, ownerKeys: w.bundle.owner });
+    gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signCloudConsent({ agentRef: w.ref, provider: driver.kind, account: driver.place(), exposure: driver.exposure, ...(driver.exposure === 'public-network' ? { noTakedownAck: true } : {}), ownerKeys: w.bundle.owner });
     return w;
   }
   test('with consent: every object of the capsule is at the driver, each with the CID of what the driver holds; a wake restores from the cloud copy alone; the receipt names an opaque uri; the chain verifies', async () => {
@@ -384,7 +384,8 @@ describe('mutation twins — break one line in a throw-away copy, the same prope
     assert.equal(checkCloudConsent({ ...base, record: rec(), choice: 'private' }).ok, false);
   });
   test('twin 2: trust the record\'s own owner_pub → a stranger\'s signature would pass (red)', async () => {
-    const m = await mutant('adapters/storage-object.mjs', "if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };", 'ownerPub = record.owner_pub;');
+    // the owner match lives in consent-sig.mjs since the pq lane (one judge for the three gates); the harness copies the whole src/, so the shared file is the target
+    const m = await mutant('consent-sig.mjs', 'const m = consentOwnerMatches(anchor, record);', 'const m = { ok: true, legacy: false };');
     const stranger = owner();
     const forged = signCloudConsent({ agentRef: AGENT, provider: 'memcloud', account: 'acct-1', ownerKeys: stranger });
     assert.equal(m.checkCloudConsent({ ...base, record: forged }).ok, true, 'mutant lets it through');
@@ -397,7 +398,7 @@ describe('mutation twins — break one line in a throw-away copy, the same prope
   });
   test('twin 4: drop the public-network rule → a private agent would be pinned publicly (red)', async () => {
     const m = await mutant('adapters/storage-object.mjs', "if (exposure === 'public-network' && artistChoice !== 'public') return { ok: false, reason: 'artist_choice_not_public' };", '');
-    const pub = rec({ exposure: 'public-network' });
+    const pub = rec({ exposure: 'public-network', noTakedownAck: true });
     assert.equal(m.checkCloudConsent({ ...base, record: pub, exposure: 'public-network', artistChoice: 'private' }).ok, true, 'mutant lets it through');
     assert.equal(checkCloudConsent({ ...base, record: pub, exposure: 'public-network', artistChoice: 'private' }).reason, 'artist_choice_not_public');
   });

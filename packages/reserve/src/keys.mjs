@@ -11,7 +11,7 @@
 // generate the two post-quantum halves BESIDE the existing Ed25519/X25519 keys, so the new bundle's classical half IS the old key and old
 // capsules verify under the new anchor (`legacy: true`), then re-seal (rest) each agent once. Rotation of a half = a new bundle = re-seal.
 import { constants as C } from 'node:fs';
-import { mkdir, open, readFile, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes, KeyObject } from 'node:crypto';
 import { inspect } from 'node:util';
@@ -33,6 +33,10 @@ export const KEY_FILES = Object.freeze({
 export const CLASSICAL_FILES = Object.freeze([KEY_FILES.owner, KEY_FILES.ownerPub, KEY_FILES.recovery, KEY_FILES.recoveryPub, KEY_FILES.ref]);
 export const PQ_FILES = Object.freeze([KEY_FILES.ownerMldsa, KEY_FILES.ownerMldsaPub, KEY_FILES.recoveryMlkem, KEY_FILES.recoveryMlkemPub]);
 export const keysDir = (dir) => join(dir, 'sanctuary', 'keys');
+/** per-agent SHRED keys (memory in thirds v0.2, spec/thirds-0.2.md §3): <dir>/sanctuary/keys/agents/<slug>.x25519.pkcs8 — the ONE recipient a forgettable agent's capsules are wrapped for */
+export const agentKeysDir = (dir) => join(keysDir(dir), 'agents');
+export const SHRED_KID = 'agent-shred-1';
+const shredPath = (dir, slug) => join(agentKeysDir(dir), `${slug}.x25519.pkcs8`);
 
 const isEd = (k) => k instanceof KeyObject && k.asymmetricKeyType === 'ed25519';
 const isX = (k) => k instanceof KeyObject && k.asymmetricKeyType === 'x25519';
@@ -111,23 +115,28 @@ export class OwnerKeys {
   secretStrings() {
     const s = [];
     if (this.#passphrase) s.push(this.#passphrase);
-    const halves = [];
-    if (this.#secretKey instanceof HybridSigningKey) halves.push(this.#secretKey.ed25519, this.#secretKey.mldsa65);
-    else halves.push(this.#secretKey);
-    if (this.#recovery?.secretKey instanceof HybridRecipientKey) halves.push(this.#recovery.secretKey.x25519, this.#recovery.secretKey.mlkem768);
-    else if (this.#recovery?.secretKey) halves.push(this.#recovery.secretKey);
-    for (const k of halves) {
-      const der = k.export({ format: 'der', type: 'pkcs8' });
-      s.push(b64u.encode(der), der.toString('hex'), b64u.encode(der.subarray(-32)), der.subarray(-32).toString('hex'));
-      // a post-quantum key's SEED (32 or 64 bytes after the 30-byte PKCS#8 head, as OpenSSL 3.5 writes it) is as secret as the whole key; a key loaded from a
-      // priv-only (expanded, seedless) PKCS#8 has none to export — the scrubber must never throw over that (PAʻA PQ-10), the expanded key is already listed above
-      if (k.asymmetricKeyType === 'ml-dsa-65' || k.asymmetricKeyType === 'ml-kem-768') { let seed = null; try { seed = k.export({ format: 'raw-seed' }); } catch { seed = null; } if (seed) s.push(b64u.encode(seed), seed.toString('hex')); }
-    }
+    for (const k of [this.#secretKey, this.#recovery?.secretKey]) if (k) s.push(...keySecretStrings(k));
     return s;
   }
   toJSON() { return { publicKey: this.publicKey, recoveryPublicKey: this.recoveryPublicKey, hasPassphrase: this.hasPassphrase, pq: this.pq, sig_alg: this.sigAlg, ...(this.pq ? { ownerKeys: this.ownerKeys, recoveryKeys: this.recoveryKeys } : {}) }; }
   [inspect.custom]() { return `OwnerKeys { publicKey: '${this.publicKey}', pq: ${this.pq}, secrets: [hidden] }`; }
   toString() { return `OwnerKeys(${this.publicKey})`; }
+}
+
+/**
+ * The forms of one private key that must never appear in a log or an error (the scrubber's list; the shred keys join it when loaded — PAʻA TRI-11): for every half of a
+ * KeyObject, HybridSigningKey or HybridRecipientKey, the PKCS#8 DER and its raw 32-byte tail, base64url and hex — and a post-quantum half's SEED (as secret as the whole
+ * key; a key loaded from a seedless, expanded-only PKCS#8 has none to export, and the scrubber never throws over that: PAʻA PQ-10).
+ */
+export function keySecretStrings(k) {
+  const halves = k instanceof HybridSigningKey ? [k.ed25519, k.mldsa65] : k instanceof HybridRecipientKey ? [k.x25519, k.mlkem768] : [k];
+  const s = [];
+  for (const h of halves) {
+    const der = h.export({ format: 'der', type: 'pkcs8' });
+    s.push(b64u.encode(der), der.toString('hex'), b64u.encode(der.subarray(-32)), der.subarray(-32).toString('hex'));
+    if (h.asymmetricKeyType === 'ml-dsa-65' || h.asymmetricKeyType === 'ml-kem-768') { let seed = null; try { seed = h.export({ format: 'raw-seed' }); } catch { seed = null; } if (seed) s.push(b64u.encode(seed), seed.toString('hex')); }
+  }
+  return s;
 }
 
 /** Accept an OwnerKeys or a plain bundle { publicKey, secretKey, recovery?, passphrase? } (e.g. straight from capsule-core). */
@@ -165,6 +174,68 @@ export async function readPassphraseFile(path) {
   const raw = (await readSecretFile(path)).toString('utf8').replace(/\r?\n$/, '');
   if (raw.length === 0) throw new ReserveError('bad_keys', 'the passphrase file is empty');
   return raw;
+}
+
+/**
+ * FORGETTABLE AGENTS (memory in thirds v0.2): a per-agent "shred key" is the ONLY recipient such an agent's capsules are wrapped for — not the owner's recovery key, not a
+ * passphrase — so destroying this one key is destroying every wrap of every data key of that agent, everywhere: the ciphertext on the public networks becomes noise.
+ * POST-QUANTUM (law L26 i, where the two lanes met on 21 Dec 2026): a HYBRID owner never writes an x25519-only wrap, so under a hybrid vault the shred key is hybrid too —
+ * X25519 + ML-KEM-768, TWO 0600 files (`<slug>.x25519.pkcs8` + `<slug>.mlkem768.pkcs8`), one wrap of type `hybrid-x25519-mlkem768`; a classical owner keeps the one X25519 file.
+ * Forgetting destroys every file of the key. The x25519 file is the key's presence (`hasAgentShredKey`): it is written last and destroyed… together with the other.
+ *   createAgentShredKey(dir, slug, { pq }) → { kid, publicKey, type, mlkem768_pub? }   never overwrites (keys_exist); the directory is made 0700; `pq` defaults to what this Node can do
+ *   loadAgentShredKey(dir, slug)   → X25519 private KeyObject, or a HybridRecipientKey when the ML-KEM half is beside it  refuses a missing file (`no_shred_key`) or a loose mode
+ *   destroyAgentShredKey(dir, slug) → { kid, destroyed: true } overwrites each file with random bytes, syncs, then unlinks it — the ONE deletion verb of this module, allowed
+ *                                   only at the end of a FORGET three key-holders signed and a cooling period let stand (the Reserve's forget flow; law L5's allowlist names it)
+ */
+const shredMlkemPath = (dir, slug) => join(agentKeysDir(dir), `${slug}.mlkem768.pkcs8`);
+const okSlug = (slug) => typeof slug === 'string' && /^[a-z0-9][a-z0-9_-]{0,47}$/.test(slug);
+export async function createAgentShredKey(dir, slug, { pq } = {}) {
+  if (!okSlug(slug)) throw new ReserveError('bad_keys', 'a shred key is made for a valid slug');
+  const hybrid = pq === undefined ? pqAvailable() : pq === true;
+  if (hybrid && !pqAvailable()) throw new ReserveError('pq_unsupported', 'this Node/OpenSSL has no ML-KEM-768: a hybrid owner\'s shred key cannot be made here (Node ≥ 24.7 on OpenSSL ≥ 3.5)');
+  await mkdir(agentKeysDir(dir), { recursive: true, mode: 0o700 });
+  await assertPrivate(agentKeysDir(dir), { dir: true });
+  if (!hybrid) {
+    const k = generateX25519();
+    await writeNew(shredPath(dir, slug), k.exportSecretPkcs8());
+    return { kid: SHRED_KID, publicKey: k.publicKey, type: 'x25519' };
+  }
+  const k = generateHybridRecipient();
+  const pkcs8 = k.exportSecretPkcs8();
+  await writeNew(shredMlkemPath(dir, slug), pkcs8.mlkem768);
+  await writeNew(shredPath(dir, slug), pkcs8.x25519); // the presence file, written last: a crash between the two leaves no "present" key with a missing half
+  return { kid: SHRED_KID, publicKey: k.keys.x25519_pub, type: HYBRID_WRAP_TYPE, mlkem768_pub: k.keys.mlkem768_pub };
+}
+export async function loadAgentShredKey(dir, slug) {
+  if (!okSlug(slug)) throw new ReserveError('bad_keys', 'a shred key is loaded for a valid slug');
+  // the honest word FIRST (PAʻA TRI-4): a missing file is `no_shred_key`, never the generic `key_missing` assertPrivate would say on the way to reading it
+  const gone = () => new ReserveError('no_shred_key', 'this agent\'s shred key is gone: its capsules cannot be opened by anyone (forgotten, or never made)');
+  if (!(await hasAgentShredKey(dir, slug))) throw gone();
+  let raw;
+  try { raw = await readSecretFile(shredPath(dir, slug)); } catch (e) { if (e?.code === 'ENOENT' || e?.code === 'key_missing') throw gone(); throw e; }
+  const x = loadX25519SecretKey(raw);
+  let hasMl = false;
+  try { await stat(shredMlkemPath(dir, slug)); hasMl = true; } catch (e) { if (e?.code !== 'ENOENT') throw e; }
+  if (!hasMl) return x;
+  let mlRaw;
+  try { mlRaw = await readSecretFile(shredMlkemPath(dir, slug)); } catch (e) { if (e?.code === 'ENOENT' || e?.code === 'key_missing') throw gone(); throw e; }
+  return loadHybridRecipientKey({ x25519: x.export({ format: 'der', type: 'pkcs8' }), mlkem768: mlRaw });
+}
+export async function hasAgentShredKey(dir, slug) {
+  try { await stat(shredPath(dir, slug)); return true; } catch (e) { if (e?.code === 'ENOENT') return false; throw e; }
+}
+export async function destroyAgentShredKey(dir, slug) {
+  if (!okSlug(slug)) throw new ReserveError('bad_keys', 'a shred key is destroyed for a valid slug');
+  const paths = [shredPath(dir, slug)];
+  try { await stat(shredMlkemPath(dir, slug)); paths.push(shredMlkemPath(dir, slug)); } catch (e) { if (e?.code !== 'ENOENT') throw e; }
+  for (const p of paths.reverse()) { // the ML-KEM half first, the presence file last: a crash in between never leaves a "present" key whose other half is already gone… and openable
+    await assertPrivate(p);
+    const st = await stat(p);
+    const fh = await open(p, C.O_WRONLY);
+    try { await fh.write(randomBytes(Math.max(st.size, 64)), 0, Math.max(st.size, 64), 0); await fh.sync(); } finally { await fh.close(); }
+    await unlink(p);
+  }
+  return { kid: SHRED_KID, destroyed: true };
 }
 
 async function presentFiles(kd) {

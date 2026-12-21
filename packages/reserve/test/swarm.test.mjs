@@ -28,7 +28,7 @@ after(async () => { for (const b of bees) await b.close(); for (const w of world
 async function bee(opts = { batches: [BATCH] }) { const b = await startFakeBee(opts); bees.push(b); return b; }
 function owner() { const o = generateOwnerKeys(); return { publicKey: o.publicKey, secretKey: o.secretKey }; }
 function gateFor(keys, { agentRef = AGENT, artistChoice = 'public', consent } = {}) {
-  return { agentRef, artistChoice, ownerPub: keys.publicKey, consent: consent === undefined ? signConsent({ agentRef, artistChoice: 'public', ownerKeys: keys }) : consent };
+  return { agentRef, artistChoice, ownerPub: keys.publicKey, consent: consent === undefined ? signConsent({ agentRef, artistChoice: 'public', noTakedownAck: true, ownerKeys: keys }) : consent };
 }
 const rejectsCode = async (p, code) => { let e = null; try { await p; } catch (x) { e = x; } assert.ok(e, 'expected a refusal'); assert.equal(e.code, code, e.message); return e; };
 
@@ -76,7 +76,7 @@ describe('cid.mjs — CIDv1 raw/sha2-256/base32 from the specifications', () => 
 describe('the consent gate (ʻohana review 5 Dec 2026, consensus #1) — every case but one refuses, before any byte is sent', () => {
   test('checkConsent: the one way through, and nine refusals each with its own reason', () => {
     const keys = owner(); const other = owner();
-    const good = signConsent({ agentRef: AGENT, artistChoice: 'public', ownerKeys: keys });
+    const good = signConsent({ agentRef: AGENT, artistChoice: 'public', noTakedownAck: true, ownerKeys: keys });
     assert.equal(good.consent, CONSENT_SPEC);
     const ok = (over = {}) => checkConsent({ record: good, ownerPub: keys.publicKey, agentRef: AGENT, artistChoice: 'public', ...over });
     assert.equal(ok().ok, true);
@@ -88,7 +88,7 @@ describe('the consent gate (ʻohana review 5 Dec 2026, consensus #1) — every c
     assert.equal(ok({ agentRef: 'someone-else' }).reason, 'consent_for_another_agent');
     assert.equal(ok({ record: signConsent({ agentRef: AGENT, artistChoice: 'private', ownerKeys: keys }) }).reason, 'consent_not_public', 'a signed "private" is a signed no');
     assert.equal(ok({ ownerPub: other.publicKey }).reason, 'consent_not_by_owner');
-    assert.equal(ok({ record: signConsent({ agentRef: AGENT, artistChoice: 'public', ownerKeys: other }) }).reason, 'consent_not_by_owner', 'a stranger\'s signature is not consent');
+    assert.equal(ok({ record: signConsent({ agentRef: AGENT, artistChoice: 'public', noTakedownAck: true, ownerKeys: other }) }).reason, 'consent_not_by_owner', 'a stranger\'s signature is not consent');
     assert.equal(ok({ record: { ...good, ts: '2099-01-01T00:00:00.000Z' } }).reason, 'consent_signature_invalid', 'one changed field breaks the signature');
     // flip one bit of the DECODED signature and re-encode: ALWAYS a different signature (the old `sig.slice(0, -2) + 'AA'` equalled the original whenever the last two base64url characters already were 'AA' — a red run in ~15 for nothing)
     assert.equal(ok({ record: { ...good, sig: (() => { const b = Buffer.from(good.sig, 'base64url'); b[0] ^= 1; return b.toString('base64url'); })() } }).reason, 'consent_signature_invalid');
@@ -103,7 +103,7 @@ describe('the consent gate (ʻohana review 5 Dec 2026, consensus #1) — every c
     const path = `capsules/${AGENT}/1-cap/chunks/aa.chunk`;
     const bytes = Buffer.from('ciphertext bytes, as the capsule wrote them');
     await rejectsCode(sw.put(path, bytes), 'consent_required');
-    gate.artistChoice = 'private'; gate.consent = signConsent({ agentRef: AGENT, artistChoice: 'public', ownerKeys: keys });
+    gate.artistChoice = 'private'; gate.consent = signConsent({ agentRef: AGENT, artistChoice: 'public', noTakedownAck: true, ownerKeys: keys });
     await rejectsCode(sw.put(path, bytes), 'consent_required');
     assert.equal(b.requests.length, 0, 'nothing left the process');
     assert.equal(await sw.has(path), false); assert.deepEqual(await sw.list(''), []); assert.equal(sw.uri(path), `swarm:pending/${path}`);
@@ -188,7 +188,7 @@ describe('the Reserve on swarm + mem (spec §8 shapes): rest writes the cipherte
   test('with consent: every object of the capsule is on the fake Bee, each with a CID, and a wake restores from it; the receipt names the adapter and an opaque uri', async () => {
     const b = await bee(); const gate = { artistChoice: 'public' };
     const w = await world(gate, b);
-    gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signConsent({ agentRef: w.ref, artistChoice: 'public', ownerKeys: w.bundle.owner });
+    gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signConsent({ agentRef: w.ref, artistChoice: 'public', noTakedownAck: true, ownerKeys: w.bundle.owner });
     const rest = await w.reserve.rest('aria');
     assert.ok(rest.copies.every((c) => c.ok), JSON.stringify(rest.copies));
     const swarmCopy = rest.copies.find((c) => c.adapter === 'counting:swarm');
@@ -208,7 +208,7 @@ describe('the Reserve on swarm + mem (spec §8 shapes): rest writes the cipherte
   test('without consent: the Swarm copy is `put_failed`, no byte reached the fake Bee, and the Reserve still rests on the copy that is allowed', async () => {
     const b = await bee(); const gate = { artistChoice: 'private' };
     const w = await world(gate, b);
-    gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signConsent({ agentRef: w.ref, artistChoice: 'public', ownerKeys: w.bundle.owner });
+    gate.agentRef = w.ref; gate.ownerPub = w.ownerKeys.publicKey; gate.consent = signConsent({ agentRef: w.ref, artistChoice: 'public', noTakedownAck: true, ownerKeys: w.bundle.owner });
     const rest = await w.reserve.rest('aria');
     const sc = rest.copies.find((c) => c.adapter === 'counting:swarm');
     assert.equal(sc.ok, false); assert.equal(sc.class, 'put_failed');
@@ -244,13 +244,14 @@ describe('mutation twins — break one line in a throw-away copy, the same test 
   }
   test('twin 1: drop the artist_choice check → a private agent would get a public copy (red)', async () => {
     const m = await mutant('adapters/storage-swarm.mjs', "if (artistChoice !== 'public') return { ok: false, reason: 'artist_choice_not_public' };", '');
-    const keys = owner(); const rec = signConsent({ agentRef: AGENT, artistChoice: 'public', ownerKeys: keys });
+    const keys = owner(); const rec = signConsent({ agentRef: AGENT, artistChoice: 'public', noTakedownAck: true, ownerKeys: keys });
     assert.equal(m.checkConsent({ record: rec, ownerPub: keys.publicKey, agentRef: AGENT, artistChoice: 'private' }).ok, true, 'mutant lets it through');
     assert.equal(checkConsent({ record: rec, ownerPub: keys.publicKey, agentRef: AGENT, artistChoice: 'private' }).ok, false, 'pristine refuses');
   });
   test('twin 2: trust the record\'s own owner_pub instead of the Reserve\'s → a stranger\'s signature would pass (red)', async () => {
-    const m = await mutant('adapters/storage-swarm.mjs', "if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };", 'ownerPub = record.owner_pub;');
-    const keys = owner(); const stranger = owner(); const rec = signConsent({ agentRef: AGENT, artistChoice: 'public', ownerKeys: stranger });
+    // the owner match lives in consent-sig.mjs since the pq lane (one judge for the three gates); the harness copies the whole src/, so the shared file is the target
+    const m = await mutant('consent-sig.mjs', 'const m = consentOwnerMatches(anchor, record);', 'const m = { ok: true, legacy: false };');
+    const keys = owner(); const stranger = owner(); const rec = signConsent({ agentRef: AGENT, artistChoice: 'public', noTakedownAck: true, ownerKeys: stranger });
     assert.equal(m.checkConsent({ record: rec, ownerPub: keys.publicKey, agentRef: AGENT, artistChoice: 'public' }).ok, true);
     assert.equal(checkConsent({ record: rec, ownerPub: keys.publicKey, agentRef: AGENT, artistChoice: 'public' }).ok, false);
   });

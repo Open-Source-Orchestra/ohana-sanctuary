@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "0ee1e3b8aaef98e445e6fb5064be41cd77b7c15e",
+    "head": "4c69063fbf5b268da91c046a2a24440106519ba8",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 1177,
-    "list_sha256": "7f50e04c4a799e6bba107daaec55176dbcfb044ab6ad35f959d8727f82f0074a"
+    "count": 1191,
+    "list_sha256": "2b788c7a4afff10f209c0c1fc5ee4dd8992088df3f1b2391ac8f5e86dc4d8451"
   },
   "left_out": {
     "count": 4,
@@ -39,38 +39,18 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 1131,
+    "text_files": 1145,
     "binary_files": 46,
-    "findings": 18,
-    "excused_by_allowlist": 209,
+    "findings": 1,
+    "excused_by_allowlist": 206,
     "stale_allowlist_entries": 0
   },
   "history_export": {
     "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
     "redactions": [
       {
-        "file": "docs/SPEC-NOTES.md",
-        "line": 156,
-        "rule": "private-path"
-      },
-      {
-        "file": "docs/SPEC-NOTES.md",
-        "line": 160,
-        "rule": "private-path"
-      },
-      {
         "file": "docs/STATUS.md",
         "line": 15,
-        "rule": "private-path"
-      },
-      {
-        "file": "docs/STATUS.md",
-        "line": 38,
-        "rule": "private-path"
-      },
-      {
-        "file": "site/data/status.json",
-        "line": 220,
         "rule": "private-path"
       }
     ],

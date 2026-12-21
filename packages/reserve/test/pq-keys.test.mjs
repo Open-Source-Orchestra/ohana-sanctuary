@@ -108,6 +108,49 @@ describe('post-quantum keys in the Reserve (law L26)', { skip: pqAvailable() ? f
     assert.deepEqual(await w.reserve.setAcceptLegacy(true), { accept_legacy: true }); assert.equal('accept_legacy' in JSON.parse(await readFile(join(w.dir, 'sanctuary', 'reserve', 'registry.json'), 'utf8')), false, 'reopened = the field is gone (default true)');
   });
 
+  test('where the two lanes met: a FORGETTABLE agent of a hybrid Reserve gets a HYBRID shred key (two 0600 files), its capsule is wrapped for that one key as hybrid-x25519-mlkem768 (never x25519 alone, law L26 i), it wakes and rests, and destroying the key destroys both files', async () => {
+    const { createThirdsStorage, createMemStorage, agentKeysDir, hasAgentShredKey, SHRED_KID } = await import('../src/index.mjs').then(async (m) => ({ ...m, ...(await import('../src/keys.mjs')) }));
+    const mem = (id) => createMemStorage({ id });
+    const thirds = createThirdsStorage({ triangle: { swarm: mem('swarm'), filecoin: mem('filecoin'), third: mem('storj') }, mirrors: [mem('disk')] });
+    const G = generateOwnerKeys(); const W = generateOwnerKeys();
+    const w = await makeWorld({ storageOverride: () => [thirds, mem('beside')], agent: { forgettable: true, holders: { agent: G.publicKey, witness: W.publicKey } } }); worlds.push(w);
+    assert.equal(w.ownerKeys.pq, true);
+    const e = w.reserve.get('aria');
+    assert.equal(e.shred_key.kid, SHRED_KID); assert.match(e.shred_key.publicKey, /^[A-Za-z0-9_-]{43}$/); assert.equal(typeof e.shred_key.mlkem768_pub, 'string', 'the ML-KEM-768 half rides in the registry too');
+    const { stat } = await import('node:fs/promises');
+    for (const f of ['aria.x25519.pkcs8', 'aria.mlkem768.pkcs8']) assert.equal(((await stat(join(agentKeysDir(w.dir), f))).mode & 0o777), 0o600, f);
+    const r = await w.reserve.rest('aria'); assert.equal(r.type, 'rested', JSON.stringify(r).slice(0, 300));
+    const registry = JSON.parse(await readFile(join(w.dir, 'sanctuary', 'reserve', 'registry.json'), 'utf8'));
+    const head = registry.agents.aria.head; const prefix = `capsules/${registry.agents.aria.agent_ref}/${head.seq}-${head.capsule_id}/`;
+    const hdr = JSON.parse(Buffer.from(await thirds.get(prefix + 'capsule.json')).toString('utf8'));
+    assert.equal(hdr.spec, SPEC_02); assert.deepEqual(hdr.wrapped_keys.map((k) => [k.kid, k.type]), [[SHRED_KID, HYBRID_WRAP_TYPE]], 'one recipient: the agent\'s hybrid shred key');
+    const out = await w.reserve.wake(w.reserve.makeWakeRequest({ agent: 'aria', door: 'a.example', face: 'aria', project: 'project:a.example', hydrate: 'project', session: 's-1' }));
+    assert.equal(out.receipt.wake.hydrate, 'project', 'the hybrid shred key opens the capsule');
+    await w.reserve.rest('aria'); assert.equal(w.reserve.state('aria'), 'resting');
+    // the steward's forget share is HYBRID (signed by the owner bundle, signer = owner_id); a classical share by the owner's Ed25519 half alone is not the steward's (typed by shape)
+    const { signForgetShare, checkForgetShares, FORGET_ROLES } = await import('../src/forget.mjs');
+    const id = 'ab'.repeat(16); const nowIso = () => new Date(w.clock.now()).toISOString();
+    const steward = { publicKey: w.ownerKeys.publicKey, secretKey: w.ownerKeys.signer().secretKey };
+    const sS = signForgetShare({ agentRef: w.ref, role: 'steward', requestId: id, keys: steward, now: nowIso });
+    assert.equal(sS.alg, HYBRID_SIG_ALG); assert.equal(sS.signer, w.ownerKeys.publicKey); assert.deepEqual(sS.signer_keys, w.ownerKeys.ownerKeys); assert.equal(sS.sig.length, 4498);
+    const sG = signForgetShare({ agentRef: w.ref, role: 'agent', requestId: id, keys: { publicKey: G.publicKey, secretKey: G.secretKey }, now: nowIso });
+    const sW = signForgetShare({ agentRef: w.ref, role: 'witness', requestId: id, keys: { publicKey: W.publicKey, secretKey: W.secretKey }, now: nowIso });
+    const holders = { steward: w.ownerKeys.publicKey, agent: G.publicKey, witness: W.publicKey };
+    assert.deepEqual(checkForgetShares({ shares: [sS, sG, sW], holders, agentRef: w.ref, nowMs: w.clock.now() }), { ok: true, request_id: id, by: [...FORGET_ROLES] });
+    const classicalSteward = signForgetShare({ agentRef: w.ref, role: 'steward', requestId: id, keys: { publicKey: w.ownerKeys.ownerKeys.ed25519_pub, secretKey: w.ownerKeys.signer().secretKey.ed25519 }, now: nowIso });
+    assert.equal(checkForgetShares({ shares: [classicalSteward, sG, sW], holders, agentRef: w.ref, nowMs: w.clock.now() }).reason, 'share_not_by_holder', 'the Ed25519 half alone is not the hybrid steward');
+    const raw = Buffer.from(sS.sig, 'base64url'); raw[64 + 7] ^= 1;
+    assert.equal(checkForgetShares({ shares: [{ ...sS, sig: raw.toString('base64url') }, sG, sW], holders, agentRef: w.ref, nowMs: w.clock.now() }).reason, 'share_signature_invalid', 'one flipped ML-DSA bit: both halves must verify');
+    const pending = await w.reserve.forget('aria', { shares: [sS, sG, sW] }); assert.equal(pending.type, 'forget_pending');
+    const cancel = signForgetShare({ agentRef: w.ref, role: 'steward', requestId: id, action: 'cancel', keys: steward, now: nowIso });
+    const back = await w.reserve.cancelForget('aria', { share: cancel }); assert.equal(back.type, 'forget_cancelled'); assert.equal(w.reserve.state('aria'), 'resting');
+    const { destroyAgentShredKey } = await import('../src/keys.mjs');
+    assert.deepEqual(await destroyAgentShredKey(w.dir, 'aria'), { kid: SHRED_KID, destroyed: true });
+    assert.equal(await hasAgentShredKey(w.dir, 'aria'), false);
+    await assert.rejects(stat(join(agentKeysDir(w.dir), 'aria.mlkem768.pkcs8')), { code: 'ENOENT' }, 'both halves are gone');
+    await assert.rejects(w.reserve.drill('aria'), (err) => err.code === 'no_shred_key');
+  });
+
   test('receipts: a classical chain may step to hybrid (an upgraded owner, anchored by the bundle); never back; the upgraded owner\'s old receipts are `legacy`', () => {
     const pq = generateOwnerKeys({ pq: true });
     const edKey = pq.secretKey.ed25519; const edPub = pq.keys.ed25519_pub;
@@ -145,7 +188,7 @@ describe('post-quantum keys in the Reserve (law L26)', { skip: pqAvailable() ? f
     const legacy = { publicKey: ed.publicKey, secretKey: ed.secretKey };
     const upgraded = { publicKey: pq.keys.ed25519_pub, secretKey: pq.secretKey.ed25519 }; // the same owner BEFORE the upgrade: its Ed25519 half alone
     const cases = [
-      ['swarm', () => signConsent({ agentRef: REF, artistChoice: 'public', ownerKeys: owner }), (record, ownerPub, acceptLegacy) => checkConsent({ record, ownerPub, agentRef: REF, artistChoice: 'public', ...(acceptLegacy === undefined ? {} : { acceptLegacy }) }), (k) => signConsent({ agentRef: REF, artistChoice: 'public', ownerKeys: k })],
+      ['swarm', () => signConsent({ agentRef: REF, artistChoice: 'public', noTakedownAck: true, ownerKeys: owner }), (record, ownerPub, acceptLegacy) => checkConsent({ record, ownerPub, agentRef: REF, artistChoice: 'public', ...(acceptLegacy === undefined ? {} : { acceptLegacy }) }), (k) => signConsent({ agentRef: REF, artistChoice: 'public', noTakedownAck: true, ownerKeys: k })],
       ['filecoin', () => signFilecoinConsent({ agentRef: REF, ownerKeys: owner }), (record, ownerPub, acceptLegacy) => checkFilecoinConsent({ record, ownerPub, agentRef: REF, choice: 'ciphertext-copy', chain: 'calibration', ...(acceptLegacy === undefined ? {} : { acceptLegacy }) }), (k) => signFilecoinConsent({ agentRef: REF, ownerKeys: k })],
       ['cloud', () => signCloudConsent({ agentRef: REF, provider: 's3', account: 'acct', ownerKeys: owner }), (record, ownerPub, acceptLegacy) => checkCloudConsent({ record, ownerPub, agentRef: REF, choice: 'ciphertext-copy', provider: 's3', account: 'acct', exposure: 'private-cloud', ...(acceptLegacy === undefined ? {} : { acceptLegacy }) }), (k) => signCloudConsent({ agentRef: REF, provider: 's3', account: 'acct', ownerKeys: k })],
     ];

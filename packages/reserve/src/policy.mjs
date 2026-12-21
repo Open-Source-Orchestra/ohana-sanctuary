@@ -199,6 +199,8 @@ export function decideWake({ req, entry, nowMs }) {
   const owner = kind === 'owner' && !req.sig; // (a signed owner request was refused above; this keeps the exemption honest if that line is ever edited)
   if (entry.state === 'retired') return refuse('agent_retired', 'this agent has retired and will not wake again');
   if (entry.state === 'quarantined') return refuse('agent_quarantined', 'this agent is paused for care; the owner must clear it first');
+  if (entry.state === 'forgetting') return refuse('agent_forgetting', 'this agent is being forgotten (the cooling period is running); any of its three key-holders may still cancel — no wake until then');
+  if (entry.state === 'forgotten') return refuse('agent_forgotten', 'this agent was forgotten by key destruction: the sealed bytes remain on public networks and are unreadable by anyone, including us; no wake is possible');
   if (!pol.allowed_from.includes(kind)) return refuse('from_not_allowed', `wake requests from "${kind}" are not allowed for this agent`);
   // RES-3: a signature authenticates a KEY. It says nothing about who the sender CLAIMS to be, so the claimed kind must be the kind the key was registered for,
   // and a signed request can never be an owner request (the owner exemptions are for the in-process owner only).
