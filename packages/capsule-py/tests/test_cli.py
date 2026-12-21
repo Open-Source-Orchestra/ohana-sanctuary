@@ -92,7 +92,7 @@ def test_create_verify_restore_through_the_cli(work, kit):
     d, k = made["dir"], kit["k"]
 
     v = run("verify", d, "--json", "--owner-pub", kit["owner_pub"])
-    assert v.returncode == 0 and json.loads(v.stdout) == {"ok": True, "capsule_id": made["capsule_id"], "trusted": True, "deep": False, "errors": []}
+    assert v.returncode == 0 and json.loads(v.stdout) == {"ok": True, "capsule_id": made["capsule_id"], "trusted": True, "deep": False, "sig_alg": "ed25519", "legacy": False, "errors": []}
     vd = run("verify", d, "--deep", "--passphrase-file", k / "pass.txt", "--json")
     assert vd.returncode == 0 and json.loads(vd.stdout)["deep"] is True and json.loads(vd.stdout)["trusted"] is True
 

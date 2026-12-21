@@ -46,7 +46,7 @@ export function consentAnchorOf(ownerPub) {
 /** Does the record's `owner_pub` name the anchored owner, BY KIND? → { ok, legacy } (legacy: a classical record under the bundle's Ed25519 half). */
 export function consentOwnerMatches(anchor, record) {
   if (!anchor || anchor.reason || !record || typeof record.owner_pub !== 'string') return { ok: false, legacy: false };
-  const hybridRecord = record.sig_alg !== undefined || record.owner_keys !== undefined;
+  const hybridRecord = record.sig_alg !== undefined; // (owner_keys without sig_alg is a classical-shaped record the signature step calls malformed)
   if (hybridRecord) return { ok: anchor.kind !== 'ed25519' && record.owner_pub === anchor.id, legacy: false };
   const ok = anchor.ed25519_pub !== null && record.owner_pub === anchor.ed25519_pub;
   return { ok, legacy: ok && anchor.kind === 'bundle' };

@@ -44,7 +44,7 @@ Nothing in the repository is deployed, published or connected to real money (law
 * **Real money and real chains.** The kit's tests use a fake wallet and a mock facilitator. A chain is `live` in the registry only where machine-checked evidence says so; the card never moves anything without the visitor's own signature.
 * **How a model behaves.** Resistance to injection is structural (data blocks, compartments, no tools for visitor lines); the corpus was judged by structure, not by asking a model to be good. No model is trusted to refuse.
 * **Law and ethics of what an owner publishes.** The kit makes consent a mechanism; it does not give legal advice.
-* **Not built yet:** push-mode bell, the S3 / vault / Taurus adapters, any post-quantum scheme. What a spec only describes is not claimed.
+* **Not built yet:** push-mode bell, the vault adapter. (Post-quantum readiness IS built since 21 Dec 2026 — `ohana-capsule/0.2`, hybrid classical + NIST FIPS 203/204, `docs/PQ.md`; the words stay that big and no bigger.) What a spec only describes is not claimed.
 
 ## 4 · The outside-in review of 28 November 2026
 

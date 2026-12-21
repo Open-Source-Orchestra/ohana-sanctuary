@@ -128,7 +128,8 @@ tests/             pytest; helpers/forge.py builds correctly *signed* hostile ca
   fuzz, the corpus as bytes in all its encodings: the same rule on the same line. They no longer differ anywhere the corpus or the differential reaches
   (the reference adopted the union of readings after this package's differential found `FF FE` hiding a secret, SPEC-NOTES X-A9), so byte-exact equality of the two `create`s holds for every tree.
 * POSIX only (`dir_fd`, `O_NOFOLLOW`); Windows path semantics (reserved device names, alternate data streams) are not tested.
-* No incremental capsules, no streaming restore, no post-quantum wraps (spec §12). Key custody is the owner's: the package never stores, escrows or
+* No incremental capsules, no streaming restore (spec §12). Post-quantum (`ohana-capsule/0.2`) capsules are verified and OPENED here through the optional `pqcrypto`
+  backend (without it: `pq-unsupported`, never a classical-only pass) but not created — the Node reference seals 0.2. Key custody is the owner's: the package never stores, escrows or
   transmits a key.
 
 Code GPL-3.0-or-later · text CC BY-SA 4.0 · Built by Open Source Orchestra: Shaka Lei Kaumaka & the AI ʻohana (https://opensourceorchestra.org)

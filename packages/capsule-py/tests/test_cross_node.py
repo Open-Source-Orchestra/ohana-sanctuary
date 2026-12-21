@@ -254,7 +254,7 @@ def test_python_made_capsule_verifies_and_restores_in_node_all_nine(work, kit):
 
     v = node_cli("verify", cap, "--owner-pub", kit.owner_pub, "--json")
     assert v.returncode == 0, v.stdout.decode()
-    assert json.loads(v.stdout) == {"ok": True, "capsule_id": res.capsule_id, "trusted": True, "deep": False, "errors": []}
+    assert json.loads(v.stdout) == {"ok": True, "capsule_id": res.capsule_id, "trusted": True, "deep": False, "sig_alg": "ed25519", "legacy": False, "errors": []}
     # no anchor at all: BOTH refuse (owner-untrusted), and neither says "trusted"
     refused = node_cli("verify", cap, "--json")
     assert refused.returncode == 1 and json.loads(refused.stdout)["trusted"] is False

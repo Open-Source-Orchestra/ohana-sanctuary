@@ -13,6 +13,7 @@ export function normalizeTranscript(text) {
         .replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:<port>')
         // a key is shown after its LABEL: random base64url has no digit one time in forty, so the shape rule below alone is not enough (the label rule is what keeps two runs equal)
         .replace(/\b(agent_ref|owner_pub|capsule_id|recovery_pub)(\s+)\S+/g, '$1$2<key>')
+        .replace(/\boid1:[A-Za-z0-9_-]+…?/g, '<key>') // a hybrid owner's identity (owner_id, spec capsule-0.2 §2), typed by its prefix — differs per run like any key
         .replace(/\b(x25519|ed25519)\/\S+/gi, '$1/<key>')
         .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z?\b/g, '<time>')
         .replace(/[0-9a-f]{8,}…?/g, '<hex>')

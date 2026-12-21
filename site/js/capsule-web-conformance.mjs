@@ -196,7 +196,7 @@ export async function runConformance({ vectors, secrets, pq, log } = {}) {
     await runSecretRows(secrets, row);
   }
   // ohana-capsule/0.2 — the post-quantum known-answer vectors (OPTIONAL document: a page that does not pass them gets no 0.2 rows, never a silent pass of anything)
-  if (pq && typeof pq === 'object' && pq.capsule && pq.signature) await runPqRows(pq, row);
+  if (pq && typeof pq === 'object' && pq.capsule && pq.signature) await runPqRows({ ...pq, v1: pq.v1 ?? vectors ?? null }, row); // the 0.1 vectors ride along for the typed-anchor row
   return rows;
 }
 
@@ -217,6 +217,7 @@ async function runPqRows(P, row) {
     const h = JSON.parse(fromUtf8(files.get('capsule.json')));
     same(h.spec, 'ohana-capsule/0.2', 'spec'); same(h.sig_alg, 'hybrid-ed25519-mldsa65', 'sig_alg');
     same(await cw.ownerIdOf(h.owner), h.owner_id, 'owner_id'); same(h.owner_id, anchor, 'the KAT owner_id');
+    same(cw.isOwnerId(h.owner_id) && h.owner_id.startsWith('oid1:') && h.owner_id.length === 48, true, 'an owner_id is typed by its shape: "oid1:" + 43 (never the 43 characters of an Ed25519 key — PAʻA PQ-1)');
     sameJson(h.wrapped_keys.map((w) => w.type), K.expected.wrap_types, 'wrap types');
   });
   if (!sup.ok) {
@@ -270,6 +271,74 @@ async function runPqRows(P, row) {
   await row('0.2 · negative: an 86-character (Ed25519-only) capsule.sig on a 0.2 header is signature-malformed', async () => {
     const f2 = new Map(files); f2.set('capsule.sig', utf8(K.capsule_files['capsule.sig'].slice(0, 86)));
     sameJson(sortedCls((await cw.verifyCapsule({ files: f2, expectedOwnerPub: anchor })).errors), ['signature-malformed'], 'truncated');
+  });
+  // PAʻA PQ-6: the committed wrap and signature mutations — in place (verify) and, for the wrap records, at the DATA LAYER with the right key (no signature check hides what the record does)
+  const header0 = JSON.parse(fromUtf8(files.get('capsule.json')));
+  const mutateHeader = (n) => {
+    const h = JSON.parse(JSON.stringify(header0));
+    const hyb = h.wrapped_keys.find((w) => w.type === 'hybrid-x25519-mlkem768');
+    if (n.op === 'transplant-hybrid-wrap') h.wrapped_keys[h.wrapped_keys.indexOf(hyb)] = { ...n.record };
+    else if (n.op === 'relabel-kid') hyb.kid = n.kid;
+    else if (n.op === 'foreign-kem-ct') hyb.kem_ct = n.kem_ct;
+    return h;
+  };
+  for (const n of K.negative.filter((x) => ['transplant-hybrid-wrap', 'relabel-kid', 'foreign-kem-ct', 'truncate-sig-by-one', 'splice-mldsa65-from-other-message'].includes(x.op))) {
+    await row(`0.2 · negative: ${n.op} — ${n.note} → ${n.expect.join(' + ')}${n.expect_unwrap ? `; the data layer alone says ${n.expect_unwrap}` : ''}`, async () => {
+      const f2 = new Map(files);
+      let h = header0;
+      if (n.op === 'truncate-sig-by-one') f2.set('capsule.sig', utf8(K.capsule_files['capsule.sig'].slice(0, -1)));
+      else if (n.op === 'splice-mldsa65-from-other-message') f2.set('capsule.sig', utf8(n.signature));
+      else { h = mutateHeader(n); f2.set('capsule.json', cw.canonicalize(h)); }
+      sameJson(sortedCls((await cw.verifyCapsule({ files: f2, expectedOwnerPub: anchor })).errors), n.expect, 'in place');
+      if (n.expect_detail) { const d = await cw.verifyDetachedDetail(K.keys.owner, cw.concat(utf8('ohana-capsule/0.2/sig\n'), cw.canonicalize(h)), n.signature); for (const [k, v] of Object.entries(n.expect_detail)) same(d[k], v, `detail ${k}`); }
+      if (n.expect_restore) { const r = await cw.restoreCapsule({ files: f2, recipient: katCredential(K), expectedOwnerPub: anchor }); sameJson(r.report.failures.map((f) => f.class), n.expect_restore, 'restore'); }
+      if (n.expect_unwrap) {
+        let cls = null;
+        try { await openCapsuleManifest(cw.mapSource(f2), h, katCredential(K)); } catch (e) { cls = e.class; }
+        same(cls, n.expect_unwrap, 'data layer');
+        if (n.expect_unwrap === 'manifest-decrypt-failed') { const cdk = await cw.unwrapCdk(h.wrapped_keys, katCredential(K)); same(cdk.length, 32, 'the transplanted record unwraps — to the OTHER capsule\'s key'); cdk.fill(0); }
+        else { let c2 = null; try { await cw.unwrapCdk(h.wrapped_keys, katCredential(K)); } catch (e) { c2 = e.class; } same(c2, 'wrong-key', 'unwrap'); }
+      }
+    });
+  }
+  await row('0.2 · keys: the recipient key in its three PKCS#8 encodings (PAʻA PQ-4) — seed ‖ expanded (what the kit writes) and seed-only open here, the public half DERIVED from the expanded key when present (PQ-5); expandedKey-only is refused out loud (WebCrypto imports a seed)', async () => {
+    const enc = K.keys.recipient_mlkem768_pkcs8_encodings;
+    const x25519Secret = hex.decode(K.keys.recipient_x25519_secret_hex);
+    const both = cw.mlkemPkcs8Parts(hex.decode(enc.seed_priv_hex)); same(both.seed.length, 64, 'seed'); same(both.expanded.length, 2400, 'expanded');
+    same(cw.b64u.encode(cw.mlkemPublicOfExpanded(both.expanded)), K.keys.recipient.mlkem768_pub, 'the public key inside the expanded key');
+    const r1 = await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret, mlkemPkcs8: hex.decode(enc.seed_priv_hex) }, expectedOwnerPub: anchor, hydrate: 'full' }); // no mlkemPub: derived
+    if (!r1.ok) throw new Error(`seed ‖ expanded: ${r1.report.failures.map((f) => f.class).join(', ')}`);
+    const r2 = await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret, mlkemPkcs8: hex.decode(enc.seed_only_hex), mlkemPub: K.keys.recipient.mlkem768_pub }, expectedOwnerPub: anchor }); // seed-only: the public half must be given
+    if (!r2.ok) throw new Error(`seed-only: ${r2.report.failures.map((f) => f.class).join(', ')}`);
+    let cls = null; try { await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret, mlkemPkcs8: hex.decode(enc.seed_only_hex) }, expectedOwnerPub: anchor }); } catch (e) { cls = e.class; }
+    same(cls, 'bad-recipient', 'seed-only without mlkemPub is a refusal, never a guess');
+    cls = null; try { await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret, mlkemPkcs8: hex.decode(enc.priv_only_hex) }, expectedOwnerPub: anchor }); } catch (e) { cls = e.class; }
+    same(cls, 'bad-key', 'expandedKey-only: honest refusal (no seed to import)');
+  });
+  await row('0.2 · foreign (PAʻA PQ-6): PQClean (pqcrypto) encapsulated to the KAT recipient — this WebCrypto decapsulates to the same 32 bytes; PQClean\'s ML-DSA-65 signature of the KAT message verifies here', async () => {
+    const F = K.foreign;
+    const ss = await cw.mlkemDecapsulate(hex.decode(K.keys.recipient_mlkem768_seed_hex), cw.b64u.decode(F.kem_to_recipient.ciphertext_b64u));
+    same(hex.encode(ss), F.kem_to_recipient.decapsulates_to_hex, 'kem_to_recipient');
+    const other = await cw.mlkemDecapsulate(hex.decode(K.wrong_keys.other_mlkem768_seed_hex), cw.b64u.decode(F.kem_to_recipient.ciphertext_b64u));
+    if (hex.encode(other) === F.kem_to_recipient.decapsulates_to_hex) throw new Error('another key decapsulated to the same secret');
+    const fs = S.must_verify_foreign;
+    same(await cw.mldsaVerify(cw.b64u.decode(fs.mldsa65_pub), utf8(S.message_utf8), cw.b64u.decode(fs.signature)), true, 'PQClean signed, WebCrypto verifies');
+    same(await cw.mldsaVerify(cw.b64u.decode(S.owner.mldsa65_pub), utf8(S.message_utf8), cw.b64u.decode(fs.signature)), false, 'not under the KAT owner');
+  });
+  await row('0.2 · anchors are TYPED BY SHAPE (PAʻA PQ-1): the 0.1 vectors capsule is owner-untrusted under a hybrid owner_id, legacy under a bundle whose Ed25519 half is its owner, refused with acceptLegacy:false (PQ-2); the KAT is owner-untrusted under its own Ed25519 half; junk is bad-options', async () => {
+    if (!P.v1) return 'no 0.1 vectors handed in: the typed-anchor row needs capsule-v1.json too';
+    const v1 = filesMapOf(P.v1.capsule_files);
+    sameJson(sortedCls((await cw.verifyCapsule({ files: v1, expectedOwnerPub: anchor })).errors), ['owner-untrusted'], '0.1 under an owner_id');
+    const bundle = { ed25519_pub: P.v1.keys.owner_pub, mldsa65_pub: K.keys.owner.mldsa65_pub };
+    const lv = await cw.verifyCapsule({ files: v1, expectedOwnerPub: bundle }); same(lv.trusted && lv.legacy === true, true, '0.1 under the upgraded owner\'s bundle is legacy');
+    const closed = await cw.verifyCapsule({ files: v1, expectedOwnerPub: bundle, acceptLegacy: false }); sameJson(sortedCls(closed.errors), ['owner-untrusted'], 'acceptLegacy: false'); same(closed.trusted, false, 'closed');
+    same((await cw.verifyCapsule({ files, expectedOwnerPub: bundle, acceptLegacy: false })).trusted === false, true, 'a stranger\'s bundle does not anchor the KAT');
+    same((await cw.verifyCapsule({ files, expectedOwnerPub: K.keys.owner, acceptLegacy: false })).trusted, true, 'the 0.2 capsule is untouched by the policy');
+    for (const junk of ['oid1:' + 'x'.repeat(43), 'oid2:' + anchor.slice(5), anchor.slice(5, 20), { ed25519_pub: K.keys.owner.ed25519_pub }]) {
+      // the twin reports a caller's misuse as a bad-options ENTRY (verify never throws for a capsule; here it is the option) — never as "no anchor"
+      let cls = null; try { const v = await cw.verifyCapsule({ files, expectedOwnerPub: junk }); cls = v.trusted ? 'trusted' : (v.errors.find((e) => e.class === 'bad-options') ?? v.errors[0])?.class ?? null; } catch (e) { cls = e.class; }
+      same(cls, 'bad-options', `junk anchor ${JSON.stringify(junk).slice(0, 20)}`);
+    }
   });
   await row('0.2 · signature KAT: the committed hybrid signature verifies; each committed mutation is refused and names the half that failed', async () => {
     const msg = utf8(S.message_utf8);

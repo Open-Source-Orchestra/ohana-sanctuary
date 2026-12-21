@@ -27,13 +27,13 @@
       "source": "packages/reserve/src/adapters/providers.json"
     },
     "data/vectors/capsule-0.2/kat-capsule.json": {
-      "sha256": "580ad14a09ad4c2cdcc24f839c71fd6edaf27c00f5683282e507303658b21071",
-      "bytes": 38182,
+      "sha256": "7edc9fc54d187b7c95ce08000faada3b116255b163f14a2c095f3884e6f8213e",
+      "bytes": 70268,
       "source": "spec/vectors/capsule-0.2/kat-capsule.json"
     },
     "data/vectors/capsule-0.2/kat-signature.json": {
-      "sha256": "6a10b9edc230d351eaf6b7a39d5d992c7a3b6979c76b38ca4e387aabd543726b",
-      "bytes": 26985,
+      "sha256": "4122f459c70c23a2b6db405442314295d9ae6b5e97ec7b7eb9248b19ecb5f907",
+      "bytes": 39071,
       "source": "spec/vectors/capsule-0.2/kat-signature.json"
     },
     "data/vectors/capsule-v1.json": {

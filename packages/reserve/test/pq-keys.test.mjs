@@ -29,7 +29,7 @@ describe('post-quantum keys in the Reserve (law L26)', { skip: pqAvailable() ? f
     assert.deepEqual([...a.files].sort(), [...CLASSICAL_FILES, ...PQ_FILES].sort());
     assert.deepEqual((await readdir(keysDir(dir))).sort(), Object.values(KEY_FILES).sort());
     assert.equal(a.ownerKeys.pq, true); assert.equal(a.ownerKeys.sigAlg, HYBRID_SIG_ALG);
-    assert.equal(a.ownerKeys.publicKey.length, 43);
+    assert.equal(a.ownerKeys.publicKey.length, 48); assert.ok(a.ownerKeys.publicKey.startsWith('oid1:'), 'the owner_id is typed by its shape (PAʻA PQ-1)');
     assert.deepEqual(Object.keys(a.ownerKeys.anchor).sort(), ['ed25519_pub', 'mldsa65_pub']);
     assert.equal(a.ownerKeys.ownerKeys.ed25519_pub, (await readFile(join(keysDir(dir), KEY_FILES.ownerPub), 'utf8')).trim(), 'owner-ed25519.pub is the classical half; the identity is derived');
     assert.equal(a.ownerKeys.ownerKeys.mldsa65_pub, (await readFile(join(keysDir(dir), KEY_FILES.ownerMldsaPub), 'utf8')).trim());
@@ -96,6 +96,16 @@ describe('post-quantum keys in the Reserve (law L26)', { skip: pqAvailable() ? f
     const raw = Buffer.from(lines[0].sig, 'base64url'); raw[64 + 5] ^= 1;
     const bad = verifyReceipt({ ...lines[0], sig: raw.toString('base64url') }, { ownerPub: w.ownerKeys.publicKey });
     assert.equal(bad.ok, false); assert.deepEqual(bad.errors.map((e) => e.code), ['bad_signature']); assert.match(bad.errors[0].message, /ml-dsa-65 FAILED/);
+    // the Reserve's own chain check anchors by the bundle (legacy accepted) and reports pq
+    const own = await w.reserve.verifyChain('aria'); assert.equal(own.ok, true); assert.equal(own.trusted, true); assert.equal(own.pq, true);
+    // PQ-2: acceptLegacy lives in the registry — default true; keys-upgrade --done (setAcceptLegacy(false)) closes the classical door, a classical set has none
+    assert.equal(w.reserve.acceptLegacy, true);
+    assert.deepEqual(await w.reserve.setAcceptLegacy(false), { accept_legacy: false }); assert.equal(w.reserve.acceptLegacy, false);
+    assert.equal(JSON.parse(await readFile(join(w.dir, 'sanctuary', 'reserve', 'registry.json'), 'utf8')).accept_legacy, false);
+    const closed = await w.reserve.verifyChain('aria'); assert.equal(closed.trusted, true, 'a 0.2 chain is untouched by the policy');
+    const d = await w.reserve.drill('aria'); assert.equal(d.drill?.ok, true, 'the Reserve still verifies and restores its own 0.2 capsule with the door closed (the anchor is then the owner_id alone): ' + JSON.stringify(d).slice(0, 200));
+    await assert.rejects(w.reserve.setAcceptLegacy('yes'), (e) => e.code === 'bad_options');
+    assert.deepEqual(await w.reserve.setAcceptLegacy(true), { accept_legacy: true }); assert.equal('accept_legacy' in JSON.parse(await readFile(join(w.dir, 'sanctuary', 'reserve', 'registry.json'), 'utf8')), false, 'reopened = the field is gone (default true)');
   });
 
   test('receipts: a classical chain may step to hybrid (an upgraded owner, anchored by the bundle); never back; the upgraded owner\'s old receipts are `legacy`', () => {
@@ -106,39 +116,63 @@ describe('post-quantum keys in the Reserve (law L26)', { skip: pqAvailable() ? f
     const r2 = buildReceipt(f(2, r1.id), { secretKey: pq.secretKey, signer: pq.publicKey });
     assert.equal(r1.spec, RECEIPT_SPEC); assert.equal(r2.spec, RECEIPT_SPEC_02);
     const v1 = verifyReceipt(r1, { ownerPub: pq.keys }); assert.equal(v1.ok, true); assert.equal(v1.legacy, true); assert.equal(v1.sig_alg, 'ed25519');
-    assert.equal(verifyReceipt(r1, { ownerPub: pq.publicKey }).ok, false, 'the owner_id alone does not anchor a classical receipt');
+    assert.equal(verifyReceipt(r1, { ownerPub: edPub }).legacy, undefined, 'under its own Ed25519 key a classical receipt is simply classical — the word legacy is for a hybrid anchor');
+    // PQ-1: the owner_id (typed by its shape) anchors no classical receipt — signer_mismatch, never a classical-only pass; an Ed25519 key anchors no 0.2 receipt
+    const under = verifyReceipt(r1, { ownerPub: pq.publicKey }); assert.equal(under.ok, false, 'the owner_id alone does not anchor a classical receipt'); assert.deepEqual(under.errors.map((e) => e.code), ['signer_mismatch']); assert.match(under.errors[0].message, /not vouched for by a hybrid owner_id/);
+    const edUnder = verifyReceipt(r2, { ownerPub: edPub }); assert.deepEqual(edUnder.errors.map((e) => e.code), ['signer_mismatch']); assert.match(edUnder.errors[0].message, /Ed25519 key anchors no post-quantum/);
+    assert.equal(verifyReceipt(r2, { ownerPub: pq.publicKey }).trusted, true); assert.equal(verifyReceipt(r2, { ownerPub: pq.keys }).trusted, true);
+    // PQ-2: with acceptLegacy: false the bundle refuses the pre-upgrade receipt (legacy_refused) and still trusts the 0.2 one
+    const refused = verifyReceipt(r1, { ownerPub: pq.keys, acceptLegacy: false }); assert.equal(refused.ok, false); assert.deepEqual(refused.errors.map((e) => e.code), ['legacy_refused']); assert.equal(refused.legacy, undefined);
+    assert.equal(verifyReceipt(r2, { ownerPub: pq.keys, acceptLegacy: false }).trusted, true);
+    assert.throws(() => verifyReceipt(r1, { ownerPub: pq.keys, acceptLegacy: 'no' }), (e) => e.code === 'bad_options');
     const chain = verifyReceiptChain([r1, r2], { ownerPub: pq.keys, agentRef: REF }); assert.equal(chain.ok, true, JSON.stringify(chain.errors)); assert.equal(chain.pq, true);
+    const chainClosed = verifyReceiptChain([r1, r2], { ownerPub: pq.keys, agentRef: REF, acceptLegacy: false }); assert.equal(chainClosed.ok, false); assert.deepEqual(chainClosed.errors.map((e) => e.code), ['legacy_refused']);
+    assert.equal(verifyReceiptChain([r1, r2], { ownerPub: pq.publicKey, agentRef: REF }).ok, false, 'the owner_id alone cannot anchor the pre-upgrade head of the chain');
     const r3 = buildReceipt(f(3, r2.id), { secretKey: edKey, signer: edPub });
     const down = verifyReceiptChain([r1, r2, r3], { ownerPub: pq.keys, agentRef: REF });
     assert.ok(down.errors.some((e) => e.code === 'downgraded'));
-    // a 0.2 receipt with a bundle whose hash is not the signer is malformed, and a bundle anchor that is not a bundle is a junk anchor
+    // a 0.2 receipt with a bundle whose hash is not the signer is malformed, and a bundle anchor that is not a bundle is a junk anchor; so is an owner_id with a bad digest, or a 0.2 receipt whose signer lacks the prefix
     const forged = { ...r2, signer_keys: { ...r2.signer_keys, mldsa65_pub: generateOwnerKeys({ pq: true }).keys.mldsa65_pub } };
     assert.ok(verifyReceipt(forged, { ownerPub: pq.publicKey }).errors.some((e) => e.code === 'bad_signer'));
+    assert.ok(verifyReceipt({ ...r2, signer: r2.signer.slice(5) }, { ownerPub: pq.publicKey }).errors.some((e) => e.code === 'bad_signer'), 'a 0.2 signer is an owner_id "oid1:…"');
     assert.throws(() => verifyReceipt(r2, { ownerPub: { ed25519_pub: edPub } }), (e) => e.code === 'bad_trust_anchor');
+    assert.throws(() => verifyReceipt(r2, { ownerPub: 'oid1:' + 'x'.repeat(43) }), (e) => e.code === 'bad_trust_anchor');
   });
 
-  test('consent: a hybrid owner signs hybrid records (both halves must verify); a classical record is accepted as legacy: true; a hybrid record with one bad half is refused; a runtime-less bundle is a malformed record', () => {
+  test('consent: a hybrid owner signs hybrid records (both halves must verify); the gate\'s anchor is typed by shape — a classical record is `legacy` ONLY under the upgraded owner\'s BUNDLE (refused with acceptLegacy: false), never under a bare owner_id; a hybrid record with one bad half is refused; a runtime-less bundle is a malformed record', () => {
     const pq = generateOwnerKeys({ pq: true }); const ed = generateOwnerKeys();
     const owner = { publicKey: pq.publicKey, secretKey: pq.secretKey };
     const legacy = { publicKey: ed.publicKey, secretKey: ed.secretKey };
+    const upgraded = { publicKey: pq.keys.ed25519_pub, secretKey: pq.secretKey.ed25519 }; // the same owner BEFORE the upgrade: its Ed25519 half alone
     const cases = [
-      ['swarm', () => signConsent({ agentRef: REF, artistChoice: 'public', ownerKeys: owner }), (record, ownerPub) => checkConsent({ record, ownerPub, agentRef: REF, artistChoice: 'public' }), () => signConsent({ agentRef: REF, artistChoice: 'public', ownerKeys: legacy })],
-      ['filecoin', () => signFilecoinConsent({ agentRef: REF, ownerKeys: owner }), (record, ownerPub) => checkFilecoinConsent({ record, ownerPub, agentRef: REF, choice: 'ciphertext-copy', chain: 'calibration' }), () => signFilecoinConsent({ agentRef: REF, ownerKeys: legacy })],
-      ['cloud', () => signCloudConsent({ agentRef: REF, provider: 's3', account: 'acct', ownerKeys: owner }), (record, ownerPub) => checkCloudConsent({ record, ownerPub, agentRef: REF, choice: 'ciphertext-copy', provider: 's3', account: 'acct', exposure: 'private-cloud' }), () => signCloudConsent({ agentRef: REF, provider: 's3', account: 'acct', ownerKeys: legacy })],
+      ['swarm', () => signConsent({ agentRef: REF, artistChoice: 'public', ownerKeys: owner }), (record, ownerPub, acceptLegacy) => checkConsent({ record, ownerPub, agentRef: REF, artistChoice: 'public', ...(acceptLegacy === undefined ? {} : { acceptLegacy }) }), (k) => signConsent({ agentRef: REF, artistChoice: 'public', ownerKeys: k })],
+      ['filecoin', () => signFilecoinConsent({ agentRef: REF, ownerKeys: owner }), (record, ownerPub, acceptLegacy) => checkFilecoinConsent({ record, ownerPub, agentRef: REF, choice: 'ciphertext-copy', chain: 'calibration', ...(acceptLegacy === undefined ? {} : { acceptLegacy }) }), (k) => signFilecoinConsent({ agentRef: REF, ownerKeys: k })],
+      ['cloud', () => signCloudConsent({ agentRef: REF, provider: 's3', account: 'acct', ownerKeys: owner }), (record, ownerPub, acceptLegacy) => checkCloudConsent({ record, ownerPub, agentRef: REF, choice: 'ciphertext-copy', provider: 's3', account: 'acct', exposure: 'private-cloud', ...(acceptLegacy === undefined ? {} : { acceptLegacy }) }), (k) => signCloudConsent({ agentRef: REF, provider: 's3', account: 'acct', ownerKeys: k })],
     ];
-    for (const [name, sign, check, signLegacy] of cases) {
+    for (const [name, sign, check, signWith] of cases) {
       const rec = sign();
       assert.equal(rec.sig_alg, HYBRID_SIG_ALG, name); assert.deepEqual(rec.owner_keys, pq.keys, name); assert.equal(rec.owner_pub, pq.publicKey, name); assert.equal(rec.sig.length, 4498, name);
       assert.deepEqual(check(rec, pq.publicKey), { ok: true, sig_alg: HYBRID_SIG_ALG, legacy: false }, name);
+      assert.deepEqual(check(rec, pq.keys), { ok: true, sig_alg: HYBRID_SIG_ALG, legacy: false }, `${name}: the bundle anchors the hybrid record too`);
+      assert.equal(check(rec, pq.keys.ed25519_pub).reason, 'consent_not_by_owner', `${name}: an Ed25519 key anchors no hybrid record`);
       const raw = Buffer.from(rec.sig, 'base64url');
       for (const off of [2, 64 + 9]) { const b = Buffer.from(raw); b[off] ^= 1; assert.equal(check({ ...rec, sig: b.toString('base64url') }, pq.publicKey).reason, 'consent_signature_invalid', `${name} half at ${off}`); }
       assert.equal(check({ ...rec, owner_keys: { ...rec.owner_keys, ed25519_pub: ed.publicKey } }, pq.publicKey).reason, 'consent_not_by_owner', `${name}: a bundle whose hash is not owner_pub`);
       assert.equal(check({ ...rec, sig_alg: 'ed25519' }, pq.publicKey).reason, 'consent_record_malformed', name);
-      const old = signLegacy();
+      // a classical record of a classical owner: plain, not "legacy" (the word is for a hybrid anchor)
+      const old = signWith(legacy);
       assert.equal(old.sig_alg, undefined, name); assert.equal(old.sig.length, 86, name);
-      assert.deepEqual(check(old, ed.publicKey), { ok: true, sig_alg: 'ed25519', legacy: true }, `${name}: a classical record is accepted as legacy — the caller sees it`);
-      assert.equal(check(old, pq.publicKey).reason, 'consent_not_by_owner', `${name}: a classical record is not a hybrid owner's consent (re-sign after the upgrade)`);
+      assert.deepEqual(check(old, ed.publicKey), { ok: true, sig_alg: 'ed25519', legacy: false }, `${name}: a classical Reserve reads its own classical record`);
+      assert.equal(check(old, pq.publicKey).reason, 'consent_not_by_owner', `${name}: a stranger's classical record is not a hybrid owner's consent`);
+      // a classical record signed BEFORE the upgrade by the same owner: under the bare owner_id it is consent_not_by_owner (the ML-DSA half cannot be consulted); under the BUNDLE it is legacy: true — until acceptLegacy: false
+      const pre = signWith(upgraded);
+      assert.equal(check(pre, pq.publicKey).reason, 'consent_not_by_owner', `${name}: an owner_id vouches for no classical record (PQ-1)`);
+      assert.deepEqual(check(pre, pq.keys), { ok: true, sig_alg: 'ed25519', legacy: true }, `${name}: the bundle accepts its own pre-upgrade record, and says so`);
+      assert.equal(check(pre, pq.keys, false).reason, 'consent_legacy_refused', `${name}: keys-upgrade --done closes the door (PQ-2)`);
+      assert.deepEqual(check(rec, pq.keys, false), { ok: true, sig_alg: HYBRID_SIG_ALG, legacy: false }, `${name}: the hybrid record is untouched by the policy`);
       assert.equal(check({ ...old, owner_keys: pq.keys }, ed.publicKey).reason, 'consent_record_malformed', `${name}: owner_keys without sig_alg`);
+      assert.equal(check(rec, 'not-a-key').reason, 'owner_pub_malformed', `${name}: a junk anchor is no anchor`);
+      assert.equal(check(rec, '').reason, 'owner_pub_missing', name);
     }
   });
 });

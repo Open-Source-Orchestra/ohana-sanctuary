@@ -116,7 +116,7 @@ test('Node-made capsule: Python verifies it (shallow + deep) and restores it —
   const pub = k.owner.publicKey;
   const sv = py(['verify', made1.dir, '--owner-pub', pub, '--json']);
   assert.equal(sv.status, 0, sv.stdout + sv.stderr);
-  assert.deepEqual(JSON.parse(sv.stdout), { ok: true, capsule_id: made1.capsuleId, trusted: true, deep: false, errors: [] });
+  assert.deepEqual(JSON.parse(sv.stdout), { ok: true, capsule_id: made1.capsuleId, trusted: true, deep: false, sig_alg: 'ed25519', legacy: false, errors: [] });
   const expectedFull = fullExpected(k.src);
   for (const [name, args] of Object.entries(pyCred(k))) {
     const dv = py(['verify', made1.dir, '--deep', ...args, '--ref-key-file', k.files.ref, '--owner-pub', pub, '--json']);

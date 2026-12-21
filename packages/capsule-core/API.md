@@ -54,7 +54,7 @@ base64url, no padding. Decoding is strict (canonical form only). `ctEqual(a, b)`
 | `loadOwnerSecretKey(pkcs8)` | PKCS#8 DER or PEM → Ed25519 private `KeyObject` (`CapsuleError('bad-key')` otherwise) |
 | `ownerKeyFromSeed(seed32)` | deterministic Ed25519 key (RFC 8032) — derivation, vectors |
 | `generateX25519()` / `loadX25519SecretKey(pkcs8)` / `x25519KeyFromSecret(secret32)` | recovery/recipient keys |
-| `publicKeyOf(keyObject)` | `b64u(32)` of an Ed25519/X25519 key — or the `owner_id` of a HybridSigningKey |
+| `publicKeyOf(keyObject)` | `b64u(32)` of an Ed25519/X25519 key — or the `owner_id` (`"oid1:"` + b64u(sha256(bundle)), 48 chars) of a HybridSigningKey; `isOwnerId(s)` · `ownerIdBytes(s)` · `OWNER_ID_PREFIX` tell the shapes apart |
 | `ed25519PublicKeyObject(b64u)` / `x25519PublicKeyObject(b64u)` | public `KeyObject` from raw bytes |
 | `signDetached(secretKey, message) / verifyDetached(pub, message, sigB64u) / verifyDetachedDetail(pub, …)` | Ed25519 with b64u I/O (receipts use these) — or, with a HybridSigningKey / an owner bundle `{ ed25519_pub, mldsa65_pub }`, the hybrid Ed25519 ‖ ML-DSA-65 signature (4498 chars; `verifyDetachedDetail` names each half, `ok` only when BOTH verify — law L26) |
 | `refKeyFor(slug, refKeyBuffer) → string` | `agent_ref = b64u(HMAC-SHA256(refKey, "ohana-agent:" ‖ slug)[0:16])` |
@@ -82,9 +82,9 @@ Conformance corpus: [`spec/vectors/secrets.json`](../../spec/vectors/secrets.jso
 Refusals (all `CapsuleError`): `secrets-found` (has `.findings` = `[{path,rule,line}]`) · `nothing-to-capsule` · `path-collision` (case/Unicode folding, incl. directories) ·
 `file-changed` (a file changed between scan and seal) · `bad-options` / `bad-recipient` / `bad-glob` / `bad-agent`. Symlinks are never followed; non-regular files are excluded.
 
-### `verifyCapsule({ dir, expectedOwnerPub, allowUntrusted?, deep?, previousDir? }) → { ok, errors, header, capsuleId, trusted, deep }`
+### `verifyCapsule({ dir, expectedOwnerPub, allowUntrusted?, acceptLegacy?, deep?, previousDir? }) → { ok, errors, header, capsuleId, trusted, deep, sig_alg, legacy }`
 
-> **Trust anchor (required).** Pass the owner public key you expect (`expectedOwnerPub`, b64u or 32 bytes). Without it — and without the explicit opt-out `allowUntrusted: true` (only the boolean counts) —
+> **Trust anchor (required), typed by its shape.** Pass the owner identity you expect (`expectedOwnerPub`): an Ed25519 `owner_pub` (b64u or 32 bytes — anchors 0.1 capsules only), an `owner_id` (`"oid1:…"` — anchors 0.2 capsules only; the ML-DSA half is always consulted), or the owner bundle `{ ed25519_pub, mldsa65_pub }` (both; a 0.1 capsule of the same owner sealed before the upgrade is reported `legacy: true` — refused when `acceptLegacy: false`). A private key is never an anchor; junk is `bad-options`. Without an anchor — and without the explicit opt-out `allowUntrusted: true` (only the boolean counts) —
 > verify, restore and `inspectCapsuleHeader` **refuse with `owner-untrusted`**, before any manifest or chunk is touched. Anyone who knows your *public* recovery key can build a valid, self-signed capsule addressed
 > to you (a planted `SOUL.md`); only the owner key tells yours from theirs. An anchor, once given, always wins (a mismatch is refused even with the opt-out). `trusted = sigOk ∧ idOk ∧ ownerMatches` — never true when the signature
 > or id is wrong. The Reserve always passes its registered owner key. `agent_ref`/`ref_key` is **not** an equivalent anchor (public, copyable).
@@ -103,7 +103,7 @@ Header-only check for storage adapters: reads just `capsule.json` and `capsule.s
 | `destDir` | must not exist, or be an **empty** directory that is not a symlink. Never overwritten, never merged |
 | `recipient` | `{type:'passphrase',passphrase}` · `{type:'x25519',secretKey: KeyObject \| PKCS8}` · `{type:'raw',key}`, each with optional `kid` (every matching wrap is tried) |
 | `hydrate` | `'core'` (default) · `'project'` + `project: 'example.org'` (or `'project:example.org'`) · `'full'` — decrypts only the groups needed |
-| `expectedOwnerPub`, `allowUntrusted`, `now` | **the trust anchor**: refuse a capsule from any other owner key; with neither an anchor nor `allowUntrusted:true` the restore is refused (`owner-untrusted`) · clock for the report timestamps |
+| `expectedOwnerPub`, `allowUntrusted`, `acceptLegacy`, `now` | **the trust anchor** (typed by shape, as in `verifyCapsule`): refuse a capsule from any other owner; with neither an anchor nor `allowUntrusted:true` the restore is refused (`owner-untrusted`) · `acceptLegacy: false` refuses a 0.1 capsule matched only by a bundle's Ed25519 half · clock for the report timestamps |
 
 Plaintext is written to a private staging directory beside `destDir` and renamed into place only after every check passed. **Any integrity failure deletes the staging directory** (no partial plaintext; `destDir` never
 appears) and returns `{ ok:false, report, destDir:null, kept:false }` with `report.failures[0].class` set. The one exception is a failed **probe**: the files authenticated, so they are kept

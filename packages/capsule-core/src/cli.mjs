@@ -400,7 +400,8 @@ async function cmdVerify(opts, I) {
     ? [`OK — capsule ${res.capsuleId}${res.deep ? ' (deep: every chunk authenticated, every file hash matched)' : ' (shallow: no key was used)'}`,
       res.trusted ? '  signed by the expected owner key' : '  UNTRUSTED — the signature is valid, but the owner key was NOT checked (--allow-untrusted): this capsule may have been made by anyone']
     : [`FAILED — ${res.errors.length} problem(s):`, ...res.errors.map((e) => failureLine(e, opts))];
-  emit(I, opts, human, { ok: res.ok, capsule_id: res.capsuleId, trusted: res.trusted, deep: res.deep, errors: res.errors });
+  if (res.ok && res.trusted && res.legacy) human.push('  LEGACY — a classical (0.1) capsule sealed before this owner\'s post-quantum upgrade, vouched for by the bundle\'s Ed25519 half (re-seal it; --no-legacy refuses it)');
+  emit(I, opts, human, { ok: res.ok, capsule_id: res.capsuleId, trusted: res.trusted, deep: res.deep, sig_alg: res.sig_alg, legacy: res.legacy, errors: res.errors });
   return res.ok ? 0 : 1;
 }
 

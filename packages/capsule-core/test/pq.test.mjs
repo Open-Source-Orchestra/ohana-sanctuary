@@ -13,7 +13,10 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes, createHash } from 'node:crypto';
 import * as cc from '../src/index.mjs';
-import { VECTOR_DIR, sealKat, SEEDS, INPUTS } from '../tools/pq-vectors.mjs';
+import { mldsaVerify, mlkemDecapsulate, loadPqSecretKey } from '../src/pq.mjs';
+import { unwrapCdk } from '../src/wrap.mjs';
+import { openCapsuleManifest } from '../src/engine.mjs';
+import { VECTOR_DIR, sealKat, SEEDS, INPUTS, mlkemPkcs8Encodings } from '../tools/pq-vectors.mjs';
 import { tmp, cleanup } from './helpers/fixtures.mjs';
 
 after(cleanup);
@@ -45,9 +48,39 @@ describe('ohana-capsule/0.2 · known-answer vectors', { skip: cc.pqAvailable() ?
     assert.deepEqual({ ...o.publicKeys }, KAT.keys.owner); assert.equal(o.ownerId, KAT.keys.owner_id);
     const r = katRecipient();
     assert.deepEqual({ ...r.publicKeys }, KAT.keys.recipient); assert.equal(r.kid, KAT.keys.recipient_kid);
-    assert.equal(cc.ownerIdOf(KAT.keys.owner), KAT.keys.owner_id, 'owner_id = b64u(sha256(canonical(bundle)))');
+    assert.equal(cc.ownerIdOf(KAT.keys.owner), KAT.keys.owner_id, 'owner_id = "oid1:" + b64u(sha256(canonical(bundle)))');
+    assert.ok(KAT.keys.owner_id.startsWith('oid1:') && KAT.keys.owner_id.length === 48 && cc.isOwnerId(KAT.keys.owner_id), 'an owner_id is typed by its shape — never 43 characters like an Ed25519 key (PAʻA PQ-1)');
+    assert.equal(cc.isOwnerId(KAT.keys.owner.ed25519_pub), false); assert.equal(cc.b64u.encode(cc.ownerIdBytes(KAT.keys.owner_id)), KAT.keys.owner_id.slice(5));
     assert.equal(cc.recipientKidOf(KAT.keys.recipient), KAT.keys.recipient_kid);
     assert.equal(r.mlkem768.export({ format: 'der', type: 'pkcs8' }).toString('hex'), KAT.keys.recipient_mlkem768_pkcs8_hex, 'the PKCS#8 the Python twin opens');
+  });
+
+  test('PQ-4: the ML-KEM-768 key in its three PKCS#8 encodings (seed-only · expandedKey-only · seed ‖ expanded = what the kit writes) — each imports here and opens the KAT; the hand-built DER equals OpenSSL\'s', async () => {
+    const enc = KAT.keys.recipient_mlkem768_pkcs8_encodings;
+    const built = mlkemPkcs8Encodings(katRecipient().mlkem768);
+    assert.equal(built.seed_priv.toString('hex'), enc.seed_priv_hex); assert.equal(built.seed_only.toString('hex'), enc.seed_only_hex); assert.equal(built.priv_only.toString('hex'), enc.priv_only_hex);
+    assert.equal(enc.seed_priv_hex, KAT.keys.recipient_mlkem768_pkcs8_hex, 'the kit writes seed ‖ expanded (OpenSSL 3.5 default, ml-kem.output_formats=seed-priv)');
+    const dir = await materialize(KAT.capsule_files, await tmp('pq-enc'));
+    const x = cc.x25519KeyFromSecret(hex(KAT.keys.recipient_x25519_secret_hex));
+    for (const form of ['seed_only', 'priv_only', 'seed_priv']) {
+      const k = loadPqSecretKey(hex(enc[`${form}_hex`]), 'ml-kem-768');
+      const rec = new cc.HybridRecipientKey({ x25519: x, mlkem768: k });
+      assert.deepEqual({ ...rec.publicKeys }, KAT.keys.recipient, `${form}: the same public bundle`);
+      const r = await cc.restoreCapsule({ dir, destDir: await tmp(`pq-enc-${form}`), recipient: { type: cc.HYBRID_WRAP_TYPE, secretKey: rec }, expectedOwnerPub: KAT.keys.owner_id });
+      assert.equal(r.ok, true, `${form}: ${JSON.stringify(r.report.failures)}`);
+    }
+  });
+
+  test('PQ-6: the foreign (PQClean, not OpenSSL) vectors — pqcrypto\'s ML-DSA-65 signature verifies here; pqcrypto\'s ML-KEM-768 ciphertext decapsulates to the committed secret with the KAT key, and to something ELSE with another key', () => {
+    const F = KAT.foreign; const msg = Buffer.from(SIG.message_utf8, 'utf8');
+    assert.equal(mldsaVerify(Buffer.from(cc.b64u.decode(SIG.must_verify_foreign.mldsa65_pub)), msg, Buffer.from(cc.b64u.decode(SIG.must_verify_foreign.signature))), true, 'a second implementation signed, the reference verifies');
+    assert.equal(mldsaVerify(Buffer.from(cc.b64u.decode(SIG.must_verify_foreign.mldsa65_pub)), Buffer.concat([msg, Buffer.from('.')]), Buffer.from(cc.b64u.decode(SIG.must_verify_foreign.signature))), false);
+    assert.equal(mldsaVerify(Buffer.from(cc.b64u.decode(SIG.owner.mldsa65_pub)), msg, Buffer.from(cc.b64u.decode(SIG.must_verify_foreign.signature))), false, 'and not under the KAT owner\'s key');
+    const ct = Buffer.from(cc.b64u.decode(F.kem_to_recipient.ciphertext_b64u));
+    assert.equal(mlkemDecapsulate(katRecipient().mlkem768, ct).toString('hex'), F.kem_to_recipient.decapsulates_to_hex, 'PQClean encapsulated, OpenSSL decapsulates to the same 32 bytes');
+    const other = cc.hybridRecipientFromSeeds({ x25519Secret: hex(KAT.wrong_keys.other_x25519_secret_hex), mlkem768Seed: hex(KAT.wrong_keys.other_mlkem768_seed_hex) });
+    assert.equal(other.publicKeys.mlkem768_pub, KAT.wrong_keys.other_mlkem768_pub);
+    assert.notEqual(mlkemDecapsulate(other.mlkem768, ct).toString('hex'), F.kem_to_recipient.decapsulates_to_hex, 'implicit rejection: another key yields another secret, never an error');
   });
 
   test('the committed capsule verifies (shallow + deep, owner_id anchor AND bundle anchor), says sig_alg hybrid, and restores every file', async () => {
@@ -80,30 +113,54 @@ describe('ohana-capsule/0.2 · known-answer vectors', { skip: cc.pqAvailable() ?
     assert.deepEqual(again.draws.map((d) => d.hex), KAT.rng.draws.map((d) => d.hex));
   });
 
-  test('negative: each committed mutation is refused with the documented class (both halves of the signature; the KEM ciphertext; the owner_id; a 0.1-shaped owner)', async () => {
+  /** Apply one committed `negative` mutation to the KAT files → { files, header } (shared with the browser and Python tests in spirit: the same ops, the same classes). */
+  function mutate(n) {
     const base = KAT.capsule_files;
     const sigRaw = Buffer.from(cc.b64u.decode(base['capsule.sig']));
     const flip = (off) => { const s = Buffer.from(sigRaw); s[off] ^= 1; return cc.b64u.encode(s); };
     const header = JSON.parse(base['capsule.json']);
     const withHeader = (h) => ({ ...base, 'capsule.json': cc.canonicalize(h).toString('utf8') });
+    const hybridOf = (h) => h.wrapped_keys.find((x) => x.type === cc.HYBRID_WRAP_TYPE);
+    let files = base; let h = structuredClone(header);
+    if (n.op === 'flip-sig-ed25519' || n.op === 'flip-sig-mldsa65') files = { ...base, 'capsule.sig': flip(n.byte) };
+    else if (n.op === 'truncate-sig-to-86') files = { ...base, 'capsule.sig': base['capsule.sig'].slice(0, 86) };
+    else if (n.op === 'truncate-sig-by-one') files = { ...base, 'capsule.sig': base['capsule.sig'].slice(0, -1) };
+    else if (n.op === 'splice-mldsa65-from-other-message') files = { ...base, 'capsule.sig': n.signature };
+    else if (n.op === 'swap-owner-id') { h.owner_id = 'oid1:' + cc.b64u.encode(randomBytes(32)); files = withHeader(h); }
+    else if (n.op === 'drop-mldsa65-pub-to-0.1-shape') { h.owner_pub = h.owner.ed25519_pub; delete h.owner; delete h.owner_id; delete h.sig_alg; files = withHeader(h); }
+    else if (n.op === 'transplant-hybrid-wrap') { h.wrapped_keys[h.wrapped_keys.indexOf(hybridOf(h))] = { ...n.record }; files = withHeader(h); }
+    else if (n.op === 'relabel-kid') { hybridOf(h).kid = n.kid; files = withHeader(h); }
+    else if (n.op === 'foreign-kem-ct') { hybridOf(h).kem_ct = n.kem_ct; files = withHeader(h); }
+    else if (n.op === 'flip-kem-ct') {
+      const w = hybridOf(h); const ct = Buffer.from(cc.b64u.decode(w.kem_ct)); ct[n.byte] ^= 1; w.kem_ct = cc.b64u.encode(ct);
+      // re-seal the header honestly (we hold the owner's seeds): the wrap record changed, the id and signature follow — only the unwrap must fail
+      h.capsule_id = createHash('sha256').update(cc.canonicalize((({ capsule_id, ...rest }) => rest)(h))).digest('hex');
+      const sig = cc.signDetached(katOwner(), Buffer.concat([Buffer.from(`${cc.SPEC_02}/sig\n`), cc.canonicalize(h)]));
+      files = { ...base, 'capsule.json': cc.canonicalize(h).toString('utf8'), 'capsule.sig': sig };
+    } else throw new Error(`unknown negative op ${n.op}: the test must learn it`);
+    return { files, header: JSON.parse(files['capsule.json']) };
+  }
+
+  test('negative: each committed mutation is refused with the documented class — in place (verify + restore) AND, for the wrap mutations, at the DATA LAYER (the right key unwraps the mutated record: a transplant yields a key the manifest refuses, a relabelled kid or a foreign ciphertext yields none)', async () => {
+    assert.equal(KAT.negative.length, 11, 'six of the first KAT, five of PAʻA PQ-6');
     for (const n of KAT.negative) {
-      let files = base;
-      if (n.op === 'flip-sig-ed25519' || n.op === 'flip-sig-mldsa65') files = { ...base, 'capsule.sig': flip(n.byte) };
-      else if (n.op === 'truncate-sig-to-86') files = { ...base, 'capsule.sig': base['capsule.sig'].slice(0, 86) };
-      else if (n.op === 'swap-owner-id') { const h = structuredClone(header); h.owner_id = cc.b64u.encode(randomBytes(32)); files = withHeader(h); }
-      else if (n.op === 'drop-mldsa65-pub-to-0.1-shape') { const h = structuredClone(header); h.owner_pub = h.owner.ed25519_pub; delete h.owner; delete h.owner_id; delete h.sig_alg; files = withHeader(h); }
-      else if (n.op === 'flip-kem-ct') {
-        const h = structuredClone(header); const w = h.wrapped_keys.find((x) => x.type === cc.HYBRID_WRAP_TYPE); const ct = Buffer.from(cc.b64u.decode(w.kem_ct)); ct[n.byte] ^= 1; w.kem_ct = cc.b64u.encode(ct);
-        // re-seal the header honestly (we hold the owner's seeds): the wrap record changed, the id and signature follow — only the unwrap must fail
-        h.capsule_id = createHash('sha256').update(cc.canonicalize((({ capsule_id, ...rest }) => rest)(h))).digest('hex');
-        const sig = cc.signDetached(katOwner(), Buffer.concat([Buffer.from(`${cc.SPEC_02}/sig\n`), cc.canonicalize(h)]));
-        files = { ...base, 'capsule.json': cc.canonicalize(h).toString('utf8'), 'capsule.sig': sig };
-      }
+      const { files, header } = mutate(n);
       const dir = await materialize(files, await tmp(`pq-neg-${n.op}`));
       if (n.expect) assert.deepEqual(classes(await cc.verifyCapsule({ dir, expectedOwnerPub: KAT.keys.owner_id })), n.expect, n.op);
+      if (n.expect_detail) { const d = cc.verifyDetachedDetail(KAT.keys.owner, Buffer.concat([Buffer.from(`${cc.SPEC_02}/sig\n`), cc.canonicalize(header)]), files['capsule.sig']); for (const [k, v] of Object.entries(n.expect_detail)) assert.equal(d[k], v, `${n.op}: ${k}`); }
       if (n.expect_restore) {
         const r = await cc.restoreCapsule({ dir, destDir: await tmp(`pq-neg-dest-${n.op}`), recipient: { type: cc.HYBRID_WRAP_TYPE, secretKey: katRecipient() }, expectedOwnerPub: KAT.keys.owner_id });
-        assert.equal(r.ok, false); assert.deepEqual(r.report.failures.map((f) => f.class), n.expect_restore, n.op);
+        assert.equal(r.ok, false); assert.deepEqual(r.report.failures.map((f) => f.class), n.expect_restore, n.op); assert.equal(r.destDir, null, 'nothing written');
+      }
+      if (n.expect_unwrap) {
+        // the data layer alone, with the RIGHT hybrid key: no signature check hides what the wrap record does
+        const source = async (rel) => (rel === 'manifest.enc' ? Buffer.from(files['manifest.enc'], 'base64') : null);
+        await assert.rejects(openCapsuleManifest(source, header, { type: cc.HYBRID_WRAP_TYPE, secretKey: katRecipient() }), (e) => e.class === n.expect_unwrap, `${n.op}: data layer → ${n.expect_unwrap}`);
+        if (n.expect_unwrap === 'manifest-decrypt-failed') {
+          const cdk = await unwrapCdk(header.wrapped_keys, { type: cc.HYBRID_WRAP_TYPE, secretKey: katRecipient() });
+          assert.equal(cdk.length, 32, 'the transplanted record DOES unwrap — to capsule B\'s key, which is why the manifest must be the check');
+          cdk.fill(0);
+        } else await assert.rejects(unwrapCdk(header.wrapped_keys, { type: cc.HYBRID_WRAP_TYPE, secretKey: katRecipient() }), (e) => e.class === 'wrong-key', n.op);
       }
     }
   });
@@ -134,6 +191,30 @@ describe('ohana-capsule/0.2 · known-answer vectors', { skip: cc.pqAvailable() ?
     }
     assert.deepEqual(cc.verifyDetachedDetail(SIG.legacy.ed25519_pub, msg, SIG.legacy.signature), { ok: true, alg: 'ed25519', ed25519: true, mldsa65: null });
     assert.equal(cc.verifyDetached(SIG.owner, msg, SIG.legacy.signature), false, 'an Ed25519-only signature never passes under the hybrid bundle');
+    assert.equal(SIG.must_verify_foreign.expect.ok, true); assert.equal(SIG.must_verify_foreign.signature_bytes, cc.MLDSA.signatureBytes);
+  });
+
+  test('PQ-1 regression: a classical (0.1) artifact is NEVER vouched for by a hybrid owner_id — the owner_id\'s shape cannot be a 0.1 owner_pub (header-malformed when forced), its digest cannot stand in as one (owner-untrusted), and the bundle\'s own Ed25519 half under the owner_id is owner-untrusted too', async () => {
+    const base = await tmp('pq-1'); const src = await srcTree(base);
+    const o = katOwner(); const digest43 = KAT.keys.owner_id.slice(5);
+    // (a) a 0.1 capsule signed by the bundle's own Ed25519 half: under the owner_id it is refused; under the bundle it is legacy; under the Ed25519 key it is a plain 0.1 capsule
+    const c1 = await cc.createCapsule({ srcDir: src, outDir: join(base, 'c1'), agent: AGENT, policy: { allow: ['core/**'] }, recipients: [{ type: 'passphrase', kid: 'p', passphrase: 'x' }], ownerSecretKey: o.ed25519, refKey: randomBytes(32) });
+    assert.deepEqual(classes(await cc.verifyCapsule({ dir: c1.dir, expectedOwnerPub: KAT.keys.owner_id })), ['owner-untrusted']);
+    assert.equal((await cc.verifyCapsule({ dir: c1.dir, expectedOwnerPub: KAT.keys.owner })).legacy, true);
+    assert.equal((await cc.verifyCapsule({ dir: c1.dir, expectedOwnerPub: KAT.keys.owner.ed25519_pub })).trusted, true);
+    // (b) PAʻA's attack shape: a 0.1 header whose owner_pub IS the owner_id's 32-byte digest (what a Shor-era forger would sign for) — under the owner_id anchor it is owner-untrusted, whatever the signature says
+    const h = JSON.parse(await readFile(join(c1.dir, 'capsule.json'), 'utf8'));
+    h.owner_pub = digest43; h.capsule_id = createHash('sha256').update(cc.canonicalize((({ capsule_id, ...rest }) => rest)(h))).digest('hex');
+    const forged = join(base, 'forged'); await mkdir(join(forged, 'chunks'), { recursive: true });
+    await writeFile(join(forged, 'capsule.json'), cc.canonicalize(h)); await writeFile(join(forged, 'capsule.sig'), 'A'.repeat(86)); await writeFile(join(forged, 'manifest.enc'), Buffer.alloc(h.manifest.bytes));
+    const v = await cc.verifyCapsule({ dir: forged, expectedOwnerPub: KAT.keys.owner_id });
+    assert.ok(classes(v).includes('owner-untrusted'), `the digest is not the owner: ${classes(v)}`); assert.equal(v.trusted, false);
+    // (c) the owner_id itself can never be a 0.1 owner_pub: forced into a 0.1 header it is header-malformed
+    h.owner_pub = KAT.keys.owner_id; await writeFile(join(forged, 'capsule.json'), cc.canonicalize(h));
+    assert.ok(classes(await cc.verifyCapsule({ dir: forged, expectedOwnerPub: KAT.keys.owner_id })).includes('header-malformed'));
+    // (d) and a 0.2 capsule is never vouched for by an Ed25519 key, not even the bundle's own half
+    const dir = await materialize(KAT.capsule_files, await tmp('pq-1-kat'));
+    assert.deepEqual(classes(await cc.verifyCapsule({ dir, expectedOwnerPub: KAT.keys.owner.ed25519_pub })), ['owner-untrusted']);
   });
 });
 
@@ -141,7 +222,7 @@ describe('ohana-capsule/0.2 · round trips, law L26 (i), and 0.1 compatibility',
   test('a hybrid owner seals a 0.2 capsule for a hybrid recipient; the header carries sig_alg, owner, owner_id and no owner_pub; one flipped half of the signature is signature-invalid', async () => {
     const base = await tmp('pq-rt'); const src = await srcTree(base);
     const owner = cc.generateOwnerKeys({ pq: true }); const rec = cc.generateHybridRecipient();
-    assert.equal(owner.alg, cc.HYBRID_SIG_ALG); assert.equal(owner.publicKey.length, 43); assert.equal(cc.publicKeyOf(owner.secretKey), owner.publicKey);
+    assert.equal(owner.alg, cc.HYBRID_SIG_ALG); assert.equal(owner.publicKey.length, 48); assert.ok(owner.publicKey.startsWith('oid1:')); assert.equal(cc.publicKeyOf(owner.secretKey), owner.publicKey);
     const made = await cc.createCapsule({ srcDir: src, outDir: join(base, 'out'), agent: AGENT, policy: { allow: ['core/**'] }, recipients: [{ type: cc.HYBRID_WRAP_TYPE, kid: rec.kid, ...rec.keys }], ownerSecretKey: owner.secretKey, refKey: randomBytes(32) });
     const h = made.header;
     assert.equal(h.spec, cc.SPEC_02); assert.equal(h.sig_alg, cc.HYBRID_SIG_ALG); assert.deepEqual(h.owner, owner.keys); assert.equal(h.owner_id, owner.publicKey); assert.equal('owner_pub' in h, false);
@@ -188,14 +269,24 @@ describe('ohana-capsule/0.2 · round trips, law L26 (i), and 0.1 compatibility',
     const c3 = await cc.createCapsule({ srcDir: src, outDir: join(base, 'out3'), agent: AGENT, policy: { allow: ['core/**'] }, recipients: [{ type: 'passphrase', kid: 'p', passphrase: 'x' }], ownerSecretKey: ed, refKey, seq: 3, previous: c2.capsuleId });
     v = await cc.verifyCapsule({ dir: c3.dir, previousDir: c2.dir, expectedOwnerPub: pq.keys }); assert.deepEqual(classes(v), ['previous-mismatch'], 'no downgrade after a 0.2 capsule');
     const r = await cc.restoreCapsule({ dir: c1.dir, destDir: join(base, 'd1'), recipient: { type: 'passphrase', passphrase: 'x' }, expectedOwnerPub: pq.keys }); assert.equal(r.ok, true); assert.equal(r.report.spec, cc.SPEC);
+    // PQ-2: once the upgraded owner closes the classical door (acceptLegacy: false) the bundle vouches for 0.2 only — the pre-upgrade capsule is owner-untrusted in verify, restore and the header drill
+    v = await cc.verifyCapsule({ dir: c1.dir, expectedOwnerPub: pq.keys, acceptLegacy: false }); assert.deepEqual(classes(v), ['owner-untrusted']); assert.equal(v.trusted, false); assert.match(v.errors[0].message, /acceptLegacy is off/);
+    const rr = await cc.restoreCapsule({ dir: c1.dir, destDir: join(base, 'd2'), recipient: { type: 'passphrase', passphrase: 'x' }, expectedOwnerPub: pq.keys, acceptLegacy: false }); assert.equal(rr.ok, false); assert.equal(rr.report.failures[0].class, 'owner-untrusted'); assert.equal(rr.destDir, null);
+    assert.equal((await cc.inspectCapsuleHeader({ dir: c1.dir, expectedOwnerPub: pq.keys, acceptLegacy: false })).trusted, false);
+    assert.equal((await cc.verifyCapsule({ dir: c2.dir, expectedOwnerPub: pq.keys, acceptLegacy: false })).trusted, true, 'the 0.2 capsule is untouched by the policy');
+    await assert.rejects(cc.verifyCapsule({ dir: c1.dir, expectedOwnerPub: pq.keys, acceptLegacy: 'no' }), (e) => e.class === 'bad-options');
   });
 
-  test('the anchor forms: a 43-char string, 32 bytes, a bundle or a HybridSigningKey are accepted; junk is bad-options (never "no anchor")', async () => {
+  test('the anchor forms are TYPED BY SHAPE: an owner_id string, a bundle (0.2); an Ed25519 string or 32 bytes (0.1 only); a PRIVATE HybridSigningKey is refused (pass .publicKeys); junk is bad-options (never "no anchor")', async () => {
     const base = await tmp('pq-anchor'); const src = await srcTree(base);
     const pq = cc.generateOwnerKeys({ pq: true });
     const made = await cc.createCapsule({ srcDir: src, outDir: join(base, 'out'), agent: AGENT, policy: { allow: ['core/**'] }, recipients: [{ type: 'passphrase', kid: 'p', passphrase: 'x' }], ownerSecretKey: pq.secretKey, refKey: randomBytes(32) });
-    for (const a of [pq.publicKey, Buffer.from(cc.b64u.decode(pq.publicKey)), pq.keys, pq.secretKey]) assert.equal((await cc.verifyCapsule({ dir: made.dir, expectedOwnerPub: a })).trusted, true);
-    for (const junk of ['short', 42, { ed25519_pub: pq.keys.ed25519_pub }, { ed25519_pub: 'x', mldsa65_pub: 'y' }, Buffer.alloc(31)]) await assert.rejects(cc.verifyCapsule({ dir: made.dir, expectedOwnerPub: junk }), (e) => e.class === 'bad-options', JSON.stringify(junk));
+    for (const a of [pq.publicKey, pq.keys, pq.secretKey.publicKeys]) assert.equal((await cc.verifyCapsule({ dir: made.dir, expectedOwnerPub: a })).trusted, true);
+    for (const a of [pq.keys.ed25519_pub, Buffer.from(cc.b64u.decode(pq.keys.ed25519_pub))]) assert.deepEqual(classes(await cc.verifyCapsule({ dir: made.dir, expectedOwnerPub: a })), ['owner-untrusted'], 'an Ed25519 key anchors no 0.2 capsule');
+    await assert.rejects(cc.verifyCapsule({ dir: made.dir, expectedOwnerPub: pq.secretKey }), (e) => e.class === 'bad-options' && /PRIVATE/.test(e.message), 'PQ-9: a secret key is not a trust anchor');
+    for (const junk of ['short', 42, { ed25519_pub: pq.keys.ed25519_pub }, { ed25519_pub: 'x', mldsa65_pub: 'y' }, Buffer.alloc(31), Buffer.from(cc.b64u.decode(pq.publicKey.slice(5))).subarray(0, 32).toString('hex'), 'oid1:' + 'x'.repeat(43), 'oid2:' + pq.publicKey.slice(5)]) {
+      await assert.rejects(cc.verifyCapsule({ dir: made.dir, expectedOwnerPub: junk }), (e) => e.class === 'bad-options' && /anchor malformed|PRIVATE/.test(e.message), JSON.stringify(junk));
+    }
   });
 
   test('performance, MEASURED (printed for docs/PQ.md; never typed): hybrid keygen · sign · verify · encapsulate · decapsulate vs their classical halves', () => {

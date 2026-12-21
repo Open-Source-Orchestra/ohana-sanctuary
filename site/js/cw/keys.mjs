@@ -100,14 +100,14 @@ export async function ownerIdOf(bundle) {
   return OWNER_ID_PREFIX + b64u.encode(await sha256(canonicalize(ownerBundleOf(bundle))));
 }
 /** true iff `s` has the owner_id shape ("oid1:" + canonical base64url of 32 bytes). */
-export const isOwnerId = (s) => { if (typeof s !== 'string' || !OWNER_ID_RE.test(s)) return false; try { b64u.decodeFixed(s.slice(OWNER_ID_PREFIX.length), 32, 'owner_id'); return true; } catch { return false; } };
+export const isOwnerId = (s) => { if (typeof s !== 'string' || !OWNER_ID_RE.test(s)) return false; try { return b64u.encode(b64u.decodeFixed(s.slice(OWNER_ID_PREFIX.length), 32, 'owner_id')) === s.slice(OWNER_ID_PREFIX.length); } catch { return false; } }; // canonical: re-encodes to itself
 /** The 32 digest bytes of an owner_id (what capsule_aad binds). Throws bad-key for anything else. */
 export function ownerIdBytes(s) {
   if (!isOwnerId(s)) throw new CapsuleError('bad-key', 'not an owner_id ("oid1:" followed by 43 base64url characters)');
   return b64u.decodeFixed(s.slice(OWNER_ID_PREFIX.length), 32, 'owner_id');
 }
 /** true iff `s` has the shape of a 0.1 owner_pub / Ed25519 public key (canonical base64url of 32 bytes). */
-export const isEd25519PubString = (s) => { if (typeof s !== 'string' || !B64U_32_RE.test(s)) return false; try { b64u.decodeFixed(s, 32, 'owner_pub'); return true; } catch { return false; } };
+export const isEd25519PubString = (s) => { if (typeof s !== 'string' || !B64U_32_RE.test(s)) return false; try { return b64u.encode(b64u.decodeFixed(s, 32, 'owner_pub')) === s; } catch { return false; } }; // canonical: re-encodes to itself
 
 /**
  * The detailed verdict of a detached signature — the same contract as capsule-core's verifyDetachedDetail:

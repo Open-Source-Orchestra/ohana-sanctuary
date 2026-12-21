@@ -35,7 +35,7 @@ const classes = (v) => [...new Set(v.errors.map((e) => e.class))].sort();
 
 // ───────────────────────────────────────── (iii) the words: a pure lint ─────────────────────────────────────────
 /** The claims the law forbids about OUR work (case-insensitive). "post-quantum safe"/"quantum-resistant" are allowed only as part of a sentence that DENIES them (see denies). */
-export const PQ_CLAIM_RE = /quantum[-\s]?proof|quantum[-\s]?safe|completely[-\s]safe|unhackable|post-quantum[-\s]secure|100\s?%[-\s]?(?:safe|secure)/gi;
+export const PQ_CLAIM_RE = /quantum[-\s]?proof|quantum[-\s]?safe|quantum[-\s]?resistant|quantum[-\s]?secure|quantum[-\s]?immune|completely[-\s]safe|unhackable|unbreakable|future[-\s]?proof|immune\s+to|safe\s+(?:against|from)\s+(?:a\s+)?quantum|post-quantum[-\s]secure|100\s?%[-\s]?(?:safe|secure)/gi; // widened on PAʻA's PQ-7 (21 Dec 2026)
 const DENY_RE = /\b(?:not|never|no|nothing|nobody|neither|nor|without|cannot|can['’]t|do not|don['’]t|does not|doesn['’]t|is not|isn['’]t|are not|aren['’]t|forbid\w*|refuse\w*|avoid\w*|instead of|rather than)\b/i;
 /** Problems in one text: [{ line, text }]. A hit on a line (or the line before) that denies the claim — the law and its lint naming the forbidden words — is not a claim. */
 export function pqClaimProblems(text) {
@@ -61,6 +61,8 @@ const inScope = (rel) => !isTestPath(rel) && !/(?:^|\/)node_modules\//.test(rel)
 describe('laws/pq-ready (L26) · (iii) the words', () => {
   it('L26 · the lint can fail: a dishonest fixture is flagged, a denial is not, the law table is not', () => {
     assert.deepEqual(pqClaimProblems('Our capsule is quantum-proof.\nWe are quantum safe now.\nIt is completely safe and unhackable.').map((p) => p.word.toLowerCase()), ['quantum-proof', 'quantum safe', 'completely safe', 'unhackable']);
+    assert.deepEqual(pqClaimProblems('A quantum-resistant vault.\nQuantum-secure memory, future-proof and immune to Shor.\nSafe against quantum attack.').map((p) => p.word.toLowerCase()), ['quantum-resistant', 'quantum-secure', 'future-proof', 'immune to', 'safe against quantum'], 'PAʻA PQ-7: the wider net');
+    assert.deepEqual(pqClaimProblems('We do not call it quantum-resistant or future-proof; nothing is immune to a break.'), [], 'denials still pass');
     assert.deepEqual(pqClaimProblems('We never say "quantum-proof" or "completely safe".\nnot quantum-safe, post-quantum ready — hybrid classical + NIST FIPS 203/204.\nnothing here is unhackable.'), []);
     assert.deepEqual(pqClaimProblems(readFileSync(join(REPO, 'docs/LAWS.md'), 'utf8')), [], 'the law row names the words it forbids');
     assert.deepEqual(pqClaimProblems(readFileSync(join(REPO, 'docs/PQ.md'), 'utf8')), []);
@@ -186,6 +188,11 @@ describe('laws/pq-ready (L26) · (ii) both halves must verify — Node, the brow
 
   it('L26 · the browser module (site/js/capsule-web.mjs, run in Node): the same three verdicts', async () => {
     assert.deepEqual(bothHalvesProblems(await webVerdicts(cw)), []);
+  });
+
+  it('L26 · PQ-8 (PAʻA): where this Node has ML-KEM-768 / ML-DSA-65, its WebCrypto MUST too — a WICG "Modern Algorithms" draft rename would make the browser twin refuse every 0.2 capsule (honestly, but silently): this row FAILS, never skips, the day that lands', async () => {
+    const sup = await cw.pqSupport();
+    assert.deepEqual(sup, { mldsa65: true, mlkem768: true, ok: true }, `node:crypto has the algorithms but the Node-hosted WebCrypto twin lost them: ${JSON.stringify(sup)} — the draft moved (algorithm names, raw-seed, encapsulateBits/decapsulateBits); cw/pq.mjs must follow`);
   });
 
   it('L26 · the Python CLI (ohcap, python3 -I): the KAT verifies with the backend; each flipped half is signature-invalid; WITHOUT the backend it is pq-unsupported and exit 1 — never ok', async () => {
