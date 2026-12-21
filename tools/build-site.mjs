@@ -120,6 +120,7 @@ const DOCS = [
   { src: 'docs/PQ.md', dest: 'spec/pq/index.html', title: 'Post-quantum ready, honestly', kind: 'spec' },
   { src: 'spec/reserve-0.1.md', dest: 'spec/reserve-0.1/index.html', title: 'ohana-reserve/0.1 — the Reserve', kind: 'spec' },
   { src: 'spec/thirds-0.1.md', dest: 'spec/thirds-0.1/index.html', title: 'ohana-thirds/0.1 — memory in thirds', kind: 'spec' },
+  { src: 'spec/thirds-0.2.md', dest: 'spec/thirds-0.2/index.html', title: 'ohana-thirds/0.2 — the triangle, the mirrors, forgetting', kind: 'spec' },
   { src: 'spec/bell-0.1.md', dest: 'spec/bell-0.1/index.html', title: 'ohana-bell/0.1 — the Bell', kind: 'spec' },
   { src: 'spec/door-0.1.md', dest: 'spec/door-0.1/index.html', title: 'ohana-door/0.1 — the Door Kit', kind: 'spec' },
   { src: 'spec/gift-0.1.md', dest: 'spec/gift-0.1/index.html', title: 'ohana-gift/0.1 — the Gift Rail', kind: 'spec' },
@@ -243,7 +244,8 @@ async function collect(targetDir, origin, { base = '/', indexable = false, landi
   // 3a · memory in thirds (lane thirds, 20 Dec 2026): THE VERDICT as the pure module the adapter itself imports (adapters/thirds-verdict.mjs — ReserveError from
   //      the same shim), copied byte for byte so the page's "see a copy heal" demo and the vectors replay run the real verdictOf, never a fork (L17); and the
   //      cloud-provider registry the home third can ride on, as data for the provider chips (site/js/thirds.mjs reads data/providers.json)
-  for (const f of closure([join(rs, 'adapters/thirds-verdict.mjs')], { stub: [join(rs, 'util.mjs')] })) out.copy(`vendor/reserve/${posixRel(relative(rs, f))}`, f);
+  for (const f of closure([join(rs, 'adapters/thirds-verdict.mjs'), join(rs, 'adapters/thirds-roles.mjs')], { stub: [join(rs, 'util.mjs')] })) out.copy(`vendor/reserve/${posixRel(relative(rs, f))}`, f);
+  //      v0.2 (lane triangle, 21 Dec 2026): THE ROLES too (adapters/thirds-roles.mjs — mirrorPlan · writeState · declaredVerdict, pure) so the mirror tile and the v2 vectors run the real rules
   out.copy('data/providers.json', join(rs, 'adapters/providers.json'));
 
   // 3b · capsule-web's secret scanner IS capsule-core's rule code (PAʻA SITE-4: hand-copied rules left every Node false negative in the browser too) — generated, with a browser decoder
@@ -266,6 +268,7 @@ async function collect(targetDir, origin, { base = '/', indexable = false, landi
   out.copy('data/vectors/capsule-v1.json', join(REPO, 'spec/vectors/capsule-v1.json'));
   out.copy('data/vectors/secrets.json', join(REPO, 'spec/vectors/secrets.json'));
   out.copy('data/vectors/thirds-v1.json', join(REPO, 'spec/vectors/thirds-v1.json'));   // the verdict vectors, replayed in the page by the real verdictOf
+  out.copy('data/vectors/thirds-v2.json', join(REPO, 'spec/vectors/thirds-v2.json'));   // the roles vectors (0.2: mirrors never vote · write states · content classes), replayed by the real roles module
   out.copy('data/vectors/capsule-0.2/kat-capsule.json', join(REPO, 'spec/vectors/capsule-0.2/kat-capsule.json'));     // the post-quantum known-answer vectors (0.2), run in-page where WebCrypto has ML-KEM/ML-DSA
   out.copy('data/vectors/capsule-0.2/kat-signature.json', join(REPO, 'spec/vectors/capsule-0.2/kat-signature.json'));
 

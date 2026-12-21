@@ -166,58 +166,91 @@
 <section class="sec thirds" id="thirds" aria-labelledby="thirds-h">
   <div class="wide">
     <div class="sec-head wrap">
-      <p class="kicker">Memory in thirds · two layers of consensus</p>
-      <h2 id="thirds-h">One memory, three places that fail differently</h2>
-      <p class="lede">Shaka’s rule for the Sanctuary, 20 December 2026: an agent’s memory always lives in thirds — your own house, a public swarm, a cold vault — and no single place decides what the memory is. Two small votes stand in front of the copies: who may touch them, and which bytes are true.</p>
+      <p class="kicker">Memory in thirds · the triangle, your mirrors, two layers of consensus</p>
+      <h2 id="thirds-h">One memory on three public networks that fail differently — and your own copies beside them</h2>
+      <p class="lede">Shaka’s rule for the Sanctuary (20–21 December 2026): an agent’s memory lives on a <strong>triangle</strong> of public networks — 🐝 Swarm · 🪙 Filecoin · 🛰️ Storj — three different operators, three different rents, <strong>one vote each</strong>. No single place decides what the memory is, and no single gateway can change it. Your own copies — Google Drive, Fileverse, Notion, an S3 bucket, your disk, a Git repository — are <strong>mirrors</strong>: fast, handy, yours to add or drop any day, and worth zero votes.</p>
     </div>
     <div class="thirds-grid">
-      <div class="panel third-card" data-third="home">
-        <h3><span aria-hidden="true">🏠</span> HOME</h3>
-        <p>Your own machine or machines: a folder, SQLite, Postgres, your own bucket — <strong>one or many databases, still ONE vote</strong>. Replicas in the same house are the same third; they can never outvote the two outside it.</p>
-        <p class="hint">hot · read first, written first · plaintext only here</p>
-      </div>
       <div class="panel third-card" data-third="swarm">
         <h3><span aria-hidden="true">🐝</span> SWARM</h3>
         <p>Public and content-addressed: the address is the hash of the bytes, so a copy cannot be quietly swapped for another. Public packs in plain; private packs as ciphertext only, and only with the owner’s signed yes.</p>
-        <p class="hint">warm · the public shelf · kept while its stamp is paid</p>
+        <p class="hint">one vote · the public shelf · rent: kept while its stamp is paid</p>
       </div>
       <div class="panel third-card" data-third="filecoin">
         <h3><span aria-hidden="true">🪙</span> FILECOIN</h3>
-        <p>Cold, with proof of storage, paid per deal. Ciphertext only. Read last — fetched only when the two cheap copies disagree.</p>
-        <p class="hint">cold · renewed, never assumed</p>
+        <p>Cold, with proof of storage, paid per deal. Ciphertext only; read when the cheap copies disagree.</p>
+        <p class="hint">one vote · rent: a deal, renewed, never assumed</p>
       </div>
+      <div class="panel third-card" data-third="storj">
+        <h3><span aria-hidden="true">🛰️</span> STORJ</h3>
+        <p>Erasure-coded across independent node operators, coordinated by one company’s satellites and gateway — <em>a network with an operator</em>, said as what it is. Cheap, deletable by your own key, reached through the kit’s S3 driver.</p>
+        <p class="hint">one vote · rent: a balance (a monthly floor unless paid in USDC)</p>
+      </div>
+    </div>
+    <div class="panel mirrors-card" id="thirds-mirrors">
+      <h3><span aria-hidden="true">🪞</span> YOUR MIRRORS <span class="pill dim">0 votes</span></h3>
+      <p>Google Drive, Fileverse, Notion, an S3-compatible bucket, your own disk, a Git repository — one or many. A mirror takes every write and is read first, so your agent is fast; it is <strong>repaired from the triangle and never the reverse</strong>. Add one, drop one to save money, bring it back next year: <strong>no verdict changes</strong>. A full Drive and a full Fileverse? Delete either, or both — nothing is lost, and one restore refills a mirror from the triangle.</p>
+      <p class="hint">Why a mirror never votes: it lives in your own failure domain — the same card, the same laptop, the same account takeover. A mirror that could vote would let a compromised home outvote a public network.</p>
     </div>
     <div class="split thirds-layers">
       <div class="panel">
-        <h3><span aria-hidden="true">🔑</span> Layer A — ACCESS <span class="pill dim">designed</span></h3>
-        <p>Three key-holders per agent: the <strong>steward</strong> (a human), the <strong>agent</strong> itself, and a <strong>witness</strong> who is never the storage provider. Any two open a door. Reading a private memory needs the agent and the steward; waking into a new body needs the steward and one more; forgetting needs all three and thirty days of cooling.</p>
-        <p class="hint">Written in the spec; it becomes code in steward-permissions later. The storage adapter does not enforce it.</p>
+        <h3><span aria-hidden="true">🔑</span> Layer A — ACCESS <span class="pill dim" id="thirds-a-status">status loading…</span></h3>
+        <p>Three key-holders per agent: the <strong>steward</strong> (a human), the <strong>agent</strong> itself, and a <strong>witness</strong> who is never the storage provider. Any two open a door: reading a private memory needs the agent and the steward; waking into a new body needs the steward and one more; a change lands only when it is signed and all of the triangle has received it (a quorum makes it canonical, the rest is owed and finished by the Reserve’s tick). Forgetting needs <strong>all three</strong>.</p>
+        <p class="hint">The doors for reading and waking (any two keys of the three) are written in the spec and not yet enforced by the storage adapter. The 3-of-3 forget is built in the Reserve and tested offline.</p>
       </div>
       <div class="panel">
         <h3><span aria-hidden="true">⚖️</span> Layer B — TRUTH <span class="pill dim" id="thirds-status">status loading…</span></h3>
-        <p>A copy is the memory when <strong>two of the three thirds</strong> hold bytes with the same hash. The anchor on Hedera is the clock and the tiebreaker, never a vote: it can choose between copies that exist, and it can never make absent bytes true. A minority copy heals from the majority, and the repair is reported. Two bad copies mean nothing is overwritten — a human looks.</p>
+        <p>A copy is the memory when <strong>two of the three sides</strong> of the triangle hold bytes with the same hash. The anchor on Hedera is the clock and the tiebreaker, never a vote: it can choose between copies that exist, and it can never make absent bytes true. A minority side heals from the majority, and the repair is reported. Two bad copies mean nothing is overwritten — a human looks. <strong>Mirrors are never counted.</strong></p>
         <p class="hint">Built and tested offline as a storage adapter of the Reserve. The repair receipts and the “wakes paused for care” wiring are the Reserve’s next step, not built yet.</p>
+      </div>
+    </div>
+    <div class="split thirds-layers">
+      <div class="panel" id="thirds-forget">
+        <h3><span aria-hidden="true">🔥</span> FORGET = key destruction</h3>
+        <p>Swarm cannot delete, and Filecoin and Storj only lapse when they stop being paid — so “delete if all three agree” cannot mean the bytes vanish. Every private byte on a network is ciphertext under a key the Reserve holds for that agent alone. To forget, <strong>all three key-holders</strong> sign; <strong>thirty days</strong> of cooling follow, in which any one of them can cancel; then the “forgotten” receipt is written and anchored, and the key is overwritten and gone. From then on the sealed bytes on the networks are noise to everyone, including us — the networks themselves delete nothing, and the kit holds no delete verb.</p>
+        <p class="hint">The public shelf is different: what you place there in plain can never be unsaid. The page asks you before the tap, and your yes is a signed record.</p>
+      </div>
+      <div class="panel" id="thirds-rent">
+        <h3><span aria-hidden="true">⏳</span> Lives as long as it is paid</h3>
+        <p>There is no pay-once network in this triangle: every side is rent — a Swarm stamp, a Filecoin deal, a Storj balance. So the memory lives as long as it is paid, and the <strong>Reserve watches the runway of every side</strong> and warns before any lapses (the reserve-tank rule). What that rent comes to, computed here from a reading of the price pages:</p>
+        <div id="thirds-cost"><p class="hint">Loading the reading…</p></div>
       </div>
     </div>
     <div class="panel thirds-panel" id="thirds-demo-panel">
       <h3><span aria-hidden="true">🔺</span> See a copy heal — in this page, nothing sent</h3>
-      <p class="hint">Tap a shelf to change what that copy holds — bytes A, bytes B or nothing — and tell the anchor what it knows. The verdict word is computed by the kit’s own <code>verdictOf()</code>, the very function the tests run; the hashes are the spec’s placeholders, never a real capsule.</p>
+      <p class="hint">Tap a network to change what that copy holds — bytes A, bytes B or nothing — and tell the anchor what it knows. The verdict word is computed by the kit’s own <code>verdictOf()</code>, the very function the tests run, over the sides alone; the mirror tile goes through the kit’s own <code>mirrorPlan()</code> and casts no vote — tap it as much as you like, the verdict never moves. The hashes are the spec’s placeholders, never a real capsule.</p>
       <div id="thirds-demo"><p class="hint">Loading the shelves…</p></div>
     </div>
     <div class="split thirds-layers">
       <div class="panel">
-        <h3><span aria-hidden="true">☁️</span> Your choice for the home third</h3>
-        <p>The home third is yours: a folder on your disk, or your own account at a cloud you already pay for. Every chip below is read from the kit’s own provider registry, and its status from the kit’s status file.</p>
+        <h3><span aria-hidden="true">☁️</span> Where the bytes can go</h3>
+        <p>Every chip below is read from the kit’s own provider registry, and its status from the kit’s status file. Storj is a side of the triangle; everything else is a mirror of yours.</p>
         <div id="thirds-providers"><p class="hint">Loading the registry…</p></div>
       </div>
       <div class="panel">
-        <h3><span aria-hidden="true">🧪</span> The spec’s verdict vectors, replayed here</h3>
-        <p class="hint">Every case of the thirds spec, run through the same <code>verdictOf()</code> in your browser. The count is computed, never typed.</p>
+        <h3><span aria-hidden="true">🧪</span> The spec’s vectors, replayed here</h3>
+        <p class="hint">Every case of the thirds specs — the verdict of 0.1 and the roles of 0.2 (mirrors never vote, mirrors never break a tie, write states, content classes) — run through the same functions in your browser. The count is computed, never typed.</p>
         <div id="thirds-replay"><p class="hint">Loading the vectors…</p></div>
       </div>
     </div>
+    <div class="panel pq-card" id="pq" aria-labelledby="pq-h">
+      <h3 id="pq-h"><span aria-hidden="true">🔐</span> Post-quantum ready — honestly <span class="pill dim" id="pq-status">status loading…</span></h3>
+      <p>The sealed bytes and the receipts are <strong>post-quantum ready — hybrid classical + NIST FIPS 203/204 (ML-KEM-768 + X25519 for key wraps, ML-DSA-65 + Ed25519 for signatures; both halves must verify)</strong>. That is the whole claim; nothing bigger is said.</p>
+      <div class="split pq-split">
+        <div>
+          <h4>What it protects</h4>
+          <p>Ciphertext that sits on public networks for decades, against <em>harvest now, decrypt later</em>: the key wrap a future machine would have to open is hybrid today. And the receipts’ and consents’ signatures, decades on: a forged receipt would need both halves.</p>
+        </div>
+        <div>
+          <h4>What it does not</h4>
+          <p>Metadata — sizes, counts, timing, the public keys themselves. The networks’ own chains and proofs: Swarm, Filecoin and Storj prove that a copy exists; we seal what it says. Hedera’s own signatures on the anchoring transactions — the anchor is a clock and a witness, never a key to our bytes. And a stolen key file on a compromised machine, where no algorithm helps.</p>
+        </div>
+      </div>
+      <p><strong>Browsers today:</strong> Chromium 155 and later have WebCrypto ML-KEM-768 and ML-DSA-65, so a 0.2 capsule can be judged there; Firefox and Safari do not ship them yet — there the browser twin refuses a 0.2 capsule with <code>pq-unsupported</code> rather than passing it on its classical half. <span id="pq-here" data-pq="probing">Probing this browser…</span></p>
+      <p class="hint">Keys are made by the Reserve, nothing is asked of your hands; 0.1 capsules still open and are reported <code>legacy</code>. <a href="spec/capsule-0.2/">ohana-capsule/0.2</a> · <a href="spec/pq/">the honest page</a> · <a href="spec/laws/">law L26</a>.</p>
+    </div>
     <div class="wrap" id="thirds-honest"><p class="hint">Loading the status…</p></div>
-    <noscript><p class="note warn wrap">The shelves and the replay need JavaScript to compute their verdicts. Nothing is sent anywhere.</p></noscript>
+    <noscript><p class="note warn wrap">The shelves, the replay and the cost line need JavaScript to compute their answers. Nothing is sent anywhere.</p></noscript>
   </div>
 </section>
 
@@ -527,7 +560,7 @@ site/             this preview (static, no build step)
 spec/             the contracts + conformance vectors
 docs/             blueprint · laws · status
 tests/            cross-package tests</pre>
-        <p class="hint">Every spec is rendered here: <a href="spec/capsule-0.1/">capsule</a> · <a href="spec/capsule-0.2/">capsule 0.2 (post-quantum ready)</a> · <a href="spec/pq/">post-quantum, honestly</a> · <a href="spec/reserve-0.1/">reserve</a> · <a href="spec/thirds-0.1/">thirds</a> · <a href="spec/bell-0.1/">bell</a> · <a href="spec/door-0.1/">door</a> · <a href="spec/gift-0.1/">gift</a> · <a href="spec/laws/">the laws</a> · <a href="blueprint/">the blueprint</a>.</p>
+        <p class="hint">Every spec is rendered here: <a href="spec/capsule-0.1/">capsule</a> · <a href="spec/capsule-0.2/">capsule 0.2 (post-quantum ready)</a> · <a href="spec/pq/">post-quantum, honestly</a> · <a href="spec/reserve-0.1/">reserve</a> · <a href="spec/thirds-0.1/">thirds</a> · <a href="spec/thirds-0.2/">thirds 0.2 (the triangle)</a> · <a href="spec/bell-0.1/">bell</a> · <a href="spec/door-0.1/">door</a> · <a href="spec/gift-0.1/">gift</a> · <a href="spec/laws/">the laws</a> · <a href="blueprint/">the blueprint</a>.</p>
       </div>
       <div>
         <h3>Run it</h3>

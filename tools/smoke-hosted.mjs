@@ -107,16 +107,24 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
     await page.waitForFunction(() => /\d+ of \d+|passed|pass/.test(document.querySelector('#conf-sum').textContent) && document.querySelectorAll('#conf-list li').length > 0, null, { timeout: 60000 });
     const conf = await page.evaluate(() => ({ sum: document.querySelector('#conf-sum').textContent.trim(), fails: [...document.querySelectorAll('#conf-list li')].filter((li) => /fail|✗|✘/i.test(li.textContent)).length }));
     rec(`${vp}: capsule-web ran the byte-exact vectors in the browser, none failed`, conf.fails === 0 && /\d/.test(conf.sum), JSON.stringify(conf));
-    // memory in thirds: the shelves answer through the REAL verdictOf (3/3 → 2/3 repairing → disputed → anchored → lost), every vector agrees, the chips are drawn
-    await page.waitForFunction(() => window.__osk.thirds && document.querySelector('#thirds-demo [data-testid="thirds-verdict"]') && document.querySelectorAll('#thirds-providers .chip').length > 0, null, { timeout: 15000 });
+    // memory in thirds v0.2: the sides answer through the REAL verdictOf (3/3 → 2/3 repairing → disputed → anchored → lost), the MIRROR tile never moves the verdict
+    // (real mirrorPlan), every vector of 0.1 + 0.2 agrees, the chips are drawn (Storj a side, the rest mirrors), the rent line is computed, the PQ sentence + probe are there
+    await page.waitForFunction(() => window.__osk.thirds && document.querySelector('#thirds-demo [data-testid="thirds-verdict"]') && document.querySelectorAll('#thirds-providers .chip').length > 0 && document.querySelector('#thirds-cost [data-testid="cost-line"]') && document.querySelector('#pq-here') && document.querySelector('#pq-here').getAttribute('data-pq') !== 'probing', null, { timeout: 20000 });
     const thirds = await page.evaluate(() => {
       const t = window.__osk.thirds; const word = () => document.querySelector('#thirds-demo [data-testid="thirds-verdict"]').getAttribute('data-verdict');
-      const seq = [word()]; t.set('filecoin', 'B'); seq.push(word()); t.set('swarm', 'missing'); seq.push(word()); t.anchor(true); seq.push(word()); t.set('home', 'missing'); seq.push(word());
-      t.set('home', 'A'); t.set('swarm', 'A'); t.set('filecoin', 'A'); t.anchor(false); seq.push(word());
-      return { seq, replay: t.replay, chips: document.querySelectorAll('#thirds-providers .chip').length, sum: document.querySelector('#thirds-replay [data-testid="replay-sum"]').textContent.trim(), honest: document.querySelector('#thirds-honest').textContent.trim().slice(0, 160) };
+      const seq = [word()]; const mirrorMoves = [];
+      mirrorMoves.push([word(), t.mirror('B'), t.mirrorNote()]); t.mirror('A');
+      t.set('filecoin', 'B'); seq.push(word()); t.set('swarm', 'missing'); seq.push(word());
+      mirrorMoves.push([word(), t.mirror('missing'), t.mirrorNote()]); mirrorMoves.push([word(), t.mirror('A'), t.mirrorNote()]);
+      t.anchor(true); seq.push(word()); t.set('storj', 'missing'); seq.push(word());
+      t.set('storj', 'A'); t.set('swarm', 'A'); t.set('filecoin', 'A'); t.anchor(false); seq.push(word());
+      return { seq, mirrorMoves, replay: t.replay, chips: document.querySelectorAll('#thirds-providers .chip').length, sides: document.querySelectorAll('#thirds-providers .chip[data-role="side"]').length, mirrors: document.querySelectorAll('#thirds-providers .chip[data-role="mirror"]').length,
+        sum: document.querySelector('#thirds-replay [data-testid="replay-sum"]').textContent.trim(), honest: document.querySelector('#thirds-honest').textContent.trim().slice(0, 160), cost: t.cost(), pq: document.querySelector('#pq').textContent.includes('post-quantum ready — hybrid classical + NIST FIPS 203/204'), pqHere: document.querySelector('#pq-here').getAttribute('data-pq') };
     });
-    rec(`${vp}: memory in thirds — the shelves answer through the real verdictOf (3/3 → 2/3 repairing → disputed → anchored → lost), every vector agrees, the provider chips are drawn`,
-      thirds.seq.join(' ') === 'CANONICAL_3 CANONICAL_2_REPAIRING DISPUTED CANONICAL_ANCHORED_REPAIRING LOST CANONICAL_3' && thirds.replay.total > 0 && thirds.replay.pass === thirds.replay.total && thirds.chips > 0 && /^\d+ of \d+ vectors agree/.test(thirds.sum) && /pass/.test(thirds.honest), JSON.stringify(thirds).slice(0, 400));
+    rec(`${vp}: memory in thirds v0.2 — the sides answer through the real verdictOf (3/3 → 2/3 repairing → disputed → anchored → lost), the mirror tile never moves the verdict, every vector of 0.1 + 0.2 agrees, Storj a side and the rest mirrors among the chips, the rent computed, the post-quantum sentence and this browser's probe`,
+      thirds.seq.join(' ') === 'CANONICAL_3 CANONICAL_2_REPAIRING DISPUTED CANONICAL_ANCHORED_REPAIRING LOST CANONICAL_3' && thirds.mirrorMoves.every(([before, after]) => before === after) && thirds.mirrorMoves.map((m) => m[2]).join(' ') === 'repair undecided undecided'
+      && thirds.replay.total > 0 && thirds.replay.pass === thirds.replay.total && thirds.replay.v2.total > 0 && thirds.chips > 0 && thirds.sides === 1 && thirds.mirrors === thirds.chips - 1 && /^\d+ of \d+ vectors agree/.test(thirds.sum) && /pass/.test(thirds.honest)
+      && /≈ \$\d+\.\d\d a month for the ʻohana’s memory/.test(thirds.cost || '') && thirds.pq && ['ok', 'unsupported'].includes(thirds.pqHere), JSON.stringify(thirds).slice(0, 600));
     // the gift card in demo mode opens
     await page.locator('#rail-open').click();
     await page.waitForFunction(() => { const h = document.querySelector('[data-ogr-host]'); const c = h && h.shadowRoot && h.shadowRoot.querySelector('.card'); return c && c.getAttribute('data-state') === 'intro' && /Demo — no real funds/.test(c.innerText); }, null, { timeout: 20000 });
@@ -150,13 +158,13 @@ for (const [vp, opts] of [['phone 390', { viewport: { width: 390, height: 844 },
     await ra.locator('#play').click();
     rec(`${vp}: the theater and the radio run inside their frames and each plays its synthetic tone after a tap`, true, '');
     // every other page of the site loads under the same rules
-    for (const p of ['blueprint/', 'spec/capsule-0.1/', 'spec/reserve-0.1/', 'spec/thirds-0.1/', 'spec/bell-0.1/', 'spec/door-0.1/', 'spec/gift-0.1/', 'spec/laws/']) {
+    for (const p of ['blueprint/', 'spec/capsule-0.1/', 'spec/reserve-0.1/', 'spec/thirds-0.1/', 'spec/thirds-0.2/', 'spec/bell-0.1/', 'spec/door-0.1/', 'spec/gift-0.1/', 'spec/laws/']) {
       const r = await page.goto(url + p, { waitUntil: 'load', timeout: 30000 });
       await page.waitForSelector('#oso-frames[data-osof-ready]', { state: 'attached', timeout: 20000 });
       const sw = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       if (!(r.status() === 200 && sw)) throw new Error(`page ${p}: status ${r.status()}, no-horizontal-scroll ${sw}`);
     }
-    rec(`${vp}: the blueprint, six specs and the laws load under the prefix, wear the frame, no horizontal scroll`, true, '');
+    rec(`${vp}: the blueprint, seven specs and the laws load under the prefix, wear the frame, no horizontal scroll`, true, '');
   } catch (e) { rec(`${vp}: smoke`, false, String(e.message).slice(0, 300)); }
   rec(`${vp}: only this origin was contacted, no console error, no 4xx/5xx`, external.length === 0 && errors.length === 0 && bad.length === 0, JSON.stringify({ external: external.slice(0, 3), errors: errors.slice(0, 3), bad: bad.slice(0, 3) }));
   await ctx.close();

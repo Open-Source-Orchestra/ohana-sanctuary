@@ -22,11 +22,12 @@
     },
     {
       "id": "sanctuary",
-      "label": "Your Sanctuary — agents that sleep, wake anywhere, and prove it · memory in thirds",
+      "label": "Your Sanctuary — agents that sleep, wake anywhere, and prove it · memory in thirds · post-quantum ready",
       "parts": [
         "sanctuary",
         "thirds",
-        "cloud-providers"
+        "cloud-providers",
+        "pq"
       ]
     },
     {
@@ -168,12 +169,16 @@
       "id": "thirds",
       "emoji": "🔺",
       "name": "Memory in thirds",
-      "short": "home · swarm · filecoin · 2-of-3 decides",
-      "get": "A capsule lives in three places that fail differently — your own house, a public swarm, a cold vault — and a copy is the memory only when two of the three hold the same bytes. The anchor is the clock and the tiebreaker, never a vote; a minority copy heals from the majority; nothing disputed is ever overwritten. Layer A, who may touch the memory (steward · agent · witness, any two), is written in the spec and becomes code later.",
-      "where": "packages/reserve/src/adapters/storage-thirds.mjs + thirds-verdict.mjs · GPL-3.0-or-later; the vectors are data (CC BY-SA 4.0)",
-      "spec": "spec/thirds-0.1/",
-      "specLabel": "ohana-thirds/0.1",
+      "short": "the triangle votes · your mirrors never · 2-of-3 decides",
+      "get": "A capsule lives on a triangle of public networks that fail differently — Swarm, Filecoin, Storj — and a copy is the memory only when two of the three hold the same bytes. Your own places (a disk, Drive, Notion, a bucket, a Git repository) are mirrors: written on every save, read first, repaired from the triangle and never the reverse, worth zero votes — add or drop one any day. The anchor is the clock and the tiebreaker, never a vote; a minority side heals from the majority; nothing disputed is ever overwritten; a change lands only when the triangle received it. Forgetting on networks that cannot delete is key destruction: all three key-holders, thirty days of cooling, then the key is gone and the sealed bytes are noise to everyone. The triangle is rent on every side, so it lives as long as it is paid and the Reserve watches the runway.",
+      "where": "packages/reserve/src/adapters/storage-thirds.mjs + thirds-verdict.mjs + thirds-roles.mjs + drivers/storj.mjs + src/forget.mjs · GPL-3.0-or-later; the vectors are data (CC BY-SA 4.0)",
+      "spec": "spec/thirds-0.2/",
+      "specLabel": "ohana-thirds/0.2",
       "more": [
+        {
+          "label": "ohana-thirds/0.1 (the verdict)",
+          "href": "spec/thirds-0.1/"
+        },
         {
           "label": "law L25",
           "href": "spec/laws/"
@@ -184,7 +189,8 @@
         }
       ],
       "rows": [
-        "thirds — memory in"
+        "thirds — memory in",
+        "thirds v0.2"
       ],
       "tests": [
         "reserve"
@@ -192,10 +198,10 @@
     },
     {
       "id": "cloud-providers",
-      "emoji": "☁️",
-      "name": "Cloud providers",
-      "short": "your own cloud as the home third",
-      "get": "The home third can be your own account at a cloud you already pay for: S3-compatible stores, Google Drive, Notion, or a Fileverse portal. One adapter carries every rule — ciphertext only, the upload is the consent gate, size limits before any request, no delete — and thin drivers speak each provider’s API. Keys stay in your own key files, readable by you alone; the kit never stores them.",
+      "emoji": "🪞",
+      "name": "Your mirrors",
+      "short": "your own cloud, disk or Git repository · 0 votes",
+      "get": "Your mirrors can be any account you already pay for — S3-compatible stores, Google Drive, Notion, a Fileverse portal — or a Git repository you push to GitHub (public for the public shelf, private for ciphertext). One adapter carries every rule — ciphertext only, the upload is the consent gate, size limits before any request, no delete — and thin drivers speak each provider’s API. Keys stay in your own key files, readable by you alone; the kit never stores them. The same adapter and the S3 driver reach Storj, the third side of the triangle.",
       "where": "packages/reserve/src/adapters/storage-object.mjs + drivers/ · GPL-3.0-or-later; providers.json is configuration read by code",
       "spec": "spec/reserve-0.1/",
       "specLabel": "ohana-reserve/0.1",
@@ -203,6 +209,34 @@
         "cloud storage"
       ],
       "tests": [
+        "reserve"
+      ]
+    },
+    {
+      "id": "pq",
+      "emoji": "🔐",
+      "name": "Post-quantum ready",
+      "short": "hybrid classical + NIST FIPS 203/204 · both halves must verify",
+      "get": "Every private key wrap is hybrid X25519 + ML-KEM-768 and every signature — capsules, receipts, consents — is hybrid Ed25519 + ML-DSA-65; a half that fails is a failure, never a pass on the classical half. It protects the sealed bytes on public networks against harvest-now-decrypt-later and the receipts’ signatures decades on; it does not protect metadata, the networks’ own chains or Hedera’s own signatures, and says so. Node needs no library; Python uses an optional one and refuses honestly without it; browsers judge a 0.2 capsule where WebCrypto has the algorithms and refuse plainly where not. The words are exactly “post-quantum ready — hybrid classical + NIST FIPS 203/204”, and a law (L26) lints every public text for anything bigger.",
+      "where": "packages/capsule-core (Node, node:crypto) · packages/capsule-py (optional pqcrypto) · site/js/cw/pq.mjs (WebCrypto) · packages/reserve (hybrid keys, receipts, consent) · GPL-3.0-or-later",
+      "spec": "spec/capsule-0.2/",
+      "specLabel": "ohana-capsule/0.2",
+      "more": [
+        {
+          "label": "the honest page",
+          "href": "spec/pq/"
+        },
+        {
+          "label": "law L26",
+          "href": "spec/laws/"
+        }
+      ],
+      "rows": [
+        "post-quantum readiness"
+      ],
+      "tests": [
+        "capsule-core",
+        "capsule-py",
         "reserve"
       ]
     },

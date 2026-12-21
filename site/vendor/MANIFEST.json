@@ -51,6 +51,11 @@
       "bytes": 9624,
       "source": "spec/vectors/thirds-v1.json"
     },
+    "data/vectors/thirds-v2.json": {
+      "sha256": "fa0dd4aa4fa94d627f6d533b90bd2ef34d85df32a0e8fdec06042b4c1d6a682b",
+      "bytes": 10153,
+      "source": "spec/vectors/thirds-v2.json"
+    },
     "js/cw/scan.mjs": {
       "sha256": "6ce045faead514a587c6da92dd9c9541016802c200b86ff6bc30b47366122fa0",
       "bytes": 21787,
@@ -550,6 +555,11 @@
       "sha256": "e75d0d369cbfcab3c475402a2b74efd7da91d5e46a04478c119f727d2ceda5fb",
       "bytes": 12465,
       "source": "packages/reserve/src/adapters/brain-local.mjs"
+    },
+    "vendor/reserve/adapters/thirds-roles.mjs": {
+      "sha256": "15531fdb72c7638dda1c0cc103d8020da310216d5a2221e32c5b30fcb559d4b0",
+      "bytes": 6722,
+      "source": "packages/reserve/src/adapters/thirds-roles.mjs"
     },
     "vendor/reserve/adapters/thirds-verdict.mjs": {
       "sha256": "7fc5727ea6a1194f02ac5571b46a0f3bc8a3dbb8ad4c3ab9210581ea2a519965",

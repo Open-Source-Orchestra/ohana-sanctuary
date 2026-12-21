@@ -1,0 +1,82 @@
+{
+  "spec": "ohana-cost-reading/0.1",
+  "license": "CC BY-SA 4.0 — a reading of public price pages, hand-copied with their source and the hour they were read; the page COMPUTES every total from these inputs (law L17: no number is typed into HTML)",
+  "about": "What the TRIANGLE (Swarm · Filecoin · Storj) costs per month to hold the ʻohana's memory. Every price below is one published figure with its source URL and read time; the sizes are measurements of the ʻohana's own drive with the hour they were taken. Token prices and Swarm's chain price move daily — re-read before any real purchase; nothing here is a quote. Formulas are written out so anyone can re-run them: site/js/thirds.mjs costView().",
+  "read_at": "2026-12-21T08:52:00Z",
+  "currency": "USD",
+  "sides": {
+    "swarm": {
+      "emoji": "🐝",
+      "name": "Swarm",
+      "economy": "rent — a postage batch per chunk-block, bought in power-of-two buckets, so a small set rounds UP to the bucket (min depth ≈ 512 MiB)",
+      "inputs": {
+        "chunks_per_gib": 262144,
+        "overhead": 1.03,
+        "plur_per_chunk_per_block": 213896,
+        "blocks_per_month": 518400,
+        "plur_per_bzz": 1e16,
+        "bzz_usd": 0.1405
+      },
+      "formula": "usd_per_gib_month = chunks_per_gib × overhead × plur_per_chunk_per_block × blocks_per_month ÷ plur_per_bzz × bzz_usd",
+      "sources": [
+        { "what": "lastPrice (PLUR per chunk per block) from a Bee node's GET /chainstate", "url": "https://docs.ethswarm.org/docs/develop/access-the-swarm/buy-a-stamp-batch/", "read": "2026-12-05T00:00:00Z", "note": "the chain price of 5 Dec 2026; re-read /chainstate before buying a batch" },
+        { "what": "BZZ price in USD", "url": "https://www.coingecko.com/en/coins/swarm-bzz", "read": "2026-12-21T08:52:00Z" }
+      ]
+    },
+    "filecoin": {
+      "emoji": "🪙",
+      "name": "Filecoin Onchain Cloud",
+      "economy": "rent — a deal per data set, per copy, plus a small monthly fee per data set",
+      "inputs": {
+        "usd_per_tib_month_per_copy": 2.5,
+        "gib_per_tib": 1024,
+        "copies": 1,
+        "usd_per_dataset_month": 0.12,
+        "datasets": 1
+      },
+      "formula": "usd_month = gib × copies × usd_per_tib_month_per_copy ÷ gib_per_tib + datasets × usd_per_dataset_month",
+      "sources": [
+        { "what": "storage costs: $2.50 per TiB-month per copy, $0.12 per data set per month; CDN egress and one-time add-piece fees not counted here", "url": "https://docs.filecoin.cloud/developer-guides/storage/storage-costs", "read": "2026-12-21T08:52:00Z" }
+      ]
+    },
+    "storj": {
+      "emoji": "🛰️",
+      "name": "Storj",
+      "economy": "rent — per TB-month and per TB of egress (base-10 units); a $5 monthly minimum per account unless it pays in USDC; a small object is billed as 50 kB and kept at least 30 days",
+      "inputs": {
+        "usd_per_tb_month": 7,
+        "gb_per_tb": 1000,
+        "gib_in_gb": 1.073741824,
+        "floor_usd_month_by_card": 5,
+        "usdc_exempt_from_floor": true
+      },
+      "formula": "usd_month = gib × gib_in_gb × usd_per_tb_month ÷ gb_per_tb (egress not counted here); by card the floor applies when the total is below it",
+      "sources": [
+        { "what": "Simplified pricing: $7 per TB-month storage + $7 per TB egress; $5 minimum monthly fee, USDC-paying accounts exempt; 30-day minimum storage duration; 50 kB minimum object", "url": "https://www.storj.io/pricing", "read": "2026-12-21T08:52:00Z" },
+        { "what": "the same numbers on the developer page", "url": "https://storj.dev/dcs/pricing/simplified", "read": "2026-12-21T08:52:00Z" }
+      ]
+    }
+  },
+  "considered_not_wired": {
+    "arweave": {
+      "emoji": "🏺",
+      "name": "Arweave",
+      "economy": "pay once — a prepayment into an endowment that Arweave says covers about two hundred years of storage",
+      "inputs": { "winston_per_gib": 11435002474454, "winston_per_ar": 1e12, "ar_usd": 2.07 },
+      "formula": "usd_per_gib_once = winston_per_gib ÷ winston_per_ar × ar_usd",
+      "sources": [
+        { "what": "price of 1 GiB in winston", "url": "https://arweave.net/price/1073741824", "read": "2026-12-21T08:52:00Z" },
+        { "what": "AR price in USD", "url": "https://www.coingecko.com/en/coins/arweave", "read": "2026-12-21T08:52:00Z" }
+      ],
+      "decision": "Shaka, 21 Dec 2026 16:02 BKK: too expensive for our use — the triangle is Swarm · Filecoin · Storj"
+    }
+  },
+  "sizes": {
+    "measured_at": "2026-12-21T08:55:00Z",
+    "how": "du over the ʻohana's shared drive, by file type, inside the steward agent's own container; rounded to the GiB the way the sheet did",
+    "classes": {
+      "memory": { "label": "the ʻohana’s memory", "gib": 1, "what": "text and JSON — knowledge, continuity, receipts, cards, prompts" },
+      "everything": { "label": "everything, every video included", "gib": 20, "what": "memory + images + audio + video" }
+    }
+  }
+}

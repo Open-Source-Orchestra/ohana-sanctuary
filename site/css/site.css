@@ -597,3 +597,25 @@ html[data-stage] .lib-copies.tour{box-shadow:0 0 0 4px #fffdf8,0 0 0 9px #ffa94d
 .replay-sum{font-weight:700}
 .thirds-honest{margin:1.2rem 0 0;text-align:center}
 .thirds-honest a{overflow-wrap:anywhere}
+/* ── 🔺 v0.2: the mirror tile, the role badges, the rent line, the post-quantum card ─────────────── */
+.mirrors-card{margin-top:1rem}
+.mirrors-card h3 .pill{margin-left:.25rem;font-size:.7rem}
+.third-tile .tv{font-size:.72rem;color:#b9aedb;letter-spacing:.04em}
+.shelf-mirror{display:grid;gap:.6rem;margin-top:.8rem;align-items:center}
+@media (min-width:560px){.shelf-mirror{grid-template-columns:1fr 2fr}}
+.mirror-tile{border-style:dotted;border-color:#8a78c0;background:#1a1530}
+.mirror-tile[data-state="A"]{border-color:#5c8f74;background:#15261d}
+.mirror-tile[data-state="B"]{border-color:#9a6b66;background:#2a1a1a}
+.mirror-tile .tv{color:#f2d98d;font-weight:700}
+.mirror-note{margin:0;font-size:.9rem}
+.cost-line{margin:.6rem 0 0;font-size:1rem;overflow-wrap:anywhere}
+.cost-meta{margin:.5rem 0 0;font-size:.8rem;overflow-wrap:anywhere}
+.cost-meta a{overflow-wrap:anywhere}
+.providers .chip .pr{font-size:.74rem;font-weight:700;letter-spacing:.04em;color:#f2d98d}
+.providers .chip .pr.mirror{color:#cbc1e6}
+.pq-card{margin-top:1rem}
+.pq-card h3 .pill{margin-left:.25rem;font-size:.7rem;white-space:normal}
+.pq-card h4{margin:.2rem 0 .4rem;font-size:1rem}
+.pq-split{margin:.4rem 0 .8rem}
+#pq-here[data-pq="ok"]{color:#9be8bb}
+#pq-here[data-pq="unsupported"]{color:#f2d98d}
