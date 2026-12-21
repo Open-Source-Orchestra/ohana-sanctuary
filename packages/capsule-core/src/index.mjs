@@ -10,7 +10,7 @@ export {
   publicKeyOf, ed25519PublicKeyObject, x25519PublicKeyObject, signDetached, verifyDetached, verifyDetachedDetail, refKeyFor,
   // 0.2 — the hybrid bundles
   HybridSigningKey, HybridRecipientKey, generateHybridRecipient, loadHybridOwnerKey, loadHybridRecipientKey, hybridOwnerFromSeeds, hybridRecipientFromSeeds,
-  ownerBundleOf, ownerIdOf, isOwnerBundle, recipientBundleOf, recipientKidOf, isHybridSigningKey, isHybridRecipientKey,
+  ownerBundleOf, ownerIdOf, isOwnerBundle, isOwnerId, ownerIdBytes, OWNER_ID_PREFIX, recipientBundleOf, recipientKidOf, isHybridSigningKey, isHybridRecipientKey,
 } from './keys.mjs';
 export { pqAvailable, MLKEM, MLDSA, HYBRID_WRAP_TYPE, HYBRID_SIG_ALG, HYBRID_SIG_BYTES, HYBRID_SIG_CHARS } from './pq.mjs';
 export { scanForSecrets, RULE_IDS, EXTRA_RULE_IDS } from './scan.mjs';

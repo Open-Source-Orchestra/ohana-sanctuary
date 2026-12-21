@@ -36,7 +36,7 @@ const bad = (msg) => new CapsuleError('bad-options', msg);
  */
 export async function restoreCapsule(o) {
   if (!o || typeof o !== 'object') throw bad('restoreCapsule needs an options object');
-  const { recipient, hydrate = 'core', project, expectedOwnerPub, allowUntrusted, now, onProgress } = o;
+  const { recipient, hydrate = 'core', project, expectedOwnerPub, allowUntrusted, acceptLegacy = true, now, onProgress } = o;
   const source = resolveCapsuleInput(o);
   if (!['core', 'project', 'full'].includes(hydrate)) throw bad('hydrate must be core, project or full');
   if (hydrate === 'project' && (typeof project !== 'string' || project.length === 0)) throw bad('hydrate "project" needs a project name');
@@ -69,7 +69,7 @@ export async function restoreCapsule(o) {
   };
 
   try {
-    const checked = await readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted });
+    const checked = await readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted, acceptLegacy });
     const { header } = checked;
     report.spec = header.spec; // a 0.2 capsule's report says 0.2
     report.capsule_id = header.capsule_id;

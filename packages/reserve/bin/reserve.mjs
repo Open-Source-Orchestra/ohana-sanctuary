@@ -7,16 +7,19 @@
 // visitor/owner text comes from --text-file (or stdin with "-"), never from a flag.
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
-import { createReserve, createFsStorage, createLocalRuntime, initKeys, loadKeys, ReserveError, buildPublicView, readRegistrySync } from '../src/index.mjs';
+import { createReserve, createFsStorage, createLocalRuntime, initKeys, loadKeys, ReserveError, buildPublicView, readRegistrySync, Registry } from '../src/index.mjs';
 import { scanForSecrets } from '../src/capsule-bridge.mjs';
 import { sha256Hex } from '../src/util.mjs';
 
 const SECRET_FLAGS = new Set(['passphrase', 'password', 'key', 'secret', 'token', 'api-key', 'apikey', 'seed', 'mnemonic', 'private-key', 'text']);
 const VALUE_FLAGS = new Set(['dir', 'storage', 'agent', 'passphrase-file', 'approve-reclaim', 'door', 'face', 'project', 'hydrate', 'text-file', 'session', 'now', 'as']);
-const BOOL_FLAGS = new Set(['json', 'help']);
-const COMMANDS = ['keys-init', 'status', 'rest', 'wake', 'ask', 'tick', 'drill', 'public'];
+const BOOL_FLAGS = new Set(['json', 'help', 'done', 'reopen']);
+const COMMANDS = ['keys-init', 'keys-upgrade', 'status', 'rest', 'wake', 'ask', 'tick', 'drill', 'public'];
 const HELP = `usage: reserve <${COMMANDS.join('|')}> [--dir <project dir>] [--storage fs:<abs path>]… [--agent <slug>] [--json]
-  keys-init                      create the owner key bundle under <dir>/sanctuary/keys/ (never overwrites)
+  keys-init                      create the owner key bundle under <dir>/sanctuary/keys/ (never overwrites; hybrid Ed25519+ML-DSA-65 / X25519+ML-KEM-768 by default)
+  keys-upgrade [--done|--reopen] post-quantum upgrade state of a hybrid vault: --done closes the classical door (every 0.1 capsule, receipt and consent of
+                                 the owner's old Ed25519 key becomes owner-untrusted — run it once every agent is re-sealed and every consent re-signed);
+                                 --reopen accepts them as legacy again; neither flag = show
   status [--agent a]             state of every agent (or one)
   public                         the public view (safe to publish)
   rest   --agent a [--approve-reclaim synthetic-sandbox]
@@ -75,7 +78,24 @@ async function run(argv) {
   if (cmd === 'keys-init') {
     const dir = resolve(opts.dir ?? process.cwd());
     const r = await initKeys(dir, { passphraseFile: opts['passphrase-file'] });
-    out(opts, `${r.created ? 'created' : 'already there'}: owner public key ${r.ownerKeys.publicKey}`, { created: r.created, owner_public_key: r.ownerKeys.publicKey, recovery_public_key: r.ownerKeys.recoveryPublicKey });
+    out(opts, `${r.created ? 'created' : 'already there'}: owner ${r.ownerKeys.pq ? 'identity (owner_id)' : 'public key'} ${r.ownerKeys.publicKey}`, { created: r.created, owner_public_key: r.ownerKeys.publicKey, recovery_public_key: r.ownerKeys.recoveryPublicKey, pq: r.ownerKeys.pq });
+    return 0;
+  }
+  if (cmd === 'keys-upgrade') {
+    if (opts.done && opts.reopen) throw new Usage('--done or --reopen, not both');
+    const dir = resolve(opts.dir ?? process.cwd());
+    const { ownerKeys } = await loadKeys(dir, { passphraseFile: opts['passphrase-file'] });
+    if (!ownerKeys.pq) throw new ReserveError('not_hybrid', 'this vault holds a classical key set: there is no post-quantum upgrade to complete (docs/PQ.md §6 — generate the ML-DSA-65 / ML-KEM-768 halves beside it first)');
+    const reg = new Registry({ path: `${dir}/sanctuary/reserve/registry.json`, lockPath: `${dir}/sanctuary/reserve/registry.lock` });
+    let accept;
+    if (opts.done || opts.reopen) {
+      await reg.update((d) => {
+        if (d.owner_pub !== ownerKeys.publicKey) throw new ReserveError('owner_mismatch', 'this registry belongs to a different owner key');
+        if (opts.done) d.accept_legacy = false; else delete d.accept_legacy;
+      });
+    }
+    accept = (await reg.read())?.accept_legacy !== false;
+    out(opts, accept ? 'legacy ACCEPTED: pre-upgrade (0.1, Ed25519-only) capsules, receipts and consents of this owner still verify as legacy — run `keys-upgrade --done` once every agent is re-sealed' : 'legacy CLOSED: only post-quantum (0.2, hybrid) capsules, receipts and consents of this owner are trusted', { owner_id: ownerKeys.publicKey, accept_legacy: accept });
     return 0;
   }
   const agent = opts.agent;
@@ -129,7 +149,7 @@ run(process.argv.slice(2)).then((code) => process.exit(code), (e) => {
   if (e instanceof Refused) { process.stderr.write(`reserve: refused: ${e.message}\n`); process.exit(3); }
   if (e instanceof Usage) { process.stderr.write(`reserve: ${e.message}\n\n${HELP}\n`); process.exit(2); }
   const code = e instanceof ReserveError ? e.code : 'error';
-  const law = ['key_perms', 'keys_exist', 'keys_incomplete', 'reclaim_not_approved', 'reclaim_not_allowed', 'bad_approval', 'reclaim_refused', 'path_escape', 'owner_mismatch'].includes(code);
+  const law = ['key_perms', 'keys_exist', 'keys_incomplete', 'reclaim_not_approved', 'reclaim_not_allowed', 'bad_approval', 'reclaim_refused', 'path_escape', 'owner_mismatch', 'not_hybrid'].includes(code);
   process.stderr.write(`reserve: ${code}: ${e instanceof ReserveError ? e.message : 'unexpected failure'}\n`);
   process.exit(law ? 3 : 1);
 });

@@ -21,6 +21,7 @@ const about = (checked) => ({ sig_alg: checked?.sig_alg ?? null, legacy: checked
  * @param {string} o.dir                      capsule directory
  * @param {string|Buffer|object} [o.expectedOwnerPub] the trust anchor: the owner the capsule must be signed by — a b64u owner_pub / owner_id, 32 bytes, or the hybrid bundle { ed25519_pub, mldsa65_pub }; mismatch ⇒ `owner-untrusted`
  * @param {boolean} [o.allowUntrusted]         explicit opt-out (only `true` counts): without an anchor the capsule is otherwise refused with `owner-untrusted`
+ * @param {boolean} [o.acceptLegacy=true]      false: a 0.1 capsule matched only by a bundle anchor's Ed25519 half (`legacy`) is `owner-untrusted` (the upgraded owner closed the classical door)
  * @param {{recipient:object}} [o.deep]       credential for deep verification
  * @param {string} [o.previousDir]            predecessor capsule directory (checks the `previous` chain)
  * @returns {Promise<{ok:boolean, errors:{class:string,message:string}[], header:object|null, capsuleId:string|null, trusted:boolean, deep:boolean, sig_alg:string|null, legacy:boolean}>}
@@ -40,7 +41,7 @@ export async function verifyCapsule(o) {
   }
   for (const u of listing.unexpected) push('unexpected-entry', `unexpected entry in capsule directory: ${u}`);
 
-  const checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted }, errors);
+  const checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted, acceptLegacy: o.acceptLegacy ?? true }, errors);
   const header = checked?.header ?? null;
   const trusted = checked?.trusted ?? false;
   if (!header) return { ok: false, errors, header: null, capsuleId: null, trusted: false, deep: false, ...about(null) };
@@ -81,7 +82,7 @@ export async function verifyCapsule(o) {
     const prevErrors = [];
     let prev = null;
     try {
-      prev = await readAndCheckHeader(fsSource(o.previousDir), { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted }, prevErrors);
+      prev = await readAndCheckHeader(fsSource(o.previousDir), { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted, acceptLegacy: o.acceptLegacy ?? true }, prevErrors);
     } catch (e) {
       prevErrors.push(toFailure(e));
     }
@@ -156,7 +157,7 @@ export async function inspectCapsuleHeader(o) {
   const source = o.source ? normalizeSource(o.source) : fsSource(o.dir);
   let checked = null;
   try {
-    checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted }, errors);
+    checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted, acceptLegacy: o.acceptLegacy ?? true }, errors);
   } catch (e) {
     errors.push(toFailure(e));
   }

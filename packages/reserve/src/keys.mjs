@@ -5,7 +5,7 @@
 // initKeys never overwrites; loadKeys refuses anything looser than owner-only; nothing here prints a secret.
 //
 // POST-QUANTUM READY (law L26, spec/capsule-0.2.md): a NEW key set is hybrid by default — owner = Ed25519 + ML-DSA-65 (FIPS 204), recovery =
-// X25519 + ML-KEM-768 (FIPS 203) — nine files instead of five; `publicKey` is then the owner_id (sha-256 of the owner bundle), `anchor` the public
+// X25519 + ML-KEM-768 (FIPS 203) — nine files instead of five; `publicKey` is then the owner_id ("oid1:" + sha-256 of the owner bundle, 48 chars), `anchor` the public
 // bundle, and every capsule the Reserve seals is a 0.2 capsule with a HYBRID wrap (never x25519 alone) and a hybrid signature. A classical
 // five-file set made before this change still loads and keeps working (0.1); `ohana keys upgrade` is the documented path (docs/PQ.md §6):
 // generate the two post-quantum halves BESIDE the existing Ed25519/X25519 keys, so the new bundle's classical half IS the old key and old
@@ -119,8 +119,9 @@ export class OwnerKeys {
     for (const k of halves) {
       const der = k.export({ format: 'der', type: 'pkcs8' });
       s.push(b64u.encode(der), der.toString('hex'), b64u.encode(der.subarray(-32)), der.subarray(-32).toString('hex'));
-      // a post-quantum key's SEED (32 or 64 bytes after the 30-byte PKCS#8 head, as OpenSSL 3.5 writes it) is as secret as the whole key
-      if (k.asymmetricKeyType === 'ml-dsa-65' || k.asymmetricKeyType === 'ml-kem-768') { const seed = k.export({ format: 'raw-seed' }); s.push(b64u.encode(seed), seed.toString('hex')); }
+      // a post-quantum key's SEED (32 or 64 bytes after the 30-byte PKCS#8 head, as OpenSSL 3.5 writes it) is as secret as the whole key; a key loaded from a
+      // priv-only (expanded, seedless) PKCS#8 has none to export — the scrubber must never throw over that (PAʻA PQ-10), the expanded key is already listed above
+      if (k.asymmetricKeyType === 'ml-dsa-65' || k.asymmetricKeyType === 'ml-kem-768') { let seed = null; try { seed = k.export({ format: 'raw-seed' }); } catch { seed = null; } if (seed) s.push(b64u.encode(seed), seed.toString('hex')); }
     }
     return s;
   }

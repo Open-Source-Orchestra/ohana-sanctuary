@@ -45,9 +45,10 @@ export { canonicalize, parseStrict, parseCanonical, canonicalizeJsonText } from 
 export { matchGlob } from './cw/glob.mjs';
 export { scrypt } from './cw/scrypt.mjs';
 export {
-  ownerKeyFromSeed, generateOwnerKeys, verifyDetached, verifyDetachedDetail, ownerBundleOf, ownerIdOf, isOwnerBundle, x25519KeyFromSecret, generateX25519, agentRefFor,
+  ownerKeyFromSeed, generateOwnerKeys, verifyDetached, verifyDetachedDetail, ownerBundleOf, ownerIdOf, isOwnerBundle, isOwnerId, ownerIdBytes, OWNER_ID_PREFIX, x25519KeyFromSecret, generateX25519, agentRefFor,
 } from './cw/keys.mjs';
-export { pqSupport, mldsaVerify, mlkemDecapsulate, HYBRID_WRAP_TYPE, HYBRID_SIG_ALG, HYBRID_SIG_CHARS, MLKEM, MLDSA } from './cw/pq.mjs';
+export { pqSupport, mldsaVerify, mlkemDecapsulate, mlkemPkcs8Parts, mlkemPublicOfExpanded, HYBRID_WRAP_TYPE, HYBRID_SIG_ALG, HYBRID_SIG_CHARS, MLKEM, MLDSA } from './cw/pq.mjs';
+export { unwrapCdk } from './cw/wrap.mjs';
 export { createCapsule } from './cw/create.mjs';
 export { verifyCapsule, inspectCapsuleHeader } from './cw/verify.mjs';
 export { restoreCapsule } from './cw/restore.mjs';

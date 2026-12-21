@@ -10,10 +10,12 @@ Install it with ``python3 -m pip install pqcrypto``; it is an *extra* — nothin
 WITHOUT the backend this module refuses honestly: every operation raises ``pq-unsupported``. A 0.2 capsule is then **never** judged by its
 classical half alone (law L26): ``verify`` reports ``pq-unsupported`` and is not ok; ``restore`` fails before any key is derived.
 
-Key material as the Node reference writes it (OpenSSL 3.5 PKCS#8): a 30-byte header, the SEED (ML-KEM-768: 64 bytes; ML-DSA-65: 32 bytes),
-4 bytes of DER tagging, then the EXPANDED key (ML-KEM-768: 2400 bytes; ML-DSA-65: 4032 bytes). pqcrypto takes the expanded key, so the last
-2400 bytes of an ML-KEM-768 PKCS#8 file are its secret key here (the DER prefix and the OID 2.16.840.1.101.3.4.4.2 are checked first). A seed
-alone cannot be expanded by pqcrypto (no keygen-from-seed API), which is said out loud (``bad-key``).
+Key material (spec 0.2 §2, PAʻA PQ-4): the kit WRITES OpenSSL 3.5's default PKCS#8 — ``seed ‖ expanded key`` (``ml-kem.output_formats=seed-priv``:
+a 30-byte header, the 64-byte seed, 4 bytes of DER tagging, the 2400-byte expanded key = 2498 bytes) — and every reader MUST accept the three
+encodings of draft-ietf-lamps-kyber-certificates ``CHOICE { seed [0] OCTET STRING(64), expandedKey OCTET STRING(2400), both SEQUENCE { seed, expandedKey } }``.
+pqcrypto takes the expanded key, so this reader walks the DER (OID 2.16.840.1.101.3.4.4.2 checked) and uses the expanded key of ``both`` or
+``expandedKey``; a ``seed``-only file cannot be expanded by pqcrypto (no keygen-from-seed API), which is said out loud (``bad-key``: give the
+``seed ‖ expanded`` file the kit wrote) — never a guess.
 """
 
 from __future__ import annotations
@@ -35,9 +37,61 @@ ED25519_SIG = 64
 HYBRID_SIG_BYTES = ED25519_SIG + MLDSA_SIGNATURE  # 3373 → 4498 base64url characters
 HYBRID_SIG_CHARS = -(-HYBRID_SIG_BYTES * 4 // 3)
 
-# PKCS#8 (OpenSSL 3.5) of an ML-KEM-768 private key: SEQUENCE { version 0, AlgorithmIdentifier { OID 2.16.840.1.101.3.4.4.2 }, OCTET STRING { SEQUENCE { seed, expanded } } }
-_MLKEM_PKCS8_PREFIX = bytes.fromhex("308209be020100300b0609608648016503040402048209aa308209a60440")
+# PKCS#8 of an ML-KEM-768 private key: SEQUENCE { version 0, AlgorithmIdentifier { OID 2.16.840.1.101.3.4.4.2 }, OCTET STRING { <ML-KEM-768-PrivateKey> } }
+# where ML-KEM-768-PrivateKey ::= CHOICE { seed [0] IMPLICIT OCTET STRING (64), expandedKey OCTET STRING (2400), both SEQUENCE { seed OCTET STRING, expandedKey OCTET STRING } }
+_MLKEM_ALG_ID = bytes.fromhex("300b0609608648016503040402")
+_MLKEM_PKCS8_PREFIX = bytes.fromhex("308209be020100300b0609608648016503040402048209aa308209a60440")  # the `both` form OpenSSL 3.5 / the kit write (kept for the docstring's 2498 figure)
 _MLKEM_PKCS8_LEN = len(_MLKEM_PKCS8_PREFIX) + MLKEM_SEED + 4 + MLKEM_SECRET  # 2498
+
+
+def _der_tlv(buf: bytes, off: int) -> tuple[int, bytes, int]:
+    """One DER TLV at ``off`` → (tag, value, next_offset). Definite lengths only; anything odd raises ValueError."""
+    if off + 2 > len(buf):
+        raise ValueError("short")
+    tag = buf[off]
+    first = buf[off + 1]
+    off += 2
+    if first < 0x80:
+        length = first
+    else:
+        n = first & 0x7F
+        if n == 0 or n > 2 or off + n > len(buf):
+            raise ValueError("length")
+        length = int.from_bytes(buf[off:off + n], "big")
+        off += n
+    if off + length > len(buf):
+        raise ValueError("short")
+    return tag, buf[off:off + length], off + length
+
+
+def mlkem_pkcs8_parts(der: bytes) -> dict:
+    """Walk an ML-KEM-768 PKCS#8 DER → ``{"seed": bytes|None, "expanded": bytes|None}`` for the three encodings (seed-only / priv-only / both).
+    Raises ``ValueError`` for anything that is not an ML-KEM-768 PKCS#8 of one of those shapes."""
+    tag, body, end = _der_tlv(der, 0)
+    if tag != 0x30 or end != len(der):
+        raise ValueError("not a SEQUENCE")
+    t, version, off = _der_tlv(body, 0)
+    if t != 0x02 or version != b"\x00":
+        raise ValueError("version")
+    t, alg, off = _der_tlv(body, off)
+    if t != 0x30 or _MLKEM_ALG_ID != body[off - len(alg) - 2:off]:
+        raise ValueError("algorithm")
+    t, inner, off = _der_tlv(body, off)
+    if t != 0x04 or off != len(body):
+        raise ValueError("privateKey")
+    t, value, end2 = _der_tlv(inner, 0)
+    if end2 != len(inner):
+        raise ValueError("trailing")
+    if t == 0x80 and len(value) == MLKEM_SEED:  # seed [0]
+        return {"seed": value, "expanded": None}
+    if t == 0x04 and len(value) == MLKEM_SECRET:  # expandedKey
+        return {"seed": None, "expanded": value}
+    if t == 0x30:  # both
+        t1, seed, o = _der_tlv(value, 0)
+        t2, expanded, o2 = _der_tlv(value, o)
+        if t1 == 0x04 and len(seed) == MLKEM_SEED and t2 == 0x04 and len(expanded) == MLKEM_SECRET and o2 == len(value):
+            return {"seed": seed, "expanded": expanded}
+    raise ValueError("shape")
 
 try:  # the optional backend
     import pqcrypto as _pqcrypto  # type: ignore
@@ -77,7 +131,8 @@ def mldsa_verify(public_raw: bytes, message: bytes, signature: bytes) -> bool:
 
 
 def mlkem_secret_from(data: Any) -> bytes:
-    """The 2400-byte ML-KEM-768 secret key out of: the expanded key itself, or the PKCS#8 DER/PEM the reference writes (seed ‖ expanded)."""
+    """The 2400-byte ML-KEM-768 secret key out of: the expanded key itself, or a PKCS#8 DER/PEM in any of the three encodings — ``seed ‖ expanded``
+    (what the kit writes) or ``expandedKey`` alone open here; a ``seed``-only file is refused out loud (pqcrypto cannot expand a seed)."""
     if not isinstance(data, (bytes, bytearray, memoryview)):
         raise CapsuleError("bad-key", "an ML-KEM-768 secret key must be bytes (PKCS#8 DER/PEM, or the 2400-byte expanded key)")
     raw = bytes(data)
@@ -92,10 +147,14 @@ def mlkem_secret_from(data: Any) -> bytes:
     if len(raw) == MLKEM_SECRET:
         return raw
     if len(raw) == MLKEM_SEED:
-        raise CapsuleError("bad-key", "an ML-KEM-768 SEED alone cannot be expanded by this backend (pqcrypto has no keygen-from-seed): give the PKCS#8 file the reference wrote")
-    if len(raw) == _MLKEM_PKCS8_LEN and raw.startswith(_MLKEM_PKCS8_PREFIX):
-        return raw[-MLKEM_SECRET:]
-    raise CapsuleError("bad-key", "not a valid ML-KEM-768 private key (PKCS#8 of OpenSSL 3.5, or the expanded 2400-byte key)")
+        raise CapsuleError("bad-key", "an ML-KEM-768 SEED alone cannot be expanded by this backend (pqcrypto has no keygen-from-seed): give the seed ‖ expanded PKCS#8 file the kit wrote")
+    try:
+        parts = mlkem_pkcs8_parts(raw)
+    except ValueError:
+        raise CapsuleError("bad-key", "not a valid ML-KEM-768 private key (PKCS#8 seed ‖ expanded, expandedKey or seed — or the expanded 2400-byte key)") from None
+    if parts["expanded"] is not None:
+        return parts["expanded"]
+    raise CapsuleError("bad-key", "this ML-KEM-768 PKCS#8 holds the SEED only, which this backend cannot expand (pqcrypto has no keygen-from-seed): give the seed ‖ expanded file the kit wrote")
 
 
 def mlkem_decapsulate(secret_expanded: bytes, ciphertext: bytes) -> bytes:

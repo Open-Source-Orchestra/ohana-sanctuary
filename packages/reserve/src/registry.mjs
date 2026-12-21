@@ -9,16 +9,22 @@ import { atomicWrite } from './fsutil.mjs';
 import { withLock } from './lock.mjs';
 import { isState } from './states.mjs';
 import { agentCapsAreValid } from './policy.mjs';
+import { isOwnerId } from './capsule-bridge.mjs';
 
 export const REGISTRY_SPEC = 'ohana-reserve/0.1';
+// owner_pub: the owner IDENTITY — an Ed25519 public key (43 b64u chars, a classical set) or an owner_id ("oid1:" + 43, a hybrid set; spec capsule-0.2 §2).
+// accept_legacy (optional, default true): while an upgraded owner still holds pre-upgrade 0.1 capsules/receipts/consents, the Reserve anchors by its bundle
+// and accepts them as `legacy`; `reserve keys-upgrade --done` writes false and every classical artifact is owner-untrusted from then on (PAʻA PQ-2).
 export const emptyRegistry = (ownerPub) => ({ spec: REGISTRY_SPEC, owner_pub: ownerPub, agents: {} });
+export const isOwnerIdentity = (s) => (typeof s === 'string' && B64U_RE.test(s) && s.length === 43) || isOwnerId(s);
 
 const bad = (m) => { throw new ReserveError('bad_registry', `registry is not valid: ${m}`); };
 
 export function validateRegistry(data) {
   if (!isPlainObject(data)) bad('not an object');
   if (data.spec !== REGISTRY_SPEC) bad('unknown spec');
-  if (typeof data.owner_pub !== 'string' || !B64U_RE.test(data.owner_pub) || data.owner_pub.length !== 43) bad('owner_pub');
+  if (!isOwnerIdentity(data.owner_pub)) bad('owner_pub');
+  if (data.accept_legacy !== undefined && typeof data.accept_legacy !== 'boolean') bad('accept_legacy');
   if (!isPlainObject(data.agents)) bad('agents');
   for (const [slug, e] of Object.entries(data.agents)) {
     if (!isSlug(slug) || !isPlainObject(e) || e.slug !== slug) bad(`entry ${slug}`);

@@ -14,37 +14,42 @@ import { parseHeaderBytes, computeCapsuleId, checkSignatureDetail, isPqHeader, o
 import { validateManifest } from './manifest.mjs';
 import { unwrapCdk } from './wrap.mjs';
 import { chunkObjectName, MAX_MANIFEST_READ } from './source.mjs';
-import { ownerBundleOf, ownerIdOf, isOwnerBundle, HybridSigningKey } from './keys.mjs';
+import { ownerBundleOf, ownerIdOf, isOwnerBundle, isOwnerId, isEd25519PubString, HybridSigningKey } from './keys.mjs';
 
 const B64U_RE = /^[A-Za-z0-9_-]+$/;
 
 const NO_ANCHOR = 'no trusted owner key was supplied (expectedOwnerPub): anyone can sign a capsule addressed to your public recovery key, '
   + 'so an unanchored capsule is not treated as yours. Pass the owner public key, or allowUntrusted:true to accept the risk';
+const ANCHOR_SHAPES = 'an Ed25519 owner_pub (43 base64url characters or 32 bytes), an owner_id ("oid1:" + 43 base64url characters), or the owner bundle { ed25519_pub, mldsa65_pub }';
+const ANCHOR_MALFORMED = `anchor malformed: expectedOwnerPub must be ${ANCHOR_SHAPES} — a mistyped anchor is refused, never read as "no anchor"`;
 
 /**
- * The trust anchor in its normal form: `{ id, ed25519_pub }`.
- *   a 43-char b64u string / 32 bytes   → `id` (a 0.1 owner_pub or a 0.2 owner_id; `ed25519_pub` = the same string, so a 0.1 header matches it)
- *   { ed25519_pub, mldsa65_pub }        → `id` = owner_id of the bundle, `ed25519_pub` = the classical half (so a 0.1 capsule of the SAME owner,
- *                                         sealed before the upgrade, still matches: spec 0.2 §9 "keys upgrade")
- *   a HybridSigningKey                  → its public bundle
- * Anything else is the caller's misuse (bad-options).
+ * The trust anchor in its normal form, TYPED BY ITS SHAPE (PAʻA PQ-1): `{ kind, id, ed25519_pub, bundle }`.
+ *   kind 'ed25519'  — a 43-char b64u string / 32 bytes: a 0.1 owner_pub. Matches a 0.1 header by `owner_pub`; NEVER matches a 0.2 header.
+ *   kind 'owner_id' — "oid1:…" (48 chars): the identity of a hybrid owner. Matches a 0.2 header by `owner_id` (whose bundle the hybrid signature is
+ *                      then checked against — the ML-DSA half is always consulted); NEVER matches a 0.1 header (`ed25519_pub` is null): a classical
+ *                      artifact under a hybrid identity is `owner-untrusted`, never a classical-only pass.
+ *   kind 'bundle'   — { ed25519_pub, mldsa65_pub }: `id` = its owner_id, `ed25519_pub` = its classical half, so a 0.1 capsule of the SAME owner, sealed
+ *                      before the upgrade, still matches and is reported `legacy: true` (spec 0.2 §9) — unless the caller closed that door (`acceptLegacy: false`).
+ * A HybridSigningKey (a PRIVATE key) is refused: pass its `.publicKeys` — only public values belong in a trust anchor (PQ-9). Anything else is bad-options.
  */
 export function normalizeAnchor(expectedOwnerPub) {
-  if (expectedOwnerPub instanceof HybridSigningKey) return { id: expectedOwnerPub.ownerId, ed25519_pub: expectedOwnerPub.publicKeys.ed25519_pub, bundle: expectedOwnerPub.publicKeys };
+  if (expectedOwnerPub instanceof HybridSigningKey) throw new CapsuleError('bad-options', 'expectedOwnerPub is a PRIVATE HybridSigningKey: a trust anchor holds public values only — pass its .publicKeys (the owner bundle) or its .ownerId');
   if (typeof expectedOwnerPub === 'string') {
-    if (expectedOwnerPub.length !== 43 || !B64U_RE.test(expectedOwnerPub)) throw new CapsuleError('bad-options', 'expectedOwnerPub must be 43 base64url characters (an owner_pub or owner_id) or an owner bundle { ed25519_pub, mldsa65_pub }');
-    return { id: expectedOwnerPub, ed25519_pub: expectedOwnerPub, bundle: null };
+    if (isOwnerId(expectedOwnerPub)) return { kind: 'owner_id', id: expectedOwnerPub, ed25519_pub: null, bundle: null };
+    if (isEd25519PubString(expectedOwnerPub)) return { kind: 'ed25519', id: expectedOwnerPub, ed25519_pub: expectedOwnerPub, bundle: null };
+    throw new CapsuleError('bad-options', ANCHOR_MALFORMED);
   }
   if (Buffer.isBuffer(expectedOwnerPub) || expectedOwnerPub instanceof Uint8Array) {
-    if (expectedOwnerPub.length !== 32) throw new CapsuleError('bad-options', 'expectedOwnerPub must be 32 bytes');
+    if (expectedOwnerPub.length !== 32) throw new CapsuleError('bad-options', ANCHOR_MALFORMED);
     const s = b64u.encode(expectedOwnerPub);
-    return { id: s, ed25519_pub: s, bundle: null };
+    return { kind: 'ed25519', id: s, ed25519_pub: s, bundle: null };
   }
   if (isOwnerBundle(expectedOwnerPub)) {
     const bundle = ownerBundleOf(expectedOwnerPub);
-    return { id: ownerIdOf(bundle), ed25519_pub: bundle.ed25519_pub, bundle };
+    return { kind: 'bundle', id: ownerIdOf(bundle), ed25519_pub: bundle.ed25519_pub, bundle };
   }
-  throw new CapsuleError('bad-options', 'expectedOwnerPub must be 43 base64url characters (an owner_pub or owner_id), 32 bytes, or an owner bundle { ed25519_pub, mldsa65_pub }');
+  throw new CapsuleError('bad-options', ANCHOR_MALFORMED);
 }
 
 /**
@@ -53,11 +58,13 @@ export function normalizeAnchor(expectedOwnerPub) {
  * only the boolean counts, and an anchor, once given, always wins). `trusted = sigOk && idOk && ownerMatches`: it is never true
  * for a capsule whose signature or id is wrong, even if `owner_pub` equals the expected key (that key is public).
  * A 0.2 signature is `sigOk` only when BOTH halves verify (law L26); a runtime without ML-DSA says `pq-unsupported` and is never `sigOk`.
- * Returns also `sig_alg` ('ed25519' | 'hybrid-ed25519-mldsa65'), `pq` (0.2?) and `legacy` (true for a 0.1 capsule read with a hybrid anchor).
+ * Returns also `sig_alg` ('ed25519' | 'hybrid-ed25519-mldsa65'), `pq` (0.2?) and `legacy` (true for a 0.1 capsule matched by a bundle anchor's Ed25519 half).
+ * `acceptLegacy` (default true): with `false` a legacy match is `owner-untrusted` — the upgraded owner has re-sealed everything and closes the classical door (PQ-2).
  * Throws CapsuleError on the first failure (restore). `collect` (verify) gets every failure instead of a throw.
  */
-export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted } = {}, collect = null) {
+export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted, acceptLegacy = true } = {}, collect = null) {
   const anchor = expectedOwnerPub !== undefined && expectedOwnerPub !== null ? normalizeAnchor(expectedOwnerPub) : null;
+  if (acceptLegacy !== true && acceptLegacy !== false) throw new CapsuleError('bad-options', 'acceptLegacy must be a boolean');
   const problem = (cls, msg) => {
     const e = new CapsuleError(cls, msg);
     if (!collect) throw e;
@@ -110,9 +117,11 @@ export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrus
   let legacy = false;
   if (expectedOwnerPub !== undefined && expectedOwnerPub !== null) {
     const identity = ownerIdentityOf(header);
-    ownerMatches = pq ? ctEqual(anchor.id, identity) : ctEqual(anchor.ed25519_pub, identity);
-    legacy = !pq && anchor.bundle !== null && ownerMatches; // a pre-upgrade capsule of a now-hybrid owner
-    if (!ownerMatches) problem('owner-untrusted', 'the capsule is signed by a key other than the expected owner key');
+    // typed match: a 0.2 header answers to an owner_id (string or bundle); a 0.1 header to an Ed25519 key (string, bytes, or the bundle's classical half)
+    ownerMatches = pq ? anchor.kind !== 'ed25519' && ctEqual(anchor.id, identity) : anchor.ed25519_pub !== null && ctEqual(anchor.ed25519_pub, identity);
+    legacy = !pq && anchor.kind === 'bundle' && ownerMatches; // a pre-upgrade capsule of a now-hybrid owner
+    if (legacy && !acceptLegacy) { ownerMatches = false; problem('owner-untrusted', 'a classical (0.1) capsule of an upgraded owner is refused: acceptLegacy is off (every agent has been re-sealed post-quantum; the old Ed25519 key no longer vouches alone)'); }
+    else if (!ownerMatches) problem('owner-untrusted', pq && anchor.kind === 'ed25519' ? 'an Ed25519 key anchors no post-quantum (0.2) capsule: pass the owner_id or the owner bundle' : !pq && anchor.kind === 'owner_id' ? 'a classical (0.1) capsule is not vouched for by a hybrid owner_id: the ML-DSA half cannot be checked on a classical artifact (pass the owner bundle for a pre-upgrade capsule)' : 'the capsule is signed by a key other than the expected owner key');
   } else if (allowUntrusted !== true) {
     problem('owner-untrusted', NO_ANCHOR);
   }

@@ -29,13 +29,17 @@ const USAGE = `capsule — client-side encrypted, signed agent-memory capsules (
                  [--growth-file F] [--probes-file F] [--json]
         recipient: passphrase:KID:FILE|-  ·  x25519:KID:<b64u public key>  ·  raw:KID:FILE  ·  hybrid:KID:FILE (the public recovery.pub JSON of keygen --pq)
   capsule verify <dir> [--deep (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID]]
-                 (--owner-pub B64U | --allow-untrusted) [--previous DIR] [--json]
+                 (--owner-pub B64U|oid1:… | --owner-bundle FILE | --allow-untrusted) [--no-legacy] [--previous DIR] [--json]
   capsule restore <dir> --dest DIR [--hydrate core|project|full] [--project NAME]
-                 (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID] (--owner-pub B64U | --allow-untrusted) [--json]
+                 (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID]
+                 (--owner-pub B64U|oid1:… | --owner-bundle FILE | --allow-untrusted) [--no-legacy] [--json]
 
-TRUST ANCHOR: verify and restore refuse a capsule (owner-untrusted, exit 1) unless you name the owner public key you expect (--owner-pub; it is
-public — \`capsule keygen\` prints it: the Ed25519 key, or the owner_id of a --pq bundle) or accept the risk with --allow-untrusted. Anyone who
-knows your public recovery key can build a capsule addressed to you; only the owner key tells yours from theirs.
+TRUST ANCHOR: verify and restore refuse a capsule (owner-untrusted, exit 1) unless you name the owner identity you expect — --owner-pub (it is
+public — \`capsule keygen\` prints it: the Ed25519 key of a classical owner, or the owner_id "oid1:…" of a --pq bundle) or --owner-bundle (the
+public owner-bundle.json of keygen --pq; the only anchor that also vouches for a 0.1 capsule sealed BEFORE the owner's upgrade, reported legacy;
+--no-legacy closes that door) — or accept the risk with --allow-untrusted. A string anchor is typed by its shape: an Ed25519 key never anchors a
+0.2 capsule, an owner_id never anchors a 0.1 one. Anyone who knows your public recovery key can build a capsule addressed to you; only the owner
+identity tells yours from theirs.
 POST-QUANTUM (0.2): a --pq owner seals hybrid wraps and hybrid signatures (both halves must verify). Opening a hybrid wrap needs BOTH
 --x25519-key-file and --mlkem-key-file. Words: "post-quantum ready — hybrid classical + NIST FIPS 203/204" (docs/PQ.md), nothing more.
 
@@ -59,9 +63,28 @@ const COMMANDS = {
     values: ['src', 'out', 'slug', 'name', 'born', 'lineage', 'owner-key-file', 'owner-mldsa-key-file', 'ref-key-file', 'on-secret', 'seq', 'previous', 'chunk-size', 'growth-file', 'probes-file'],
     multi: ['recipient', 'allow', 'deny'], positionals: 0,
   },
-  verify: { flags: ['deep', 'json', 'allow-untrusted'], values: ['passphrase-file', 'key-file', 'x25519-key-file', 'mlkem-key-file', 'kid', 'owner-pub', 'previous'], multi: [], positionals: 1 },
-  restore: { flags: ['json', 'allow-untrusted'], values: ['dest', 'hydrate', 'project', 'passphrase-file', 'key-file', 'x25519-key-file', 'mlkem-key-file', 'kid', 'owner-pub'], multi: [], positionals: 1 },
+  verify: { flags: ['deep', 'json', 'allow-untrusted', 'no-legacy'], values: ['passphrase-file', 'key-file', 'x25519-key-file', 'mlkem-key-file', 'kid', 'owner-pub', 'owner-bundle', 'previous'], multi: [], positionals: 1 },
+  restore: { flags: ['json', 'allow-untrusted', 'no-legacy'], values: ['dest', 'hydrate', 'project', 'passphrase-file', 'key-file', 'x25519-key-file', 'mlkem-key-file', 'kid', 'owner-pub', 'owner-bundle'], multi: [], positionals: 1 },
 };
+
+/**
+ * The trust anchor from the CLI: `--owner-pub` (an Ed25519 owner_pub, 43 base64url characters, or an owner_id "oid1:…") or `--owner-bundle FILE`
+ * (the public owner-bundle.json keygen --pq wrote: { ed25519_pub, mldsa65_pub }, extra fields such as alg/owner_id ignored). Both at once is a usage error.
+ * The bundle is the anchor that still vouches for a pre-upgrade 0.1 capsule (`legacy`); `--no-legacy` closes that door (acceptLegacy: false).
+ */
+async function anchorArgs(v, flags) {
+  const out = {};
+  if (v['owner-pub'] !== undefined && v['owner-bundle'] !== undefined) throw new Usage('give --owner-pub or --owner-bundle, not both');
+  if (v['owner-pub'] !== undefined) out.expectedOwnerPub = v['owner-pub'];
+  if (v['owner-bundle'] !== undefined) {
+    const j = await readJsonFile(v['owner-bundle'], '--owner-bundle');
+    if (!j || typeof j !== 'object' || typeof j.ed25519_pub !== 'string' || typeof j.mldsa65_pub !== 'string') throw new Usage('--owner-bundle must be a JSON file with ed25519_pub and mldsa65_pub (the owner-bundle.json of keygen --pq)');
+    out.expectedOwnerPub = { ed25519_pub: j.ed25519_pub, mldsa65_pub: j.mldsa65_pub };
+  }
+  if (flags['allow-untrusted']) out.allowUntrusted = true;
+  if (flags['no-legacy']) out.acceptLegacy = false;
+  return out;
+}
 
 const printable = (s) => String(s).replace(/[\u0000-\u001f\u007f-\u009f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
 
@@ -190,9 +213,9 @@ async function readJsonFile(path, what) {
 
 /** The library speaks in API option names; the CLI speaks in flags. */
 function failureLine(f, opts) {
-  if (f.class === 'owner-untrusted' && !opts.values['owner-pub']) {
+  if (f.class === 'owner-untrusted' && !opts.values['owner-pub'] && !opts.values['owner-bundle']) {
     return `  owner-untrusted: no --owner-pub was given: anyone can sign a capsule addressed to your public recovery key, so an unanchored capsule is not treated as yours.\n`
-      + '    pass --owner-pub <b64u> (the owner public key `capsule keygen` printed; it is public), or --allow-untrusted to accept the risk';
+      + '    pass --owner-pub <b64u> (the owner public key `capsule keygen` printed; it is public), --owner-bundle <owner-bundle.json> for a --pq owner, or --allow-untrusted to accept the risk';
   }
   return `  ${f.class}: ${printable(f.message)}`;
 }
@@ -369,9 +392,7 @@ async function cmdCreate(opts, I) {
 
 async function cmdVerify(opts, I) {
   const v = opts.values;
-  const args = { dir: resolve(opts.positionals[0]) };
-  if (v['owner-pub']) args.expectedOwnerPub = v['owner-pub'];
-  if (opts.flags['allow-untrusted']) args.allowUntrusted = true;
+  const args = { dir: resolve(opts.positionals[0]), ...(await anchorArgs(v, opts.flags)) };
   if (v.previous) args.previousDir = resolve(v.previous);
   if (opts.flags.deep) args.deep = { recipient: await loadCredential(v, I) };
   const res = await verifyCapsule(args);
@@ -389,7 +410,7 @@ async function cmdRestore(opts, I) {
   const hydrate = v.hydrate ?? 'core';
   const res = await restoreCapsule({
     dir: resolve(opts.positionals[0]), destDir: resolve(v.dest), recipient: await loadCredential(v, I), hydrate, project: v.project,
-    expectedOwnerPub: v['owner-pub'] || undefined, allowUntrusted: opts.flags['allow-untrusted'] === true,
+    ...(await anchorArgs(v, opts.flags)),
   });
   const r = res.report;
   const human = res.ok

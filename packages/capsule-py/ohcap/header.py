@@ -6,7 +6,8 @@
 "capsule_id")))``. ``capsule.sig`` = ``b64u(Sign(owner_sk, "<spec>/sig\\n" ‖ canonical(header)))``: for 0.1 an Ed25519 signature of
 exactly 86 characters; for 0.2 (spec/capsule-0.2.md) the HYBRID Ed25519 ‖ ML-DSA-65 signature of exactly 4498 characters, which verifies
 only when BOTH halves verify (law L26). A 0.2 header carries ``sig_alg``, the ``owner`` bundle ``{ed25519_pub, mldsa65_pub}`` and
-``owner_id = b64u(SHA256(canonical(owner)))`` in place of ``owner_pub``, and may hold ``hybrid-x25519-mlkem768`` wraps.
+``owner_id = "oid1:" ‖ b64u(SHA256(canonical(owner)))`` (48 characters, never the shape of a key) in place of ``owner_pub``, and may hold
+``hybrid-x25519-mlkem768`` wraps.
 The ML-DSA half needs the optional backend (``pq.py``): without it a 0.2 signature is ``pq-unsupported`` — never "ok by its classical half".
 """
 
@@ -106,9 +107,25 @@ def owner_identity(h: dict) -> str:
     return h["owner_id"] if is_pq(h) else h["owner_pub"]
 
 
+OWNER_ID_PREFIX = "oid1:"
+_OWNER_ID_RE = re.compile(r"^oid1:[A-Za-z0-9_-]{43}$")
+
+
+def is_owner_id(s: object) -> bool:
+    """True iff ``s`` has the owner_id shape: ``"oid1:"`` + canonical base64url of 32 bytes (48 characters; spec 0.2 §2)."""
+    return isinstance(s, str) and bool(_OWNER_ID_RE.match(s)) and b64u.is_canonical(s[len(OWNER_ID_PREFIX):], 32)
+
+
+def owner_id_bytes(s: str) -> bytes:
+    """The 32 digest bytes of an owner_id (what ``capsule_aad`` binds; the prefix is not part of them). ``bad-key`` for anything else."""
+    if not is_owner_id(s):
+        raise CapsuleError("bad-key", 'not an owner_id ("oid1:" followed by 43 base64url characters)')
+    return b64u.decode_fixed(s[len(OWNER_ID_PREFIX):], 32)
+
+
 def owner_bytes(h: dict) -> bytes:
-    """The 32 bytes that identify the owner in ``capsule_aad``: owner_pub (0.1) or owner_id (0.2)."""
-    return b64u.decode_fixed(owner_identity(h), 32)
+    """The 32 bytes that identify the owner in ``capsule_aad``: owner_pub (0.1) or the digest inside owner_id (0.2)."""
+    return owner_id_bytes(h["owner_id"]) if is_pq(h) else b64u.decode_fixed(h["owner_pub"], 32)
 
 
 def sig_alg(h: dict) -> str:
@@ -120,8 +137,8 @@ def sig_chars(h: dict) -> int:
 
 
 def owner_id_of(bundle: dict) -> str:
-    """``b64u(SHA256(canonical({ed25519_pub, mldsa65_pub})))`` — spec 0.2 §2."""
-    return b64u.encode(sha256(canonicalize({"ed25519_pub": bundle["ed25519_pub"], "mldsa65_pub": bundle["mldsa65_pub"]})))
+    """``"oid1:" ‖ b64u(SHA256(canonical({ed25519_pub, mldsa65_pub})))`` — spec 0.2 §2 (the prefix keeps it from ever looking like an Ed25519 key)."""
+    return OWNER_ID_PREFIX + b64u.encode(sha256(canonicalize({"ed25519_pub": bundle["ed25519_pub"], "mldsa65_pub": bundle["mldsa65_pub"]})))
 
 
 def _validate_wrap(w: Any, index: int, pq_header: bool) -> str:
@@ -190,7 +207,8 @@ def validate_header(h: Any) -> None:
             raise _bad("owner.ed25519_pub is not canonical base64url of 32 bytes")
         if not b64u.is_canonical(owner["mldsa65_pub"], pq.MLDSA_PUBLIC):
             raise _bad(f"owner.mldsa65_pub is not canonical base64url of {pq.MLDSA_PUBLIC} bytes")
-        _b64_field(h, "owner_id", 32)
+        if not is_owner_id(h.get("owner_id")):
+            raise _bad('owner_id must be "oid1:" followed by 43 base64url characters (the SHA-256 of the owner bundle)')
         if not ct_equal(owner_id_of(owner), h["owner_id"]):
             raise _bad("owner_id is not the SHA-256 of the owner bundle")
     else:

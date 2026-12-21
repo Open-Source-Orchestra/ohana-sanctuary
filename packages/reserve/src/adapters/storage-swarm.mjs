@@ -21,7 +21,7 @@
 import { ReserveError } from '../util.mjs';
 import { asBytes, validateStoragePath, validateStoragePrefix } from './path.mjs';
 import { cidOfBytes } from '../cid.mjs';
-import { consentSignerFields, signConsentBytes, checkConsentSignature } from '../consent-sig.mjs';
+import { consentSignerFields, signConsentBytes, consentAnchorOf, judgeConsentOwnerAndSignature } from '../consent-sig.mjs';
 
 export const CONSENT_SPEC = 'ohana-swarm-consent/0.1';
 export const CONSENT_SCOPE = 'swarm-public-copy';
@@ -47,20 +47,19 @@ export function signConsent({ agentRef, artistChoice, ownerKeys, now = () => new
 
 /**
  * The gate. → { ok: true, sig_alg, legacy } or { ok: false, reason } — never throws. Every refusal names ONE reason a human can act on; no refusal leaks the record.
- * ownerPub is the Reserve's trusted owner public key (b64u; the owner_id of a hybrid owner) — the record's own `owner_pub` is data until it matches it.
- * A classical (Ed25519-only) record is accepted as `legacy: true` — the caller sees it; a hybrid record needs BOTH signature halves (law L26).
+ * ownerPub is the Reserve's trusted owner identity — the Ed25519 key of a classical owner, the owner_id ("oid1:…") of a hybrid one, or the owner BUNDLE — and the
+ * record's own `owner_pub` is data until it matches it BY KIND (consent-sig.mjs): a classical record under a bare owner_id is `consent_not_by_owner`; under the
+ * bundle it is accepted as `legacy: true` (signed before the owner's upgrade) unless `acceptLegacy: false` (`consent_legacy_refused`). A hybrid record needs BOTH halves (law L26).
  */
-export function checkConsent({ record, ownerPub, agentRef, artistChoice }) {
+export function checkConsent({ record, ownerPub, agentRef, artistChoice, acceptLegacy = true }) {
   if (artistChoice !== 'public') return { ok: false, reason: 'artist_choice_not_public' };
-  if (typeof ownerPub !== 'string' || ownerPub.length === 0) return { ok: false, reason: 'owner_pub_missing' };
+  const anchor = consentAnchorOf(ownerPub); // typed by its shape: an Ed25519 key, an owner_id "oid1:…", or the owner bundle (PAʻA PQ-1)
+  if (anchor.reason) return { ok: false, reason: anchor.reason };
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, reason: 'consent_record_missing' };
   if (record.consent !== CONSENT_SPEC || record.scope !== CONSENT_SCOPE) return { ok: false, reason: 'consent_record_malformed' };
   if (record.agent_ref !== agentRef) return { ok: false, reason: 'consent_for_another_agent' };
   if (record.artist_choice !== 'public') return { ok: false, reason: 'consent_not_public' };
-  if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };
-  const s = checkConsentSignature(record, consentCanonical(record));
-  if (!s.ok) return { ok: false, reason: s.reason };
-  return { ok: true, sig_alg: s.sig_alg, legacy: s.legacy };
+  return judgeConsentOwnerAndSignature(record, ownerPub, consentCanonical(record), { acceptLegacy });
 }
 
 /**
@@ -82,7 +81,7 @@ export function createSwarmStorage({ bee, batchId, gate, name = 'swarm', index =
   if (typeof fetchImpl !== 'function') throw new ReserveError('bad_adapter', 'swarm storage needs fetch');
   const base = origin.origin;
   const batch = String(batchId).toLowerCase();
-  const check = () => (typeof gate.agentRef === 'string' && gate.agentRef ? checkConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, artistChoice: gate.artistChoice }) : { ok: false, reason: 'agent_ref_missing' });
+  const check = () => (typeof gate.agentRef === 'string' && gate.agentRef ? checkConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, artistChoice: gate.artistChoice, acceptLegacy: gate.acceptLegacy ?? true }) : { ok: false, reason: 'agent_ref_missing' });
 
   const problem = async (res) => { let t = ''; try { t = (await res.text()).slice(0, PROBLEM_MAX); } catch { /* body unreadable */ } return t; };
 

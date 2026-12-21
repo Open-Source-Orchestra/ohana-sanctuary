@@ -51,7 +51,7 @@ async function verifyInto(o, source, errors, push, state) {
     for (const u of listing.unexpected) push('unexpected-entry', `unexpected entry in capsule: ${u}`);
   }
 
-  const checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted }, errors);
+  const checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted, acceptLegacy: o.acceptLegacy ?? true }, errors);
   const header = checked?.header ?? null;
   if (!header) return;
   state.header = header;
@@ -85,7 +85,7 @@ async function verifyInto(o, source, errors, push, state) {
     const prevErrors = [];
     let prev = null;
     try {
-      prev = await readAndCheckHeader(resolvePrevious(o.previous), { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted }, prevErrors); // the predecessor answers to the same anchor
+      prev = await readAndCheckHeader(resolvePrevious(o.previous), { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted, acceptLegacy: o.acceptLegacy ?? true }, prevErrors); // the predecessor answers to the same anchor
     } catch (e) {
       prevErrors.push(toFailure(e));
     }
@@ -156,7 +156,7 @@ export async function inspectCapsuleHeader(o) {
   const source = resolveCapsuleInput(o);
   let checked = null;
   try {
-    checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted }, errors);
+    checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted, acceptLegacy: o.acceptLegacy ?? true }, errors);
   } catch (e) {
     errors.push(toFailure(e));
   }

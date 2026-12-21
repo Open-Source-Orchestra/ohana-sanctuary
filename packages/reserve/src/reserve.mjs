@@ -188,8 +188,14 @@ export class Reserve {
   #lockPath(slug) { return join(this.#paths.locks, `${assertSlug(slug)}.lock`); }
   #receiptsPath(slug) { return join(this.#paths.receipts, `${assertSlug(slug)}.jsonl`); }
   #openers() { return this.#keys.openers(); }
-  /** The trust anchor every engine call carries (law L22): the hybrid public bundle of a post-quantum owner (so a 0.1 capsule sealed before the upgrade still verifies, spec 0.2 §9), else the owner public key. */
-  #trustedOwnerPub() { return this.#keys.anchor ?? this.#keys.publicKey; }
+  /**
+   * PQ-2 (PAʻA): while an upgraded owner still holds pre-upgrade (0.1) capsules, receipts or consents, the Reserve anchors by its BUNDLE and the engine
+   * reports them `legacy`; `reserve keys-upgrade --done` (setAcceptLegacy(false), stored in the registry) closes that door — from then on the anchor is the
+   * owner_id string alone, which by its shape vouches for NO classical artifact anywhere (header drills, receipt chains, consent gates).
+   */
+  #acceptLegacy() { const d = this.#reg.readSync(); return d?.accept_legacy !== false; }
+  /** The trust anchor every engine call carries (law L22): the hybrid public bundle of a post-quantum owner while legacy is accepted (so a 0.1 capsule sealed before the upgrade still verifies, spec 0.2 §9), else the owner identity (owner_id, or the Ed25519 key of a classical set). */
+  #trustedOwnerPub() { return (this.#acceptLegacy() ? this.#keys.anchor : null) ?? this.#keys.publicKey; }
   #agentRefFor(slug) {
     if (!this.#refKey) throw new ReserveError('no_decryption_key', 'this Reserve was opened sign-only: it has no agent_ref key');
     return this.#capsule.refKeyFor(slug, this.#refKey);
@@ -328,8 +334,25 @@ export class Reserve {
   async verifyChain(slug) {
     await this.#ready();
     const e = this.#entry(slug);
-    const r = verifyReceiptLines(await this.#readReceiptText(slug), { ownerPub: this.#keys.publicKey, agentRef: e.agent_ref, head: e.receipt_head ?? null });
-    return { ok: r.ok, trusted: r.trusted, errors: r.errors, warnings: r.warnings, count: r.count, head: r.head };
+    // the BUNDLE anchors the chain (a 0.1 receipt signed before the owner's upgrade is `legacy`, PQ-1/PQ-2) — until keys-upgrade --done, when the owner_id alone does and refuses every classical receipt
+    const r = verifyReceiptLines(await this.#readReceiptText(slug), { ownerPub: this.#trustedOwnerPub(), acceptLegacy: this.#acceptLegacy(), agentRef: e.agent_ref, head: e.receipt_head ?? null });
+    return { ok: r.ok, trusted: r.trusted, errors: r.errors, warnings: r.warnings, count: r.count, head: r.head, ...(r.pq !== undefined ? { pq: r.pq } : {}) };
+  }
+
+  /** PQ-2: does this Reserve still accept pre-upgrade (classical, 0.1) artifacts of its hybrid owner as `legacy`? (true until `setAcceptLegacy(false)` / `reserve keys-upgrade --done`) */
+  get acceptLegacy() { return this.#acceptLegacy(); }
+
+  /**
+   * PQ-2: close (false) or reopen (true) the classical door of an upgraded owner. Stored in the registry (`accept_legacy`); with false every 0.1 capsule, receipt
+   * or consent record is `owner-untrusted` everywhere — run it once every agent has been re-sealed and every consent re-signed. A classical key set has no door to close.
+   */
+  async setAcceptLegacy(flag) {
+    await this.#ready();
+    if (flag !== true && flag !== false) throw new ReserveError('bad_options', 'setAcceptLegacy takes a boolean');
+    if (!this.#keys.pq) throw new ReserveError('not_hybrid', 'this Reserve runs on a classical key set: there is no post-quantum upgrade to complete (initKeys writes a hybrid set; docs/PQ.md §6)');
+    await this.#reg.update((d) => { if (flag) delete d.accept_legacy; else d.accept_legacy = false; });
+    await this.#log(flag ? 'legacy_reopened' : 'keys_upgrade_done', { accept_legacy: flag });
+    return { accept_legacy: flag };
   }
 
   /** The receipts of one agent (private; never contain plaintext memory, keys or visitor text). */

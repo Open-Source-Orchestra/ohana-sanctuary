@@ -37,7 +37,7 @@ import { ReserveError } from '../util.mjs';
 import { asBytes, validateStoragePath, validateStoragePrefix } from './path.mjs';
 import { cidOfBytes, cidFromSha256Hex } from '../cid.mjs';
 import { parsePieceCidV2, pieceCidOf } from '../piece-cid.mjs';
-import { consentSignerFields, signConsentBytes, checkConsentSignature } from '../consent-sig.mjs';
+import { consentSignerFields, signConsentBytes, consentAnchorOf, judgeConsentOwnerAndSignature } from '../consent-sig.mjs';
 
 export const FILECOIN_CONSENT_SPEC = 'ohana-filecoin-consent/0.1';
 export const FILECOIN_CONSENT_SCOPE = 'filecoin-network-copy';
@@ -70,20 +70,18 @@ export function signFilecoinConsent({ agentRef, chain = 'calibration', choice = 
  * The gate. → { ok: true } or { ok: false, reason } — never throws; every refusal names ONE reason a human can act on and none leaks the record.
  * ownerPub is the Reserve's trusted owner key (b64u): the record's own `owner_pub` is data until it equals it. `chain` is the adapter's network.
  */
-export function checkFilecoinConsent({ record, ownerPub, agentRef, choice, chain }) {
+export function checkFilecoinConsent({ record, ownerPub, agentRef, choice, chain, acceptLegacy = true }) {
   if (choice !== COPY_CHOICE) return { ok: false, reason: 'choice_not_ciphertext_copy' };
-  if (typeof ownerPub !== 'string' || ownerPub.length === 0) return { ok: false, reason: 'owner_pub_missing' };
+  const anchor = consentAnchorOf(ownerPub); // typed by its shape: an Ed25519 key, an owner_id "oid1:…", or the owner bundle (PAʻA PQ-1)
+  if (anchor.reason) return { ok: false, reason: anchor.reason };
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, reason: 'consent_record_missing' };
   if (record.consent !== FILECOIN_CONSENT_SPEC || record.scope !== FILECOIN_CONSENT_SCOPE) return { ok: false, reason: 'consent_record_malformed' };
   if (record.network !== 'filecoin') return { ok: false, reason: 'consent_for_another_network' };
   if (record.chain !== chain) return { ok: false, reason: 'consent_for_another_chain' };
   if (record.agent_ref !== agentRef) return { ok: false, reason: 'consent_for_another_agent' };
   if (record.choice !== COPY_CHOICE) return { ok: false, reason: 'consent_not_ciphertext_copy' };
-  if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };
-  // a classical (Ed25519-only) record is accepted as `legacy: true` so the caller sees it; a hybrid record needs BOTH halves (law L26)
-  const s = checkConsentSignature(record, filecoinConsentCanonical(record));
-  if (!s.ok) return { ok: false, reason: s.reason };
-  return { ok: true, sig_alg: s.sig_alg, legacy: s.legacy };
+  // owner BY KIND, then the signature: a classical record under the owner bundle is `legacy: true` (refused with acceptLegacy: false); a hybrid record needs BOTH halves (law L26)
+  return judgeConsentOwnerAndSignature(record, ownerPub, filecoinConsentCanonical(record), { acceptLegacy });
 }
 
 /** The double lock (the hcs-anchor idea): calibration always; mainnet only with allowMainnet === true AND env.OHANA_MAINNET === '1'. Throws, never returns false. */
@@ -136,7 +134,7 @@ export function createFilecoinStorage({ client, gate, network = 'calibration', n
   if (!(Number.isInteger(minProviderCopies) && minProviderCopies >= 1)) throw new ReserveError('bad_adapter', 'filecoin storage: minProviderCopies must be an integer ≥ 1');
   for (const [p, e] of Object.entries(index)) checkIndexEntry(validateStoragePath(p), e);
   const check = () => (typeof gate.agentRef === 'string' && gate.agentRef
-    ? checkFilecoinConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, choice: gate.choice, chain: network })
+    ? checkFilecoinConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, choice: gate.choice, chain: network, acceptLegacy: gate.acceptLegacy ?? true })
     : { ok: false, reason: 'agent_ref_missing' });
   const entry = (p) => (Object.hasOwn(index, p) ? index[p] : null);
 

@@ -14,7 +14,7 @@ import { canonicalize } from './canonical.mjs';
 import {
   SPEC, SPEC_02, SUITE, sha256hex, capsuleAad, sealChunk, sealManifest, agentRef, checkedRng, systemRng, NONCE_LEN,
 } from './crypto.mjs';
-import { publicKeyOf, HybridSigningKey } from './keys.mjs';
+import { publicKeyOf, HybridSigningKey, ownerIdBytes } from './keys.mjs';
 import { wrapCdk } from './wrap.mjs';
 import { HYBRID_SIG_ALG } from './pq.mjs';
 import { HYDRATION, computeCapsuleId, signHeader } from './header.mjs';
@@ -44,8 +44,8 @@ export async function sealCapsule(p) {
   const draw = checkedRng(rng ?? systemRng);
   const pq = ownerSecretKey instanceof HybridSigningKey;
   const spec = pq ? SPEC_02 : SPEC;
-  const ownerPub = publicKeyOf(ownerSecretKey); // b64u owner_pub (0.1) or owner_id (0.2): 32 bytes either way
-  const ownerBytes = b64u.decode(ownerPub);
+  const ownerPub = publicKeyOf(ownerSecretKey); // b64u owner_pub (0.1) or owner_id "oid1:…" (0.2)
+  const ownerBytes = pq ? Buffer.from(ownerIdBytes(ownerPub)) : b64u.decode(ownerPub); // the 32 bytes capsule_aad binds: the key, or the digest inside the owner_id
 
   // draw order is part of the vector contract: cdk, salt, manifest nonce, then each recipient in order
   const cdk = draw(32, 'cdk');

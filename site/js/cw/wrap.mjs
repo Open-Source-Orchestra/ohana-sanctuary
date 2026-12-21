@@ -11,7 +11,7 @@ import { CapsuleError } from './errors.mjs';
 import { b64u, asU8, concat, utf8 } from './bytes.mjs';
 import { SPEC, SPEC_02, SCRYPT, NONCE_LEN, aeadSeal, aeadOpen, hkdf, passphraseBytes, scryptKey } from './crypto.mjs';
 import { x25519Derive, x25519PublicOf } from './keys.mjs';
-import { HYBRID_WRAP_TYPE, MLKEM, mlkemDecapsulate } from './pq.mjs';
+import { HYBRID_WRAP_TYPE, MLKEM, mlkemDecapsulate, mlkemPkcs8Parts, mlkemPublicOfExpanded } from './pq.mjs';
 
 export const KID_RE = /^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,63}$/;
 const WRAP_AAD = utf8(`${SPEC}/wrap`);
@@ -121,17 +121,29 @@ export function normalizeOpenRecipient(r) {
     case 'raw':
       return { type: 'raw', kid: r.kid, key: raw32(r.key, 'recipient key') };
     case HYBRID_WRAP_TYPE: {
-      // BOTH secret halves — the X25519 scalar (32 bytes) and the ML-KEM-768 seed (64 bytes, d ‖ z, the `raw-seed` WebCrypto imports) — plus the recipient's PUBLIC ML-KEM key
-      // (1184 bytes; it is bound into the KEK, and WebCrypto cannot derive the public half of an imported seed, so the holder passes it from its own public bundle)
-      if (r.x25519Secret === undefined || r.mlkemSeed === undefined || r.mlkemPub === undefined) throw new CapsuleError('bad-recipient', 'a hybrid credential needs x25519Secret (32 bytes), mlkemSeed (64 bytes) AND mlkemPub (the recipient public ML-KEM-768 key, 1184 bytes or its base64url)');
+      // BOTH secret halves — the X25519 scalar (32 bytes) and the ML-KEM-768 key: EITHER `mlkemPkcs8` (the kit's own key file: seed ‖ expanded, or seed-only / expandedKey-only;
+      // PAʻA PQ-4) OR `mlkemSeed` (64 bytes, d ‖ z, the `raw-seed` WebCrypto imports) — plus the recipient's PUBLIC ML-KEM key (1184 bytes; it is bound into the KEK). The public key is
+      // DERIVED from the expanded key when the PKCS#8 carries one (PQ-5: a wrong caller-supplied public half can no longer silently turn into wrong-key); with a bare seed the holder
+      // passes `mlkemPub` from its own public bundle (WebCrypto cannot derive the public half of an imported seed).
+      if (r.x25519Secret === undefined || (r.mlkemSeed === undefined && r.mlkemPkcs8 === undefined)) throw new CapsuleError('bad-recipient', 'a hybrid credential needs x25519Secret (32 bytes) AND the ML-KEM-768 key — mlkemPkcs8 (the key file) or mlkemSeed (64 bytes) — plus mlkemPub (1184 bytes or its base64url) when the file holds no expanded key');
       let secret;
-      let seed;
-      let pub;
+      let seed = null;
+      let pub = null;
       try {
         secret = asU8(r.x25519Secret, 'x25519 secret');
-        seed = asU8(r.mlkemSeed, 'ml-kem-768 seed');
-        pub = typeof r.mlkemPub === 'string' ? b64u.decodeFixed(r.mlkemPub, MLKEM.publicBytes, 'ml-kem-768 public key') : asU8(r.mlkemPub, 'ml-kem-768 public key');
-      } catch {
+        if (r.mlkemPkcs8 !== undefined) {
+          const parts = mlkemPkcs8Parts(r.mlkemPkcs8);
+          if (parts.seed === null) throw new CapsuleError('bad-key', 'this ML-KEM-768 PKCS#8 holds the expanded key only (no seed): WebCrypto imports a seed, so this browser cannot open with it — give the seed ‖ expanded file the kit wrote');
+          seed = parts.seed;
+          if (parts.expanded !== null) pub = mlkemPublicOfExpanded(parts.expanded);
+        }
+        if (seed === null) seed = asU8(r.mlkemSeed, 'ml-kem-768 seed');
+        if (pub === null) {
+          if (r.mlkemPub === undefined) throw new CapsuleError('bad-recipient', 'a hybrid credential from a bare seed needs mlkemPub (the recipient public ML-KEM-768 key, 1184 bytes or its base64url): WebCrypto cannot derive it from the seed');
+          pub = typeof r.mlkemPub === 'string' ? b64u.decodeFixed(r.mlkemPub, MLKEM.publicBytes, 'ml-kem-768 public key') : asU8(r.mlkemPub, 'ml-kem-768 public key');
+        }
+      } catch (e) {
+        if (e instanceof CapsuleError && (e.class === 'bad-key' || e.class === 'bad-recipient')) throw e;
         throw new CapsuleError('bad-key', 'hybrid credential: x25519Secret must be 32 bytes, mlkemSeed 64 bytes and mlkemPub 1184 bytes');
       }
       if (secret.length !== 32 || seed.length !== MLKEM.seedBytes || pub.length !== MLKEM.publicBytes) throw new CapsuleError('bad-key', 'hybrid credential: x25519Secret must be 32 bytes, mlkemSeed 64 bytes and mlkemPub 1184 bytes');

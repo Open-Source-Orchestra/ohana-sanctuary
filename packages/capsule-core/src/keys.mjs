@@ -6,8 +6,9 @@
 // Raw 32-byte keys are imported through fixed PKCS#8 / SPKI prefixes so seeds → keys is deterministic.
 //
 // Identity of a hybrid owner: the BUNDLE of its two public keys, `{ ed25519_pub, mldsa65_pub }` (b64u each), and
-//   owner_id = b64u(SHA256(canonical(bundle)))        (restricted canonical JSON, spec/capsule-0.2.md §2)
-// — a 43-character string that stands wherever a 0.1 owner_pub stood (registry, anchors, receipts' `signer`). A hybrid recipient bundle
+//   owner_id = "oid1:" ‖ b64u(SHA256(canonical(bundle)))        (restricted canonical JSON, spec/capsule-0.2.md §2)
+// — a 48-character string that stands wherever a 0.1 owner_pub stood (registry, anchors, receipts' `signer`) and can never be mistaken for an
+// Ed25519 key (PAʻA PQ-1: a string anchor is typed by its shape). A hybrid recipient bundle
 // `{ x25519_pub, mlkem768_pub }` has the hex kid `recipientKidOf(bundle)` = hex(SHA256(canonical(bundle))) (64 chars, a legal `kid`).
 import {
   generateKeyPairSync, createPrivateKey, createPublicKey, sign as nodeSign, verify as nodeVerify, KeyObject,
@@ -65,9 +66,24 @@ export function ownerBundleOf(x) {
   }
   return Object.freeze({ ed25519_pub: x.ed25519_pub, mldsa65_pub: x.mldsa65_pub });
 }
-/** owner_id = b64u(SHA256(canonical(bundle))). */
-export const ownerIdOf = (bundle) => b64u.encode(sha256(canonicalize(ownerBundleOf(bundle))));
+/**
+ * owner_id = "oid1:" ‖ b64u(SHA256(canonical(bundle))) — 48 characters (spec 0.2 §2). The prefix is the point (PAʻA PQ-1): a bare 43-character
+ * digest is the same shape as an Ed25519 public key, so a verifier handed a string could not tell "the owner_id of a hybrid owner" from "an
+ * Ed25519 owner_pub" — and would accept a classical artifact under a hybrid identity. With the prefix every string anchor is TYPED by its shape.
+ */
+export const OWNER_ID_PREFIX = 'oid1:';
+const OWNER_ID_RE = /^oid1:[A-Za-z0-9_-]{43}$/;
+export const ownerIdOf = (bundle) => OWNER_ID_PREFIX + b64u.encode(sha256(canonicalize(ownerBundleOf(bundle))));
 export const isOwnerBundle = (x) => { try { ownerBundleOf(x); return true; } catch { return false; } };
+/** true iff `s` has the owner_id shape ("oid1:" + canonical base64url of 32 bytes). */
+export const isOwnerId = (s) => { if (typeof s !== 'string' || !OWNER_ID_RE.test(s)) return false; try { b64u.decodeFixed(s.slice(OWNER_ID_PREFIX.length), 32, 'owner_id'); return true; } catch { return false; } };
+/** The 32 digest bytes of an owner_id (what capsule_aad binds). Throws bad-key for anything that is not an owner_id. */
+export function ownerIdBytes(s) {
+  if (!isOwnerId(s)) throw new CapsuleError('bad-key', 'not an owner_id ("oid1:" followed by 43 base64url characters)');
+  return b64u.decodeFixed(s.slice(OWNER_ID_PREFIX.length), 32, 'owner_id');
+}
+/** true iff `s` has the shape of a 0.1 owner_pub / Ed25519 public key (canonical base64url of 32 bytes, 43 characters). */
+export const isEd25519PubString = (s) => { if (typeof s !== 'string' || !B64U_32.test(s)) return false; try { b64u.decodeFixed(s, 32, 'owner_pub'); return true; } catch { return false; } };
 
 /** Validate `{ x25519_pub, mlkem768_pub }` (b64u strings) and return a frozen copy. */
 export function recipientBundleOf(x) {
@@ -231,7 +247,7 @@ export function signDetached(secretKey, message) {
  * The detailed verdict of a detached signature: `{ ok, alg, ed25519, mldsa65 }`.
  *   pub = b64u(32) string         → Ed25519: the signature must be 86 chars; `alg: 'ed25519'`
  *   pub = { ed25519_pub, mldsa65_pub } → hybrid: 4498 chars; `ok` ONLY when BOTH halves verify (law L26: one failing half = invalid)
- * A hybrid signature offered against a bare 43-char string (an owner_id without its bundle) is `ok: false` — an id alone verifies nothing.
+ * A hybrid signature offered against a bare string (an owner_id without its bundle, or a 43-char key) is `ok: false` — an id alone verifies nothing.
  * Never throws for a bad signature or key; a missing ML-DSA runtime surfaces as `pq_unsupported: true` and `ok: false`.
  */
 export function verifyDetachedDetail(pub, message, sigB64u) {

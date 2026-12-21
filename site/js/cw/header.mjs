@@ -9,7 +9,7 @@ import { CapsuleError } from './errors.mjs';
 import { b64u, HEX64_RE, utf8, concat, ctEqual } from './bytes.mjs';
 import { canonicalize, parseCanonical } from './canonical.mjs';
 import { SPEC, SPEC_02, SUITE, SCRYPT, sha256hex } from './crypto.mjs';
-import { verifyDetachedDetail, ownerBundleOf, ownerIdOf } from './keys.mjs';
+import { verifyDetachedDetail, ownerBundleOf, ownerIdOf, ownerIdBytes, isOwnerId } from './keys.mjs';
 import { KID_RE } from './wrap.mjs';
 import { HYBRID_SIG_ALG, HYBRID_WRAP_TYPE, HYBRID_SIG_CHARS, MLKEM, MLDSA } from './pq.mjs';
 
@@ -74,8 +74,8 @@ function b64uFixed(v, n, what) {
 
 /** true iff the header is a 0.2 (hybrid, post-quantum) header. */
 export const isPqHeader = (h) => isObj(h) && h.spec === SPEC_02;
-/** the 32 bytes that identify the owner in capsule_aad: owner_pub (0.1) or owner_id (0.2) */
-export const ownerBytesOf = (h) => b64u.decode(isPqHeader(h) ? h.owner_id : h.owner_pub);
+/** the 32 bytes that identify the owner in capsule_aad: owner_pub (0.1) or the digest inside owner_id (0.2; the "oid1:" prefix is not part of them) */
+export const ownerBytesOf = (h) => (isPqHeader(h) ? ownerIdBytes(h.owner_id) : b64u.decode(h.owner_pub));
 /** the owner identity string a trust anchor is compared with */
 export const ownerIdentityOf = (h) => (isPqHeader(h) ? h.owner_id : h.owner_pub);
 export const sigAlgOf = (h) => (isPqHeader(h) ? HYBRID_SIG_ALG : 'ed25519');
@@ -102,7 +102,7 @@ export function validateHeader(h) {
     exactKeys(h.owner, ['ed25519_pub', 'mldsa65_pub'], 'owner');
     b64uFixed(h.owner.ed25519_pub, 32, 'owner.ed25519_pub');
     b64uFixed(h.owner.mldsa65_pub, MLDSA.publicBytes, 'owner.mldsa65_pub');
-    b64uFixed(h.owner_id, 32, 'owner_id');
+    if (!isOwnerId(h.owner_id)) throw malformed('owner_id must be "oid1:" followed by 43 base64url characters (the SHA-256 of the owner bundle)');
   } else {
     b64uFixed(h.owner_pub, 32, 'owner_pub');
   }

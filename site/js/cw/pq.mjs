@@ -97,6 +97,58 @@ export async function mlkemDecapsulate(seed64, ciphertext) {
 }
 
 
+// ── ML-KEM-768 PKCS#8 (PAʻA PQ-4 / PQ-5) ──
+// The kit writes OpenSSL 3.5's default `seed ‖ expanded` (ml-kem.output_formats=seed-priv); readers accept the three encodings of draft-ietf-lamps-kyber-certificates:
+// CHOICE { seed [0] IMPLICIT OCTET STRING(64), expandedKey OCTET STRING(2400), both SEQUENCE { seed OCTET STRING, expandedKey OCTET STRING } }.
+// WebCrypto imports a SEED (`raw-seed`): `seed` and `both` open here; `expandedKey` alone cannot be imported without its seed, said out loud (bad-key) — never a guess.
+// The recipient's PUBLIC key (bound into the KEK) is derived from the expanded key when present (FIPS 203 / PQClean layout: dk_pke(1152) ‖ ek(1184) ‖ H(ek)(32) ‖ z(32)), so a holder
+// of the kit's own key file needs no separate .pub; a seed-only file still needs the caller's `mlkemPub` (WebCrypto cannot derive the public half of an imported seed).
+export const MLKEM_EXPANDED_BYTES = 2400;
+const MLKEM_ALG_ID = [0x30, 0x0b, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x02];
+function derTlv(buf, off) {
+  if (off + 2 > buf.length) throw new Error('short');
+  const tag = buf[off]; const first = buf[off + 1]; off += 2;
+  let length = first;
+  if (first >= 0x80) {
+    const n = first & 0x7f;
+    if (n === 0 || n > 2 || off + n > buf.length) throw new Error('length');
+    length = 0; for (let i = 0; i < n; i++) length = (length << 8) | buf[off + i];
+    off += n;
+  }
+  if (off + length > buf.length) throw new Error('short');
+  return { tag, value: buf.subarray(off, off + length), end: off + length };
+}
+/** An ML-KEM-768 PKCS#8 DER (or PEM text as bytes) → { seed: Uint8Array|null, expanded: Uint8Array|null }. Throws bad-key for anything else. */
+export function mlkemPkcs8Parts(input) {
+  let der;
+  try { der = asU8(input, 'ml-kem-768 pkcs8'); } catch { throw new CapsuleError('bad-key', 'an ML-KEM-768 PKCS#8 must be bytes'); }
+  if (der.length > 11 && der[0] === 0x2d && String.fromCharCode(...der.subarray(0, 11)) === '-----BEGIN ') {
+    const body = String.fromCharCode(...der).split(/\r?\n/).filter((l) => l && !l.startsWith('-----')).join('').replace(/\s+/g, '');
+    try { der = Uint8Array.from(atob(body), (c) => c.charCodeAt(0)); } catch { throw new CapsuleError('bad-key', 'not a valid ML-KEM-768 PKCS#8 PEM'); }
+  }
+  try {
+    const seq = derTlv(der, 0);
+    if (seq.tag !== 0x30 || seq.end !== der.length) throw new Error('sequence');
+    const b = seq.value;
+    const ver = derTlv(b, 0); if (ver.tag !== 0x02 || ver.value.length !== 1 || ver.value[0] !== 0) throw new Error('version');
+    const alg = derTlv(b, ver.end); if (alg.tag !== 0x30 || !MLKEM_ALG_ID.every((x, i) => b[ver.end + i] === x)) throw new Error('algorithm');
+    const pk = derTlv(b, alg.end); if (pk.tag !== 0x04 || pk.end !== b.length) throw new Error('privateKey');
+    const inner = derTlv(pk.value, 0); if (inner.end !== pk.value.length) throw new Error('trailing');
+    if (inner.tag === 0x80 && inner.value.length === MLKEM.seedBytes) return { seed: new Uint8Array(inner.value), expanded: null };
+    if (inner.tag === 0x04 && inner.value.length === MLKEM_EXPANDED_BYTES) return { seed: null, expanded: new Uint8Array(inner.value) };
+    if (inner.tag === 0x30) {
+      const s = derTlv(inner.value, 0); const e = derTlv(inner.value, s.end);
+      if (s.tag === 0x04 && s.value.length === MLKEM.seedBytes && e.tag === 0x04 && e.value.length === MLKEM_EXPANDED_BYTES && e.end === inner.value.length) return { seed: new Uint8Array(s.value), expanded: new Uint8Array(e.value) };
+    }
+    throw new Error('shape');
+  } catch (e) {
+    if (e instanceof CapsuleError) throw e;
+    throw new CapsuleError('bad-key', 'not an ML-KEM-768 PKCS#8 private key (seed ‖ expanded, expandedKey, or seed)');
+  }
+}
+/** The 1184-byte public key embedded in a FIPS 203 / PQClean expanded ML-KEM-768 secret key: dk_pke(1152) ‖ ek(1184) ‖ H(ek)(32) ‖ z(32). */
+export const mlkemPublicOfExpanded = (expanded) => new Uint8Array(expanded.subarray(1152, 1152 + MLKEM.publicBytes));
+
 /** Split a hybrid signature into its halves; null when the length is wrong. */
 export function splitHybridSig(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length !== HYBRID_SIG_BYTES) return null;

@@ -88,7 +88,7 @@ export function readReceipts(root, slug = 'aria') {
 export async function verifyReceipts(root, slug = 'aria') {
   const R = await import(pathToFileURL(join(PKG('reserve'), 'src', 'index.mjs')).href);
   const receipts = readReceipts(root, slug);
-  const ownerPub = ownerIdentityOf(join(root, 'sanctuary', 'keys')); // the owner identity of the vault: the owner_id of a hybrid (post-quantum) set, the Ed25519 key of a classical one
+  const ownerPub = ownerAnchorOf(join(root, 'sanctuary', 'keys')); // the owner BUNDLE of a hybrid (post-quantum) vault (it alone vouches for receipts signed before an upgrade), the Ed25519 key of a classical one (PAʻA PQ-1)
   return R.verifyReceiptChain(receipts, { ownerPub, agentRef: receipts[0] && receipts[0].agent_ref });
 }
 
@@ -105,17 +105,26 @@ export function capsuleDirs(root, copy = 'a') {
 }
 
 
-/** The owner identity a vault names: the Ed25519 public key (classical five files) or the owner_id of the hybrid bundle (nine files) — what every `--owner-pub` wants. */
+/** The owner identity a vault names: the Ed25519 public key (classical five files) or the owner_id ("oid1:…") of the hybrid bundle (nine files) — what `--owner-pub` wants; typed by its shape (PAʻA PQ-1). */
 export function ownerIdentityOf(kd) {
   const ed = readFileSync(join(kd, 'owner-ed25519.pub'), 'utf8').trim();
   const ml = join(kd, 'owner-mldsa65.pub');
   return existsSync(ml) ? ownerIdOf({ ed25519_pub: ed, mldsa65_pub: readFileSync(ml, 'utf8').trim() }) : ed;
 }
 
+/** The owner ANCHOR a vault names: the public bundle { ed25519_pub, mldsa65_pub } of a hybrid vault (vouches for 0.2 artifacts AND, as `legacy`, for 0.1 ones signed before the upgrade), the Ed25519 key of a classical one — what `--owner-bundle` / `{ ownerPub }` want. */
+export function ownerAnchorOf(kd) {
+  const ed = readFileSync(join(kd, 'owner-ed25519.pub'), 'utf8').trim();
+  const ml = join(kd, 'owner-mldsa65.pub');
+  return existsSync(ml) ? { ed25519_pub: ed, mldsa65_pub: readFileSync(ml, 'utf8').trim() } : ed;
+}
+
 /** The owner's own key files (never printed): paths for the capsule CLIs, the public key for verification. */
 export const keyFiles = (root) => ({
-  // the owner's IDENTITY (the trust anchor): the Ed25519 public key of a classical vault, or the owner_id (sha-256 of the Ed25519 + ML-DSA-65 bundle) of a hybrid one
+  // the owner's IDENTITY (the trust anchor): the Ed25519 public key of a classical vault, or the owner_id ("oid1:" + sha-256 of the Ed25519 + ML-DSA-65 bundle) of a hybrid one
   ownerPub: ownerIdentityOf(join(root, 'sanctuary', 'keys')),
+  // the owner's public BUNDLE (hybrid vault) or the same Ed25519 key (classical) — for --owner-bundle and the receipts' { ownerPub }
+  ownerAnchor: ownerAnchorOf(join(root, 'sanctuary', 'keys')),
   recovery: join(root, 'sanctuary', 'keys', 'recovery-x25519.pkcs8'),
   ref: join(root, 'sanctuary', 'keys', 'ref.key'),
   owner: join(root, 'sanctuary', 'keys', 'owner-ed25519.pkcs8'),

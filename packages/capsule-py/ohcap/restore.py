@@ -31,7 +31,7 @@ from .errors import CapsuleError, internal_error
 from .fsio import (
     O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, open_regular, read_fd_limited, rmtree_quiet, write_new_file,
 )
-from .header import MAX_MANIFEST_READ, check_capsule_id, check_signature_text, is_pq, owner_identity, parse_header, verify_signature
+from .header import MAX_MANIFEST_READ, check_capsule_id, check_signature_text, is_pq, parse_header, verify_signature
 from .manifest import FileInfo
 from .pathrules import RESERVED_NAME
 from .prims import SPEC, agent_ref_bytes, ct_equal, sha256_hex
@@ -268,10 +268,11 @@ def restore_capsule(
     source: Any = None,
     hydrate: str = "core",
     project: str | None = None,
-    expected_owner_pub: str | bytes | None = None,
+    expected_owner_pub: str | bytes | dict | None = None,
     allow_untrusted: bool = False,
     ref_key: bytes | None = None,
     now: Any = None,
+    accept_legacy: bool = True,
 ) -> RestoreResult:
     """Restore a capsule into ``dest_dir`` (must not exist, or be an empty non-symlink directory).
 
@@ -295,6 +296,8 @@ def restore_capsule(
         raise CapsuleError("bad-options", "project is only meaningful with hydrate=project")
     cred = coerce_credential(recipient)
     anchor = normalize_anchor(expected_owner_pub)  # a malformed anchor is a bad-options error, never "no anchor"
+    if accept_legacy is not True and accept_legacy is not False:
+        raise CapsuleError("bad-options", "accept_legacy must be a boolean")
     if ref_key is not None and (not isinstance(ref_key, (bytes, bytearray)) or len(ref_key) != 32):
         raise CapsuleError("bad-options", "ref_key must be exactly 32 bytes")
     src = source if source is not None else FsSource(dir)  # type: ignore[arg-type]
@@ -305,7 +308,7 @@ def restore_capsule(
         "excluded_at_export": [], "failures": [], "probes": [], "probes_skipped": [], "owner_trusted": False, "ok": False,
     }
     dest = os.path.abspath(os.fsencode(os.fspath(dest_dir)))
-    state = {"trusted": False}
+    state = {"trusted": False, "accept_legacy": accept_legacy}
     try:
         _check_dest(dest)
         parent = os.path.dirname(dest)
@@ -358,7 +361,7 @@ def _run(src, cred, wanted_project, hydrate, anchor, allow_untrusted, ref_key, r
     if sig is None or not verify_signature(header, header_text, sig):
         raise CapsuleError("signature-invalid", "the signature does not verify under the owner key" + (" (both halves of a hybrid signature must verify)" if is_pq(header) else ""))
     # (4) the trust anchor — refused HERE, at the header: no manifest, no chunk, no key derivation has happened yet
-    owner_matches, refusal = judge_owner(anchor, allow_untrusted, owner_identity(header))
+    owner_matches, refusal = judge_owner(anchor, allow_untrusted, header, state.get("accept_legacy", True))
     state["trusted"] = owner_matches  # the signature and the id were just verified, so trusted = sig_ok ∧ id_ok ∧ owner_matches
     if refusal is not None:
         raise refusal

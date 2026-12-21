@@ -39,14 +39,17 @@ ohcap — client-side encrypted, signed agent-memory capsules (ohana-capsule/0.1
                [--growth-file F] [--probes-file F] [--json]
         recipient: passphrase:KID:FILE|-  ·  x25519:KID:<b64u public key>  ·  raw:KID:FILE
   ohcap verify <dir> [--deep (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID]]
-               (--owner-pub B64U | --allow-untrusted) [--previous DIR] [--ref-key-file F] [--json]
+               (--owner-pub B64U|oid1:… | --owner-bundle FILE | --allow-untrusted) [--no-legacy] [--previous DIR] [--ref-key-file F] [--json]
   ohcap restore <dir> --dest DIR [--hydrate core|project|full] [--project NAME]
                (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID]
-               (--owner-pub B64U | --allow-untrusted) [--ref-key-file F] [--json]
+               (--owner-pub B64U|oid1:… | --owner-bundle FILE | --allow-untrusted) [--no-legacy] [--ref-key-file F] [--json]
 
-TRUST ANCHOR: verify and restore refuse a capsule (owner-untrusted, exit 1) unless you name the owner public key you expect (--owner-pub; it is
-public — the key `capsule keygen` prints) or accept the risk with --allow-untrusted. Anyone who knows your public recovery key can build a capsule
-addressed to you; only the owner key tells yours from theirs. A different owner key is refused even with --allow-untrusted.
+TRUST ANCHOR: verify and restore refuse a capsule (owner-untrusted, exit 1) unless you name the owner identity you expect — --owner-pub (it is
+public — `capsule keygen` prints it: the Ed25519 key of a classical owner, or the owner_id "oid1:…" of a --pq bundle) or --owner-bundle (the public
+owner-bundle.json of keygen --pq; the only anchor that also vouches for a 0.1 capsule sealed BEFORE the owner's upgrade, reported legacy; --no-legacy
+closes that door) — or accept the risk with --allow-untrusted. A string anchor is typed by its shape: an Ed25519 key never anchors a 0.2 capsule, an
+owner_id never anchors a 0.1 one. Anyone who knows your public recovery key can build a capsule addressed to you; only the owner identity tells
+yours from theirs. A different owner is refused even with --allow-untrusted.
 
 Secrets are read ONLY from files (mode 0600) or stdin ("-"). Options such as --passphrase=… or --key=… are refused (exit 3).
 Losing every key loses the capsule: it is client-side encrypted and we cannot read or recover it.
@@ -59,10 +62,10 @@ _SECRET_WORDS = frozenset(
 _VALUE_OPTS = {
     "create": {"src", "out", "slug", "name", "born", "lineage", "owner-key-file", "ref-key-file", "recipient", "allow", "deny",
                "on-secret", "seq", "previous", "chunk-size", "growth-file", "probes-file"},
-    "verify": {"passphrase-file", "key-file", "x25519-key-file", "mlkem-key-file", "kid", "owner-pub", "previous", "ref-key-file"},
-    "restore": {"dest", "hydrate", "project", "passphrase-file", "key-file", "x25519-key-file", "mlkem-key-file", "kid", "owner-pub", "ref-key-file"},
+    "verify": {"passphrase-file", "key-file", "x25519-key-file", "mlkem-key-file", "kid", "owner-pub", "owner-bundle", "previous", "ref-key-file"},
+    "restore": {"dest", "hydrate", "project", "passphrase-file", "key-file", "x25519-key-file", "mlkem-key-file", "kid", "owner-pub", "owner-bundle", "ref-key-file"},
 }
-_FLAG_OPTS = {"create": {"json"}, "verify": {"deep", "json", "allow-untrusted"}, "restore": {"json", "allow-untrusted"}}
+_FLAG_OPTS = {"create": {"json"}, "verify": {"deep", "json", "allow-untrusted", "no-legacy"}, "restore": {"json", "allow-untrusted", "no-legacy"}}
 _MULTI = {"recipient", "allow", "deny"}
 _MAX_SECRET_FILE = 64 * 1024
 
@@ -358,11 +361,30 @@ def cmd_create(opts: dict[str, Any]) -> int:
     return 0
 
 
+def _anchor_opts(opts: dict[str, Any]) -> dict[str, Any]:
+    """The trust anchor from the CLI: ``--owner-pub`` (an Ed25519 owner_pub, or an owner_id ``oid1:…``) or ``--owner-bundle FILE`` (the public
+    owner-bundle.json of ``capsule keygen --pq``: ``{ed25519_pub, mldsa65_pub}``, extra fields ignored) — the bundle is the one anchor that also
+    vouches for a 0.1 capsule sealed before the owner's upgrade (``legacy``); ``--no-legacy`` closes that door."""
+    if "owner-pub" in opts and "owner-bundle" in opts:
+        raise Usage("give --owner-pub or --owner-bundle, not both")
+    anchor: Any = opts.get("owner-pub")
+    if "owner-bundle" in opts:
+        j = _json_file(opts["owner-bundle"], "owner-bundle")
+        if not isinstance(j, dict) or not isinstance(j.get("ed25519_pub"), str) or not isinstance(j.get("mldsa65_pub"), str):
+            raise Usage("--owner-bundle must be a JSON file with ed25519_pub and mldsa65_pub (the owner-bundle.json of keygen --pq)")
+        anchor = {"ed25519_pub": j["ed25519_pub"], "mldsa65_pub": j["mldsa65_pub"]}
+    return {"expected_owner_pub": anchor, "allow_untrusted": "allow-untrusted" in opts, "accept_legacy": "no-legacy" not in opts}
+
+
+def _anchor_given(opts: dict[str, Any]) -> bool:
+    return "owner-pub" in opts or "owner-bundle" in opts
+
+
 def _failure_line(cls: str, message: str, owner_pub_given: bool) -> str:
     if cls == "owner-untrusted" and not owner_pub_given:
         return (
             "  owner-untrusted: no --owner-pub was given: anyone can sign a capsule addressed to your public recovery key, so an unanchored capsule is not treated as yours.\n"
-            "    pass --owner-pub <b64u> (the owner public key `capsule keygen` printed; it is public), or --allow-untrusted to accept the risk"
+            "    pass --owner-pub <b64u|oid1:…> (the owner identity `capsule keygen` printed; it is public), --owner-bundle <owner-bundle.json> for a --pq owner, or --allow-untrusted to accept the risk"
         )
     return f"  {cls}: {esc(message)}"
 
@@ -375,14 +397,11 @@ def cmd_verify(pos: list[str], opts: dict[str, Any]) -> int:
         raise Usage("a key is only used with --deep")
     ref_key = _key_file(opts["ref-key-file"], "ref-key-file") if "ref-key-file" in opts else None
     try:
-        res = verify_capsule(
-            dir=pos[0], expected_owner_pub=opts.get("owner-pub"), allow_untrusted="allow-untrusted" in opts, deep=deep,
-            previous_dir=opts.get("previous"), ref_key=ref_key,
-        )
+        res = verify_capsule(dir=pos[0], deep=deep, previous_dir=opts.get("previous"), ref_key=ref_key, **_anchor_opts(opts))
     except CapsuleError as e:
         return _fail_exit(e)
     if "json" in opts:
-        _emit({"ok": res.ok, "capsule_id": res.capsule_id, "trusted": res.trusted, "deep": res.deep, "errors": res.errors})
+        _emit({"ok": res.ok, "capsule_id": res.capsule_id, "trusted": res.trusted, "deep": res.deep, "sig_alg": res.sig_alg, "legacy": res.legacy, "errors": res.errors})
     elif res.ok:
         print(f"OK — capsule {res.capsule_id} ({'deep: every chunk authenticated, every file hash matched' if res.deep else 'shallow: no key was used'})")
         if res.trusted:
@@ -394,7 +413,7 @@ def cmd_verify(pos: list[str], opts: dict[str, Any]) -> int:
     else:
         print(f"FAILED — {len(res.errors)} problem(s):")
         for e in res.errors:
-            print(_failure_line(e["class"], e["message"], "owner-pub" in opts))
+            print(_failure_line(e["class"], e["message"], _anchor_given(opts)))
     return 0 if res.ok else 1
 
 
@@ -409,10 +428,7 @@ def cmd_restore(pos: list[str], opts: dict[str, Any]) -> int:
     cred = _credential(opts)
     ref_key = _key_file(opts["ref-key-file"], "ref-key-file") if "ref-key-file" in opts else None
     try:
-        res = restore_capsule(
-            dir=pos[0], dest_dir=opts["dest"], recipient=cred, hydrate=hydrate, project=opts.get("project"),
-            expected_owner_pub=opts.get("owner-pub"), allow_untrusted="allow-untrusted" in opts, ref_key=ref_key,
-        )
+        res = restore_capsule(dir=pos[0], dest_dir=opts["dest"], recipient=cred, hydrate=hydrate, project=opts.get("project"), ref_key=ref_key, **_anchor_opts(opts))
     except CapsuleError as e:
         return _fail_exit(e)
     if "json" in opts:
@@ -432,7 +448,7 @@ def cmd_restore(pos: list[str], opts: dict[str, Any]) -> int:
         else:
             print(f"FAILED — {len(r['failures'])} problem(s):", file=sys.stderr)
             for f in r["failures"]:
-                print(_failure_line(f["class"], f["message"], "owner-pub" in opts), file=sys.stderr)
+                print(_failure_line(f["class"], f["message"], _anchor_given(opts)), file=sys.stderr)
             print("  files kept (they authenticated); see restore-report.json" if res.kept else "  nothing was written", file=sys.stderr)
     return 0 if res.ok else 1
 

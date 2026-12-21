@@ -133,12 +133,13 @@ function fileSink(staging) {
  * @param {(rel:string)=>Promise<Buffer|null>} [o.source] supplies capsule objects; called only for what is needed
  * @param {string|Buffer|object} [o.expectedOwnerPub] the trust anchor: restore only a capsule signed by this owner (else `owner-untrusted`) — a b64u owner_pub / owner_id, or the hybrid bundle { ed25519_pub, mldsa65_pub }
  * @param {boolean} [o.allowUntrusted] explicit opt-out (only `true` counts): without an anchor the capsule is otherwise refused with `owner-untrusted`
+ * @param {boolean} [o.acceptLegacy=true] false: a 0.1 capsule matched only by a bundle anchor's Ed25519 half is `owner-untrusted` (the upgraded owner closed the classical door)
  * @param {Date|string|number|(()=>any)} [o.now] clock (report timestamps)
  * @returns {Promise<{ok:boolean, report:object, destDir:string|null, kept:boolean, trusted:boolean}>}
  */
 export async function restoreCapsule(o) {
   if (!o || typeof o !== 'object') throw bad('restoreCapsule needs an options object');
-  const { destDir, recipient, hydrate = 'core', project, source: userSource, expectedOwnerPub, allowUntrusted, now } = o;
+  const { destDir, recipient, hydrate = 'core', project, source: userSource, expectedOwnerPub, allowUntrusted, acceptLegacy = true, now } = o;
   if (typeof destDir !== 'string' || destDir.length === 0) throw bad('destDir is required');
   if (!userSource && typeof o.dir !== 'string') throw bad('either dir or source is required');
   if (!['core', 'project', 'full'].includes(hydrate)) throw bad('hydrate must be core, project or full');
@@ -175,7 +176,7 @@ export async function restoreCapsule(o) {
 
   try {
     const dest = await checkDest(abs);
-    const checked = await readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted });
+    const checked = await readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted, acceptLegacy });
     const { header } = checked;
     report.spec = header.spec; // a 0.2 capsule's report says 0.2
     report.capsule_id = header.capsule_id;

@@ -10,7 +10,7 @@ export const {
   createCapsule, verifyCapsule, restoreCapsule, listCapsuleFiles, DEFAULT_ALLOW, BUILTIN_DENY, isBuiltinDenied,
   generateOwnerKeys, loadOwnerSecretKey, generateX25519, loadX25519SecretKey, publicKeyOf,
   // 0.2 — post-quantum ready (hybrid bundles)
-  generateHybridRecipient, loadHybridOwnerKey, loadHybridRecipientKey, HybridSigningKey, HybridRecipientKey, ownerBundleOf, ownerIdOf, isOwnerBundle,
+  generateHybridRecipient, loadHybridOwnerKey, loadHybridRecipientKey, HybridSigningKey, HybridRecipientKey, ownerBundleOf, ownerIdOf, isOwnerBundle, isOwnerId, OWNER_ID_PREFIX,
   HYBRID_WRAP_TYPE, HYBRID_SIG_ALG, HYBRID_SIG_CHARS, pqAvailable,
 } = core;
 

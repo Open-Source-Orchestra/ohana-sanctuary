@@ -36,7 +36,7 @@
 import { ReserveError } from '../util.mjs';
 import { asBytes, validateStoragePath, validateStoragePrefix } from './path.mjs';
 import { cidOfBytes, cidFromSha256Hex } from '../cid.mjs';
-import { consentSignerFields, signConsentBytes, checkConsentSignature } from '../consent-sig.mjs';
+import { consentSignerFields, signConsentBytes, consentAnchorOf, judgeConsentOwnerAndSignature } from '../consent-sig.mjs';
 
 export const CLOUD_CONSENT_SPEC = 'ohana-cloud-consent/0.1';
 export const CLOUD_CONSENT_SCOPE = 'cloud-ciphertext-copy';
@@ -74,10 +74,11 @@ export function signCloudConsent({ agentRef, provider, account, exposure = 'priv
  * swarm and filecoin gates work the same way). An owner who wants a yes to age out passes `maxAgeDays` (gate option): a record older than that, or without a readable
  * `ts`, is `consent_expired` and the owner signs again. PAʻA CLOUD-10 named the choice; this is it, written down.
  */
-export function checkCloudConsent({ record, ownerPub, agentRef, choice, provider, account, exposure, artistChoice, maxAgeDays, now = () => Date.now() }) {
+export function checkCloudConsent({ record, ownerPub, agentRef, choice, provider, account, exposure, artistChoice, maxAgeDays, acceptLegacy = true, now = () => Date.now() }) {
   if (choice !== CLOUD_COPY_CHOICE) return { ok: false, reason: 'choice_not_ciphertext_copy' };
   if (exposure === 'public-network' && artistChoice !== 'public') return { ok: false, reason: 'artist_choice_not_public' }; // a public pin is a public copy: the swarm rule applies
-  if (typeof ownerPub !== 'string' || ownerPub.length === 0) return { ok: false, reason: 'owner_pub_missing' };
+  const anchor = consentAnchorOf(ownerPub); // typed by its shape: an Ed25519 key, an owner_id "oid1:…", or the owner bundle (PAʻA PQ-1)
+  if (anchor.reason) return { ok: false, reason: anchor.reason };
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { ok: false, reason: 'consent_record_missing' };
   if (record.consent !== CLOUD_CONSENT_SPEC || record.scope !== CLOUD_CONSENT_SCOPE) return { ok: false, reason: 'consent_record_malformed' };
   if (record.provider !== provider) return { ok: false, reason: 'consent_for_another_provider' };
@@ -85,9 +86,8 @@ export function checkCloudConsent({ record, ownerPub, agentRef, choice, provider
   if (record.exposure !== exposure) return { ok: false, reason: 'consent_for_another_exposure' };
   if (record.agent_ref !== agentRef) return { ok: false, reason: 'consent_for_another_agent' };
   if (record.choice !== CLOUD_COPY_CHOICE) return { ok: false, reason: 'consent_not_ciphertext_copy' };
-  if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };
-  // a classical (Ed25519-only) record is accepted as `legacy: true` so the caller sees it; a hybrid record needs BOTH halves (law L26)
-  const s = checkConsentSignature(record, cloudConsentCanonical(record));
+  // owner BY KIND, then the signature: a classical record under the owner bundle is `legacy: true` (refused with acceptLegacy: false); a hybrid record needs BOTH halves (law L26)
+  const s = judgeConsentOwnerAndSignature(record, ownerPub, cloudConsentCanonical(record), { acceptLegacy });
   if (!s.ok) return { ok: false, reason: s.reason };
   if (maxAgeDays !== undefined) {
     if (!(Number.isFinite(maxAgeDays) && maxAgeDays > 0)) return { ok: false, reason: 'consent_max_age_malformed' };
@@ -146,7 +146,7 @@ export function createObjectStorage({ driver, gate, name, index = {}, env = {} }
   const maxBytes = driver.limits.maxBytes;
   for (const [p, e] of Object.entries(index)) { validateStoragePath(p); checkIndexEntry(e, maxBytes, driver); }
   const check = () => (typeof gate.agentRef === 'string' && gate.agentRef
-    ? checkCloudConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, choice: gate.choice, provider: kind, account, exposure: driver.exposure, artistChoice: gate.artistChoice, ...(gate.maxAgeDays !== undefined ? { maxAgeDays: gate.maxAgeDays } : {}) })
+    ? checkCloudConsent({ record: gate.consent, ownerPub: gate.ownerPub, agentRef: gate.agentRef, choice: gate.choice, provider: kind, account, exposure: driver.exposure, artistChoice: gate.artistChoice, acceptLegacy: gate.acceptLegacy ?? true, ...(gate.maxAgeDays !== undefined ? { maxAgeDays: gate.maxAgeDays } : {}) })
     : { ok: false, reason: 'agent_ref_missing' });
   const entry = (p) => (Object.hasOwn(index, p) ? index[p] : null);
 

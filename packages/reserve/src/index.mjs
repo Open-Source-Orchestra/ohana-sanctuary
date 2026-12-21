@@ -33,7 +33,7 @@ export function signWakeRequest(req, secretKey) {
 
 export { Reserve };
 export { buildPublicView } from './publicview.mjs';
-export { readRegistrySync } from './registry.mjs';
+export { readRegistrySync, Registry } from './registry.mjs';
 export { ciphertextDrill, canaryDrill, DRILL_KINDS, CANARY_REF } from './drills.mjs';
 export { initKeys, loadKeys, OwnerKeys, ownerKeysFrom, keysDir, KEY_FILES } from './keys.mjs';
 export { ReserveError } from './util.mjs';
@@ -48,6 +48,7 @@ export { createMemStorage } from './adapters/storage-mem.mjs';
 export { createFsStorage } from './adapters/storage-fs.mjs';
 export { createCountingStorage } from './adapters/storage-counting.mjs';
 export { createSwarmStorage, signConsent, checkConsent, consentCanonical, describePublicCopies, CONSENT_SPEC, CONSENT_SCOPE } from './adapters/storage-swarm.mjs';
+export { consentAnchorOf, consentOwnerMatches, checkConsentSignature, judgeConsentOwnerAndSignature } from './consent-sig.mjs';
 export { cidOfBytes, cidFromSha256Hex, parseCidV1Raw, humanCid, base32Encode, base32Decode } from './cid.mjs';
 export { createFilecoinStorage, signFilecoinConsent, checkFilecoinConsent, filecoinConsentCanonical, assertFilecoinNetwork, describeFilecoinCopies, FILECOIN_CONSENT_SPEC, FILECOIN_CONSENT_SCOPE, FILECOIN_NETWORKS, MIN_UPLOAD_SIZE, MAX_UPLOAD_SIZE } from './adapters/storage-filecoin.mjs';
 export { parsePieceCidV2, pieceCidClaimsSize } from './piece-cid.mjs';
