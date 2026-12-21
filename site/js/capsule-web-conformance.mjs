@@ -200,6 +200,9 @@ export async function runConformance({ vectors, secrets, pq, log } = {}) {
   return rows;
 }
 
+/** The KAT recipient's hybrid credential — SYNTHETIC by construction: every seed derives from a PUBLIC label (spec/vectors/README.md §3), a fake that protects nothing. */
+const katCredential = (K) => ({ type: 'hybrid-x25519-mlkem768', x25519Secret: hex.decode(K.keys.recipient_x25519_secret_hex), mlkemSeed: hex.decode(K.keys.recipient_mlkem768_seed_hex), mlkemPub: K.keys.recipient.mlkem768_pub }); // synthetic known-answer vector: fake seeds from public labels
+
 /**
  * The 0.2 rows: honest about the platform before anything else. Where this WebCrypto has ML-DSA-65 and ML-KEM-768 the KAT capsule is verified (both halves), unwrapped (both secrets) and
  * restored, and every committed mutation is refused; where it lacks them, the rows prove the REFUSAL (`pq-unsupported`, never a classical-only pass) — and say so.
@@ -223,7 +226,7 @@ async function runPqRows(P, row) {
       if (!v.errors.some((e) => e.class === 'pq-unsupported')) throw new Error(`expected pq-unsupported, got ${sortedCls(v.errors).join(', ')}`);
     });
     await row('0.2 · refusal: restore with the hybrid key says pq-unsupported and writes nothing', async () => {
-      const r = await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret: hex.decode(K.keys.recipient_x25519_secret_hex), mlkemSeed: hex.decode(K.keys.recipient_mlkem768_seed_hex), mlkemPub: K.keys.recipient.mlkem768_pub }, expectedOwnerPub: anchor, hydrate: 'full' });
+      const r = await cw.restoreCapsule({ files, recipient: katCredential(K), expectedOwnerPub: anchor, hydrate: 'full' });
       if (r.ok) throw new Error('restored on a platform without ML-KEM-768');
       if (!r.report.failures.some((f) => f.class === 'pq-unsupported')) throw new Error(`expected pq-unsupported, got ${r.report.failures.map((f) => f.class).join(', ')}`);
     });
@@ -239,7 +242,7 @@ async function runPqRows(P, row) {
     sameJson(sortedCls(v3.errors), ['owner-untrusted'], 'ed25519 half alone');
   });
   await row('0.2 · restore: the hybrid recipient (X25519 scalar + ML-KEM-768 seed) opens the KAT and every file matches its sha-256; the passphrase beside it opens too', async () => {
-    const r = await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret: hex.decode(K.keys.recipient_x25519_secret_hex), mlkemSeed: hex.decode(K.keys.recipient_mlkem768_seed_hex), mlkemPub: K.keys.recipient.mlkem768_pub }, expectedOwnerPub: anchor, hydrate: 'full' });
+    const r = await cw.restoreCapsule({ files, recipient: katCredential(K), expectedOwnerPub: anchor, hydrate: 'full' });
     if (!r.ok) throw new Error(`restore: ${r.report.failures.map((f) => f.class).join(', ')}`);
     for (const [path, sha] of Object.entries(K.expected.files)) same(await cw.sha256Hex(r.files.get(path)), sha, path);
     same(r.report.spec, 'ohana-capsule/0.2', 'report spec');
@@ -250,7 +253,7 @@ async function runPqRows(P, row) {
     const otherX = hex.decode(K.wrong_keys.other_x25519_secret_hex); const otherKem = hex.decode(K.wrong_keys.other_mlkem768_seed_hex);
     const goodX = hex.decode(K.keys.recipient_x25519_secret_hex); const goodKem = hex.decode(K.keys.recipient_mlkem768_seed_hex);
     for (const [label, x25519Secret, mlkemSeed] of [['foreign', otherX, otherKem], ['right x25519, other kem', goodX, otherKem], ['other x25519, right kem', otherX, goodKem]]) {
-      const r = await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret, mlkemSeed, mlkemPub: K.keys.recipient.mlkem768_pub }, expectedOwnerPub: anchor });
+      const r = await cw.restoreCapsule({ files, recipient: { ...katCredential(K), x25519Secret, mlkemSeed }, expectedOwnerPub: anchor });
       if (r.ok) throw new Error(`${label}: opened`);
       sameJson(r.report.failures.map((f) => f.class), ['wrong-key'], label);
     }

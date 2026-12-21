@@ -89,7 +89,7 @@ try {
   const { ownerKeys, refKey } = await R.initKeys(root);
   const kd = join(root, 'sanctuary', 'keys');
   const modes = readdirSync(kd).map((f) => statSync(join(kd, f)).mode & 0o777);
-  claim(readdirSync(kd).length === 5 && modes.every((m) => m === 0o600) && (statSync(kd).mode & 0o777) === 0o700, `the owner's keys are ${readdirSync(kd).length} files, mode 0600, in a 0700 folder — made here, never printed`);
+  claim([5, 9].includes(readdirSync(kd).length) && modes.every((m) => m === 0o600) && (statSync(kd).mode & 0o777) === 0o700, `the owner's keys are ${readdirSync(kd).length} files, mode 0600, in a 0700 folder — made here, never printed`); // five classical, or nine with the post-quantum halves (hybrid by default since 21 Dec 2026)
   const copyA = join(root, 'sanctuary', 'copies', 'a'); const copyB = join(root, 'sanctuary', 'copies', 'b');
   const countingA = R.createCountingStorage(R.createFsStorage({ root: copyA, name: 'fs-1' }));
   const sandboxRoot = join(root, 'sanctuary', 'sandboxes');
@@ -120,7 +120,7 @@ try {
   const header = JSON.parse(readFileSync(join(cap1, 'capsule.json'), 'utf8'));
   say('what the vault holds (the public header of the capsule — everything it may know):');
   show(`spec ${header.spec} · suite ${header.suite} · seq ${header.seq} · chunks ${header.chunks.count} · chunk_size ${header.chunk_size}`);
-  show(`agent_ref ${header.agent_ref} (opaque: not her name)   owner_pub ${short(header.owner_pub, 14)} (PUBLIC key)`);
+  show(`agent_ref ${header.agent_ref} (opaque: not her name)   owner ${short(header.owner_id ?? header.owner_pub, 14)} (PUBLIC identity${header.owner_id ? ': owner_id, the sha-256 of her Ed25519 + ML-DSA-65 bundle — post-quantum ready' : ' key'})`);
   show(`wrapped_keys: ${header.wrapped_keys.map((w) => `${w.type}/${w.kid}`).join(', ')}  (the data key, sealed for the owner)`);
   const chunkNames = readdirSync(join(cap1, 'chunks'));
   const hashesOk = chunkNames.every((n) => n === sha256(readFileSync(join(cap1, 'chunks', n))) + '.chunk');
@@ -128,7 +128,7 @@ try {
   show(`…and ${chunkNames.length - 2} more`);
   claim(chunkNames.length === header.chunks.count && hashesOk, `${chunkNames.length} chunk files, and every file NAME is the SHA-256 of its own bytes`);
   const verifyShallow = await CC.verifyCapsule({ dir: cap1, expectedOwnerPub: ownerKeys.publicKey });
-  claim(verifyShallow.ok && verifyShallow.trusted === true, 'the Ed25519 signature and the capsule id verify against the owner\'s PUBLIC key — no decryption key was used');
+  claim(verifyShallow.ok && verifyShallow.trusted === true, 'the signature (hybrid Ed25519 + ML-DSA-65 since 0.2 — both halves must verify) and the capsule id verify against the owner\'s PUBLIC key — no decryption key was used');
   const vaultBytes = []; const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); statSync(p).isDirectory() ? walk(p) : vaultBytes.push(readFileSync(p)); } };
   walk(join(copyA, 'capsules')); walk(join(copyB, 'capsules'));
   const vaultAll = Buffer.concat(vaultBytes);
@@ -208,9 +208,12 @@ try {
   const rest2 = ticked.find((r) => r.type === 'rested');
   claim(Boolean(rest2) && rest2.capsule_seq === 2 && rest2.reclaim === null && reserve.state('aria') === 'resting', 'a NEW capsule (seq 2) on both copies, a clean-host drill, a signed receipt — and the tick never reclaims anything');
   const cap2 = capDir(copyA, 2);
-  const recovery = CC.loadX25519SecretKey(readFileSync(join(kd, 'recovery-x25519.pkcs8')));
+  // the owner's RECOVERY key, read from the vault: hybrid (X25519 + ML-KEM-768, both halves) since the vault is post-quantum ready by default — X25519 alone for a classical vault
+  const recipient = existsSync(join(kd, 'recovery-mlkem768.pkcs8'))
+    ? { type: 'hybrid-x25519-mlkem768', secretKey: CC.loadHybridRecipientKey({ x25519: readFileSync(join(kd, 'recovery-x25519.pkcs8')), mlkem768: readFileSync(join(kd, 'recovery-mlkem768.pkcs8')) }) }
+    : { type: 'x25519', secretKey: CC.loadX25519SecretKey(readFileSync(join(kd, 'recovery-x25519.pkcs8'))) };
   const dest = join(base, 'restored-full');
-  const full = await CC.restoreCapsule({ dir: cap2, destDir: dest, hydrate: 'full', recipient: { type: 'x25519', secretKey: recovery }, expectedOwnerPub: ownerKeys.publicKey });
+  const full = await CC.restoreCapsule({ dir: cap2, destDir: dest, hydrate: 'full', recipient, expectedOwnerPub: ownerKeys.publicKey });
   const ledger = readFileSync(join(dest, 'core', 'growth.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   show('growth ledger (hash-chained): ' + ledger.map((e) => `#${e.seq} ${e.type}`).join(' · '));
   const learned = ledger.filter((e) => e.type === 'fact_learned');
@@ -222,7 +225,7 @@ try {
   const receipts = await reserve.receipts('aria');
   for (const r of receipts) show(`#${r.seq}  ${r.type.padEnd(7)}  capsule ${r.capsule_seq ?? '-'}   id ${short(r.id, 10)}  prev ${r.prev ? short(r.prev, 10) : 'null      '}  ${r.reclaim ? 'reclaim approved by owner' : ''}`);
   const chain = R.verifyReceiptChain(receipts, { ownerPub: ownerKeys.publicKey, agentRef: receipts[0].agent_ref });
-  claim(chain.ok && receipts.length >= 4, `${receipts.length} receipts, Ed25519-signed and hash-linked: anyone who holds the owner's PUBLIC key can verify this history`);
+  claim(chain.ok && receipts.length >= 4, `${receipts.length} receipts, hybrid-signed (Ed25519 + ML-DSA-65) and hash-linked: anyone who holds the owner's PUBLIC identity can verify this history`);
   const forged = JSON.parse(JSON.stringify(receipts));
   const wi = forged.findIndex((r) => r.type === 'woke'); forged[wi].wake.hydrate = 'full';
   const forgedRes = R.verifyReceiptChain(forged, { ownerPub: ownerKeys.publicKey });
@@ -234,8 +237,9 @@ try {
   // her registry entry, minus the rolling spend ledger (a counter of the questions answered this hour: it moves while an earlier answer is still being booked, and it is not her state)
   const stableEntry = () => { const e = JSON.parse(JSON.stringify(reserve.get('aria'))); delete e.spend; return JSON.stringify(e); };
   const entryBefore = stableEntry(); const receiptsBefore = (await reserve.receipts('aria')).length;
-  const other = CC.generateX25519();
-  const otherOwner = new R.OwnerKeys({ publicKey: ownerKeys.publicKey, secretKey: CC.loadOwnerSecretKey(readFileSync(join(kd, 'owner-ed25519.pkcs8'))), recovery: { publicKey: other.publicKey, secretKey: other.secretKey } });
+  // somebody else's recovery key of the RIGHT kind (hybrid X25519 + ML-KEM-768 beside a hybrid owner — law L26 refuses a classical-only one before any wake); the owner's own signing bundle, read back from the vault
+  const other = ownerKeys.pq ? CC.generateHybridRecipient() : CC.generateX25519();
+  const otherOwner = new R.OwnerKeys({ publicKey: ownerKeys.publicKey, secretKey: ownerKeys.signer().secretKey, recovery: { publicKey: ownerKeys.pq ? other.keys.x25519_pub : other.publicKey, secretKey: other.secretKey } });
   const stranger = R.createReserve({ dir: root, ownerKeys: otherOwner, refKey, runtimes: { local: R.createLocalRuntime({ sandboxRoot, scan: bridge.scanForSecrets }) }, storage: [R.createFsStorage({ root: copyA }), R.createFsStorage({ root: copyB })] });
   let wrong = null;
   try { await stranger.wake(stranger.makeWakeRequest({ agent: 'aria', from: { kind: 'owner', id: 'demo' }, hydrate: 'full' })); } catch (e) { wrong = e; }
@@ -244,7 +248,7 @@ try {
   show(`refused: ${wrong ? wrong.code : 'NOT refused'} — ${wrong ? String(wrong.message).split('\n')[0] : ''}`);
   claim(wrong && wrong.code === 'wrong_key' && stableEntry() === entryBefore && (await reserve.receipts('aria')).length === receiptsBefore, 'the wrong key is a REFUSAL: her registry entry is byte-identical (the hour\'s spend counter aside), no receipt, no sandbox');
   // one flipped bit: the keyless ciphertext drill sees it
-  const signOnly = R.createReserve({ dir: root, ownerKeys: R.ownerKeysFrom({ publicKey: ownerKeys.publicKey, secretKey: CC.loadOwnerSecretKey(readFileSync(join(kd, 'owner-ed25519.pkcs8'))), signOnly: true }), refKey, runtimes: { local: R.createLocalRuntime({ sandboxRoot, scan: bridge.scanForSecrets }) }, storage: [R.createFsStorage({ root: copyA }), R.createFsStorage({ root: copyB })] });
+  const signOnly = R.createReserve({ dir: root, ownerKeys: R.ownerKeysFrom({ publicKey: ownerKeys.publicKey, secretKey: ownerKeys.signer().secretKey, signOnly: true }), refKey, runtimes: { local: R.createLocalRuntime({ sandboxRoot, scan: bridge.scanForSecrets }) }, storage: [R.createFsStorage({ root: copyA }), R.createFsStorage({ root: copyB })] });
   cleanups.push(() => signOnly.close().catch(() => {}));
   const flip = (copy) => { const d = join(capDir(copy, 2), 'chunks'); const f = readdirSync(d).sort()[0]; const b = readFileSync(join(d, f)); b[5] ^= 1; writeFileSync(join(d, f), b); return f; };
   const cleanDrill = await signOnly.drill('aria', { kind: 'ciphertext' });

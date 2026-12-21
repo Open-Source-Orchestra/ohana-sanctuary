@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // Build a synthetic door the way a forker does — with the real `ohana` bin, never an in-process shortcut — for the integration tests,
 // the quickstart test and the law tests. Everything in it is invented: a made-up owner, a made-up origin, the gift-rail's fake wallet.
+import { ownerIdOf } from '../../packages/capsule-core/src/index.mjs';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -87,7 +88,7 @@ export function readReceipts(root, slug = 'aria') {
 export async function verifyReceipts(root, slug = 'aria') {
   const R = await import(pathToFileURL(join(PKG('reserve'), 'src', 'index.mjs')).href);
   const receipts = readReceipts(root, slug);
-  const ownerPub = readFileSync(join(root, 'sanctuary', 'keys', 'owner-ed25519.pub'), 'utf8').trim();
+  const ownerPub = ownerIdentityOf(join(root, 'sanctuary', 'keys')); // the owner identity of the vault: the owner_id of a hybrid (post-quantum) set, the Ed25519 key of a classical one
   return R.verifyReceiptChain(receipts, { ownerPub, agentRef: receipts[0] && receipts[0].agent_ref });
 }
 
@@ -103,9 +104,18 @@ export function capsuleDirs(root, copy = 'a') {
   return out.sort((x, y) => x.seq - y.seq);
 }
 
+
+/** The owner identity a vault names: the Ed25519 public key (classical five files) or the owner_id of the hybrid bundle (nine files) — what every `--owner-pub` wants. */
+export function ownerIdentityOf(kd) {
+  const ed = readFileSync(join(kd, 'owner-ed25519.pub'), 'utf8').trim();
+  const ml = join(kd, 'owner-mldsa65.pub');
+  return existsSync(ml) ? ownerIdOf({ ed25519_pub: ed, mldsa65_pub: readFileSync(ml, 'utf8').trim() }) : ed;
+}
+
 /** The owner's own key files (never printed): paths for the capsule CLIs, the public key for verification. */
 export const keyFiles = (root) => ({
-  ownerPub: readFileSync(join(root, 'sanctuary', 'keys', 'owner-ed25519.pub'), 'utf8').trim(),
+  // the owner's IDENTITY (the trust anchor): the Ed25519 public key of a classical vault, or the owner_id (sha-256 of the Ed25519 + ML-DSA-65 bundle) of a hybrid one
+  ownerPub: ownerIdentityOf(join(root, 'sanctuary', 'keys')),
   recovery: join(root, 'sanctuary', 'keys', 'recovery-x25519.pkcs8'),
   ref: join(root, 'sanctuary', 'keys', 'ref.key'),
   owner: join(root, 'sanctuary', 'keys', 'owner-ed25519.pkcs8'),
@@ -119,7 +129,9 @@ export async function openSignOnlyReserve(root) {
   const { loadReservePackage, assembleReserve } = await import(dk('cli/lanes/sanctuary.mjs'));
   const { R, bridge } = await loadReservePackage();
   const kd = join(root, 'sanctuary', 'keys');
-  const secretKey = bridge.loadOwnerSecretKey(readFileSync(join(kd, 'owner-ed25519.pkcs8')));
+  const ed = readFileSync(join(kd, 'owner-ed25519.pkcs8'));
+  // a hybrid vault (the default since 21 Dec 2026) signs with BOTH halves; the identity is then the owner_id (law L26 / spec capsule-0.2 §2)
+  const secretKey = existsSync(join(kd, 'owner-mldsa65.pkcs8')) ? bridge.loadHybridOwnerKey({ ed25519: ed, mldsa65: readFileSync(join(kd, 'owner-mldsa65.pkcs8')) }) : bridge.loadOwnerSecretKey(ed);
   const ownerKeys = R.ownerKeysFrom({ publicKey: bridge.publicKeyOf(secretKey), secretKey, signOnly: true });
   const refKey = Buffer.from(bridge.b64u.decode(readFileSync(join(kd, 'ref.key'), 'utf8').trim()));
   const cfg = readJson(join(root, 'ohana.config.json'));

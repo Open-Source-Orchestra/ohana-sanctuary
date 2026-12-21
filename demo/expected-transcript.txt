@@ -26,13 +26,13 @@ An agent here is a soul, not a server: its memory is an encrypted capsule, and a
   ✓ rest: snapshot → TWO encrypted copies → a clean-host restore drill passed → state `resting`; the first signed receipt
   what the vault holds (the public header of the capsule — everything it may know):
       spec ohana-capsule/N · suite oc1 · seq N · chunks N · chunk_size N
-      agent_ref <key> (opaque: not her name)   owner_pub <key> (PUBLIC key)
-      wrapped_keys: x25519/<key>  (the data key, sealed for the owner)
+      agent_ref <key> (opaque: not her name)   owner <key> (PUBLIC identity: owner_id, the sha-256 of her Ed25519 + ML-DSA-65 bundle — post-quantum ready)
+      wrapped_keys: <key>/<key>  (the data key, sealed for the owner)
       chunks/<hex>   N bytes
       chunks/<hex>   N bytes
       …and N more
   ✓ N chunk files, and every file NAME is the SHA-256 of its own bytes
-  ✓ the Ed25519 signature and the capsule id verify against the owner's PUBLIC key — no decryption key was used
+  ✓ the signature (hybrid Ed25519 + ML-DSA-65 since N — both halves must verify) and the capsule id verify against the owner's PUBLIC key — no decryption key was used
   ✓ N files and N bytes in two vaults: not one of N words of her memory (her name included) appears in any of them — client-side encrypted; we cannot read it
 
 === 04 · RUNTIME DESTROYED ===
@@ -74,7 +74,7 @@ An agent here is a soul, not a server: its memory is an encrypted capsule, and a
       #N  drill    capsule N   id <hex>  prev <hex>  reclaim approved by owner
       #N  woke     capsule N   id <hex>  prev <hex>
       #N  rested   capsule N   id <hex>  prev <hex>
-  ✓ N receipts, <key> and hash-linked: anyone who holds the owner's PUBLIC key can verify this history
+  ✓ N receipts, hybrid-signed (Ed25519 + ML-DSA-65) and hash-linked: anyone who holds the owner's PUBLIC identity can verify this history
   ✓ change one word of one receipt (a wake that says "full" instead of "project") and the chain no longer verifies — the check can fail
 
 === 10 · BREAK IT ===
