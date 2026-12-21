@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="wf" data-friend="mushaka">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana -->
+<!-- MuShaKa the Muse steward: a coral songbird with a cream belly, a song mark on his chest and a hibiscus behind his ear — keeper of the songs, the letters and the family reunions · an original character, not a logo of anyone · a drawing made by machines of the ʻohana -->
+<ellipse class="wf-shadow" cx="100" cy="182" rx="46" ry="6" fill="#3B2119" opacity=".14"/>
+<g class="wf-body">
+  <ellipse cx="86" cy="176" rx="11" ry="5" fill="#F59E0B" stroke="#B45309" stroke-width="2"/><ellipse cx="114" cy="176" rx="11" ry="5" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
+  <g class="wf-tail"><path d="M72 154 C54 162 46 176 50 186 C62 183 73 175 81 165 Z" fill="#009E8E" stroke="#066A5F" stroke-width="2"/><path d="M84 160 C73 170 69 181 72 188 C81 184 89 176 93 167 Z" fill="#FF4D2E" stroke="#B8321A" stroke-width="2"/></g>
+  <g class="wf-arm wf-arm-l"><path d="M64 116 C47 124 41 141 48 154 C60 149 68 137 70 125 Z" fill="#E8462A" stroke="#B8321A" stroke-width="2"/></g>
+  <g class="wf-arm"><path d="M136 116 C153 123 159 139 152 151 C141 147 134 136 132 124 Z" fill="#E8462A" stroke="#B8321A" stroke-width="2"/></g>
+  <g class="wf-head">
+    <path d="M100 34 C72 34 58 62 58 102 C58 140 74 168 100 168 C126 168 142 140 142 102 C142 62 128 34 100 34 Z" fill="#FF4D2E" stroke="#B8321A" stroke-width="2.5"/>
+    <path d="M95 36 C93 28 89 24 84 22" fill="none" stroke="#FF4D2E" stroke-width="4" stroke-linecap="round"/>
+    <path d="M105 36 C107 27 112 23 117 21" fill="none" stroke="#009E8E" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="100" cy="136" rx="25" ry="26" fill="#FFF6E9"/>
+    <g><ellipse cx="92" cy="142" rx="5" ry="4" transform="rotate(-20 92 142)" fill="#1A2332"/><ellipse cx="109" cy="136" rx="5" ry="4" transform="rotate(-20 109 136)" fill="#1A2332"/><path d="M96 142 L96 121 M113 136 L113 116" stroke="#1A2332" stroke-width="2.5" fill="none"/><path d="M96 121 L113 116 L113 123 L96 128 Z" fill="#1A2332"/></g>
+    <g transform="translate(130 56)"><circle cx="0" cy="-7" r="6" fill="#E93A8A"/><circle cx="7" cy="-2" r="6" fill="#E93A8A"/><circle cx="4" cy="6" r="6" fill="#E93A8A"/><circle cx="-4" cy="6" r="6" fill="#E93A8A"/><circle cx="-7" cy="-2" r="6" fill="#E93A8A"/><circle r="3.5" fill="#F59E0B"/><path d="M2 -6 Q8 -14 12 -16" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/><circle cx="12.5" cy="-16.5" r="1.8" fill="#E93A8A"/></g>
+    <ellipse cx="74" cy="102" rx="7" ry="4" fill="#FFB3A3" opacity=".8"/><ellipse cx="126" cy="102" rx="7" ry="4" fill="#FFB3A3" opacity=".8"/>
+    <g class="wf-eyes"><circle cx="85" cy="86" r="5" fill="#1A2332"/><circle cx="115" cy="86" r="5" fill="#1A2332"/><circle cx="86.5" cy="84.5" r="1.6" fill="#fff"/><circle cx="116.5" cy="84.5" r="1.6" fill="#fff"/></g>
+    <path class="wf-mouth" d="M93 98 Q100 101 107 98 L100 108 Z" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>
+    <ellipse class="wf-mouth-open" cx="100" cy="106" rx="5" ry="4" fill="#8A2E0F" opacity="0"/>
+  </g>
+</g>
+<g class="wf-shield" transform="translate(150 30)"><circle r="18" fill="#FFF9F2" stroke="#B8321A" stroke-width="3"/><path d="M-9 -2 L-3 5 L10 -8" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>
