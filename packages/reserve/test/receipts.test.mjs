@@ -34,7 +34,7 @@ describe('one receipt', () => {
     assert.equal(id, createHash('sha256').update(canonicalize(body)).digest('hex'));
     const msg = Buffer.concat([Buffer.from('ohana-receipt/0.1/sig\n'), canonicalize({ ...body, id })]);
     assert.equal(nodeVerify(null, msg, ed25519PublicKeyObject(owner.publicKey), Buffer.from(b64u.decode(sig))), true);
-    assert.deepEqual(verifyReceipt(r, { ownerPub: owner.publicKey }), { ok: true, trusted: true, errors: [] });
+    assert.deepEqual(verifyReceipt(r, { ownerPub: owner.publicKey }), { ok: true, trusted: true, sig_alg: 'ed25519', errors: [] });
   });
 
   test('every field the spec lists is present, and unknown fields are refused', () => {

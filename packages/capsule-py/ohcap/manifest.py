@@ -261,8 +261,8 @@ def validate_manifest(m: Any, header: dict) -> Manifest:
     """Validate ``m`` (a parsed manifest) against the header; return the typed view. Raises ``manifest-malformed``."""
     if not isinstance(m, dict):
         raise _bad("manifest is not an object")
-    if m.get("spec") != SPEC:
-        raise CapsuleError("unsupported-spec", "the manifest names no spec version, or one this implementation does not know")
+    if m.get("spec") != header.get("spec", SPEC):  # the manifest names the same spec as its header (0.1 or 0.2)
+        raise CapsuleError("unsupported-spec", "the manifest names no spec version, or not the one of its header")
     if set(m.keys()) != MANIFEST_KEYS:
         raise _bad("manifest has missing or unknown fields")
     msg = agent_problem(m["agent"])

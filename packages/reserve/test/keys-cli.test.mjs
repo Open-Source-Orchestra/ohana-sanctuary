@@ -36,7 +36,8 @@ describe('initKeys / loadKeys', () => {
     assert.equal(b.ownerKeys.publicKey, a.ownerKeys.publicKey);
     assert.equal(b.ownerKeys.recoveryPublicKey, a.ownerKeys.recoveryPublicKey);
     assert.deepEqual(await Promise.all(Object.values(KEY_FILES).map((f) => readFile(join(kd, f)))), before, 'not one byte was rewritten');
-    assert.ok((await readFile(join(kd, KEY_FILES.ownerPub), 'utf8')).trim() === a.ownerKeys.publicKey);
+    assert.ok((await readFile(join(kd, KEY_FILES.ownerPub), 'utf8')).trim() === (a.ownerKeys.ownerKeys?.ed25519_pub ?? a.ownerKeys.publicKey), 'owner-ed25519.pub holds the Ed25519 half (a hybrid owner\'s identity is the sha-256 of its two halves)');
+    if (a.ownerKeys.pq) assert.equal((await readFile(join(kd, KEY_FILES.ownerMldsaPub), 'utf8')).trim(), a.ownerKeys.ownerKeys.mldsa65_pub);
   });
 
   test('a half-written key directory is refused (the owner decides), never completed silently', async () => {

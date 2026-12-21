@@ -18,13 +18,17 @@ export async function initConformance() {
     sum.className = 'msg neutral';
     sum.textContent = 'Running… (a few of these derive a passphrase key with scrypt, which takes a moment)';
     try {
-      const [{ runConformance }, vectors, secrets] = await Promise.all([
+      const optional = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const [{ runConformance }, vectors, secrets, pqCapsule, pqSignature] = await Promise.all([
         import('./capsule-web-conformance.mjs'),
         fetch('data/vectors/capsule-v1.json').then((r) => r.json()),
         fetch('data/vectors/secrets.json').then((r) => r.json()),
+        optional('data/vectors/capsule-0.2/kat-capsule.json'),   // ohana-capsule/0.2 — post-quantum known-answer vectors; the rows say what THIS browser's WebCrypto can judge
+        optional('data/vectors/capsule-0.2/kat-signature.json'),
       ]);
+      const pq = pqCapsule && pqSignature ? { capsule: pqCapsule, signature: pqSignature } : undefined;
       const t0 = performance.now();
-      const rows = await runConformance({ vectors, secrets, log: (row) => { if (row && row.name) list.append(h('li', {}, h('span', { class: row.ok ? 'ok' : 'bad', text: row.ok ? '✓' : '✗' }), ' ', row.name)); } });
+      const rows = await runConformance({ vectors, secrets, pq, log: (row) => { if (row && row.name) list.append(h('li', {}, h('span', { class: row.ok ? 'ok' : 'bad', text: row.ok ? '✓' : '✗' }), ' ', row.name)); } });
       if (!list.children.length) for (const row of rows) list.append(h('li', {}, h('span', { class: row.ok ? 'ok' : 'bad', text: row.ok ? '✓' : '✗' }), ' ', row.name));
       const bad = rows.filter((r) => !r.ok);
       sum.className = `msg ${bad.length ? 'bad' : 'ok'}`;

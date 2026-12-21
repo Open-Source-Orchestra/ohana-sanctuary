@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .errors import CapsuleError
 
 SPEC = "ohana-capsule/0.1"
+SPEC_02 = "ohana-capsule/0.2"  # post-quantum ready: hybrid wraps + hybrid signatures (spec/capsule-0.2.md)
 SUITE = "oc1"
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 32768, 8, 1
 _SCRYPT_MAXMEM = 128 * 1024 * 1024  # OpenSSL's default limit (32 MiB) is exactly too small for N=2^15, r=8

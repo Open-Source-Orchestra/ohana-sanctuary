@@ -234,8 +234,8 @@ HEADER_FAULTS = {
     "chunks-count-beyond-sanity-bound": (lambda h: h["chunks"].update(count=2**40 + 1), "header-malformed"),
     "manifest-bytes-beyond-sanity-bound": (lambda h: h["manifest"].update(bytes=2**40 + 1), "header-malformed"),
     "missing-field": (lambda h: h.pop("salt"), "header-malformed"),
-    "spec-from-the-future": (lambda h: h.update(spec="ohana-capsule/0.2"), "unsupported-spec"),
-    "spec-and-new-fields": (lambda h: h.update(spec="ohana-capsule/0.2", future={"x": 1}), "unsupported-spec"),
+    "spec-from-the-future": (lambda h: h.update(spec="ohana-capsule/0.3"), "unsupported-spec"),  # 0.2 is known now (post-quantum); 0.3 is the future
+    "spec-and-new-fields": (lambda h: h.update(spec="ohana-capsule/0.3", future={"x": 1}), "unsupported-spec"),
     "suite-unknown": (lambda h: h.update(suite="oc2"), "unsupported-suite"),
     "kdf-argon2": (lambda h: h["wrapped_keys"][0].update(type="passphrase", kdf="argon2id", N=1, r=1, p=1, salt=b64u.encode(bytes(16))), "unsupported-kdf"),
     "scrypt-too-expensive": (lambda h: h["wrapped_keys"][0].update(type="passphrase", kdf="scrypt", N=2**20, r=8, p=1, salt=b64u.encode(bytes(16))), "unsupported-kdf"),

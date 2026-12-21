@@ -9,7 +9,7 @@ import { cp, lstat, mkdir, readFile, symlink, writeFile } from 'node:fs/promises
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as pristine from '../src/index.mjs';
-import { scanForSecrets, generateX25519, generateOwnerKeys } from '../src/capsule-bridge.mjs';
+import { scanForSecrets, generateX25519, generateOwnerKeys, generateHybridRecipient } from '../src/capsule-bridge.mjs';
 import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
 import { testClock, writePack, standardProbes } from './helpers/world.mjs';
 
@@ -90,12 +90,13 @@ const PROPS = {
   async 'a wrong key changes nothing'(impl) {
     const w = await mini(impl);
     await w.reserve.rest('aria');
-    const wrong = generateX25519();
+    // a WRONG recovery key of the right kind: hybrid (X25519 + ML-KEM-768) beside a hybrid owner — law L26 refuses a classical-only recovery key next to a post-quantum owner before any wake
+    const wrong = w.ownerKeys.pq ? generateHybridRecipient() : generateX25519();
     const o = generateOwnerKeys();
     void o;
     const keys = await impl.loadKeys(w.dir);
     void keys;
-    const other = new impl.OwnerKeys({ publicKey: w.ownerKeys.publicKey, secretKey: w.ownerKeys.signer().secretKey, recovery: { publicKey: wrong.publicKey, secretKey: wrong.secretKey } });
+    const other = new impl.OwnerKeys({ publicKey: w.ownerKeys.publicKey, secretKey: w.ownerKeys.signer().secretKey, recovery: { publicKey: w.ownerKeys.pq ? wrong.keys.x25519_pub : wrong.publicKey, secretKey: wrong.secretKey } });
     const r2 = impl.createReserve({ dir: w.dir, ownerKeys: other, refKey: w.refKey, runtimes: { local: w.rt }, storage: w.storage, clock: w.clock, tmpDir: w.tmpDir });
     const before = JSON.stringify(r2.get('aria'));
     await assert.rejects(() => r2.wake(wake(w)), { code: 'wrong_key' });
@@ -288,7 +289,7 @@ const MUTANTS = [
   ['the hourly wake limit holds', [['policy.mjs', "if (recent >= Math.min(pol.max_per_hour, WAKES_KEPT)) return refuse('rate_limited'", "if (false) return refuse('rate_limited'"]]],
   ['a bell never gets "full" hydration', [['policy.mjs', "const ceiling = owner ? 'full' : pol.max_hydrate;", "const ceiling = 'full';"]]],
   ['reclaim never leaves the sandbox root', [['sandbox.mjs', 'const target = await assertInside(root, dir);', 'const target = resolve(dir);'], ['adapters/runtime-common.mjs', 'await assertInside(root, dir);\n      const r = await reclaimSandbox({ root, dir });', 'const r = await reclaimSandbox({ root, dir });']]],
-  ['receipts with a forged signature do not verify', [['receipts.mjs', "if (!verifyDetached(r.signer, sigMessage(withoutSig(r)), r.sig)) push('bad_signature', 'signature does not verify');", '']]],
+  ['receipts with a forged signature do not verify', [['receipts.mjs', "else if (!d.ok) push('bad_signature', badSignatureMessage(d, pq));", '']]],
   ['a signing key is bound to the kind of request it was registered for', [['policy.mjs', "if (role !== kind) return refuse('key_kind_mismatch',", "if (false) return refuse('key_kind_mismatch',"]]],
   ['an owner request cannot arrive as data', [['reserve.mjs', "if (req.from.kind === 'owner' && !req.sig && !this.#ownerReqs.has(reqIn)) {", 'if (false) {']]],
   ['a reclaim needs two verified copies, whatever min_copies says', [['reserve.mjs', 'copiesOk >= Math.max(2, entry.policy.rest.min_copies);', 'copiesOk >= entry.policy.rest.min_copies;']]],
@@ -297,7 +298,7 @@ const MUTANTS = [
   ['a request meets the gates before it may join a wake in flight', [['reserve.mjs', "if (!pre.ok) { await this.#log('wake_refused', { slug, code: pre.code, kind: req.from.kind }); throw new ReserveError(pre.code, pre.message); }", ''], ['reserve.mjs', 'this.#covers(this.#entry(slug).sandbox, { hydrate: pre.hydrate, project: pre.project })', 'this.#covers(this.#entry(slug).sandbox, req)']]],
   ['a receipt line that is not canonical is not a receipt', [['receipts.mjs', "try { receipts.push(parseCanonical(l, 'receipt line')); } catch {", "try { receipts.push(JSON.parse(l)); } catch {"]]],
   ['a receipt is verified against the key you trust', [['receipts.mjs', 'const anchor = anchorOf(ownerPub, allowSelfSigned === true);', 'const anchor = ownerPub ?? null;']]],
-  ['a key that is not a key is refused, never "trust the first signer"', [['receipts.mjs', "if (!isKey(ownerPub)) throw noAnchor('bad_trust_anchor', BAD_ANCHOR);", 'if (false) throw noAnchor(0, 0);']]],
+  ['a key that is not a key is refused, never "trust the first signer"', [['receipts.mjs', "  throw noAnchor('bad_trust_anchor', BAD_ANCHOR);", '  return { id: String(ownerPub), ed25519_pub: String(ownerPub), bundle: false };']]],
 ];
 
 describe('every safety property holds on the real source …', () => {

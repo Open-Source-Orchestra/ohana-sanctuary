@@ -165,3 +165,14 @@ Rules that are more than one pattern (all of them are implemented in `packages/c
 
 **What the scan does not see (by design).** Content it cannot read as text: a base64- or otherwise-encoded token, a compressed file (gzip, zip, …), an image. A key with no label that is neither alone on its line nor in one of the shapes above. The allow list is the primary defence; the scan is a second net
 (`docs/SECURITY-NOTES.md`, CAP-3).
+
+## 3 · `capsule-0.2/` — the post-quantum known-answer vectors (`ohana-capsule/0.2`)
+
+Produced **once** by `node packages/capsule-core/tools/pq-vectors.mjs --write` and committed; `--check` reproduces every DETERMINISTIC part from the same sha256-ctr stream and names what differs by design (the ML-KEM ciphertext, the hybrid wrap `ct`, `capsule.sig`, `capsule_id` — fresh randomness inside OpenSSL with no injection point; spec/capsule-0.2.md §7). Every key derives from a public label `SHA256("ohana-capsule/0.2/vectors/v1/<role>")`: nothing here protects anything (the `*_seed_hex` / `*_secret_hex` / `*_pkcs8_hex` fields are those labels' hashes, listed in the synthetic-only allowlist for that reason).
+
+| File | What it is |
+|---|---|
+| `kat-capsule.json` | one 0.2 capsule: **keys** (owner Ed25519 + ML-DSA-65 seeds and bundle, owner_id; recipient X25519 secret + ML-KEM-768 seed and PKCS#8, bundle, kid; ref key; passphrase), **inputs**, **expected** (capsule_id, header text, capsule.sig, which fields reproduce and which do not, file hashes), the capsule's **bytes**, **negative** mutations with their classes, **wrong_keys** seeds |
+| `kat-signature.json` | one message, one hybrid signature (`ed25519(64) ‖ ml-dsa-65(3309)`, 4498 chars), the mutations every verifier must refuse — each naming the half that fails — and a legacy Ed25519 signature of the same message |
+
+Conformance: spec/capsule-0.2.md §7. Run by Node (`packages/capsule-core/test/pq.test.mjs`), Python (`packages/capsule-py/tests/test_pq.py`, with and without the optional backend) and the browser twin (the 0.2 rows of `site/js/capsule-web-conformance.mjs`).

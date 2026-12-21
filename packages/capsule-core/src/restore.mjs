@@ -127,11 +127,11 @@ function fileSink(staging) {
  * @param {object} o
  * @param {string} [o.dir]        capsule directory (default source); optional when `source` is given
  * @param {string} o.destDir      must not exist, or be an empty directory (never overwritten)
- * @param {object} o.recipient    { type:'passphrase', passphrase } | { type:'x25519', secretKey } | { type:'raw', key } (+ optional kid)
+ * @param {object} o.recipient    { type:'passphrase', passphrase } | { type:'x25519', secretKey } | { type:'raw', key } | { type:'hybrid-x25519-mlkem768', secretKey: HybridRecipientKey } (+ optional kid)
  * @param {'core'|'project'|'full'} [o.hydrate='core']
  * @param {string} [o.project]    project name (with or without the `project:` prefix) when hydrate is 'project'
  * @param {(rel:string)=>Promise<Buffer|null>} [o.source] supplies capsule objects; called only for what is needed
- * @param {string|Buffer} [o.expectedOwnerPub] the trust anchor: restore only a capsule signed by this owner key (else `owner-untrusted`)
+ * @param {string|Buffer|object} [o.expectedOwnerPub] the trust anchor: restore only a capsule signed by this owner (else `owner-untrusted`) — a b64u owner_pub / owner_id, or the hybrid bundle { ed25519_pub, mldsa65_pub }
  * @param {boolean} [o.allowUntrusted] explicit opt-out (only `true` counts): without an anchor the capsule is otherwise refused with `owner-untrusted`
  * @param {Date|string|number|(()=>any)} [o.now] clock (report timestamps)
  * @returns {Promise<{ok:boolean, report:object, destDir:string|null, kept:boolean, trusted:boolean}>}
@@ -177,6 +177,7 @@ export async function restoreCapsule(o) {
     const dest = await checkDest(abs);
     const checked = await readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted });
     const { header } = checked;
+    report.spec = header.spec; // a 0.2 capsule's report says 0.2
     report.capsule_id = header.capsule_id;
     trusted = checked.trusted;
     report.owner_trusted = trusted;

@@ -40,7 +40,8 @@ Exit codes: `0` ok · `1` the operation failed or was refused · `2` usage · `3
 
 ```
 <dir>/sanctuary/
-  keys/                     owner-ed25519.pkcs8 · recovery-x25519.pkcs8 · ref.key (+ .pub files) — dir 0700, files 0600, never committed
+  keys/                     owner-ed25519.pkcs8 · owner-mldsa65.pkcs8 · recovery-x25519.pkcs8 · recovery-mlkem768.pkcs8 · ref.key (+ .pub files) — dir 0700, files 0600, never committed
+                            (a NEW set is the hybrid, post-quantum-ready bundle by default — law L26, spec/capsule-0.2.md; a classical five-file set still loads and works)
   reserve/
     registry.json           the PRIVATE registry (atomic writes under a short lock); the public view is generated from it
     receipts/<slug>.jsonl   signed, hash-linked receipts, one chain per agent  (+ _canary.jsonl: canary evidence, signed by throwaway keys)

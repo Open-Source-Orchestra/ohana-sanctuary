@@ -6,7 +6,7 @@
 import { CapsuleError } from './errors.mjs';
 import { HEX64_RE, isWellFormed } from './bytes.mjs';
 import { canonicalize } from './canonical.mjs';
-import { SPEC } from './crypto.mjs';
+import { SPEC, SPECS } from './crypto.mjs';
 import { isRfc3339Utc } from './header.mjs';
 import { pathProblem, cmpBytes, findFoldCollision, groupOf } from './paths.mjs';
 import { compileGlob } from './glob.mjs';
@@ -103,7 +103,8 @@ export function validatePolicy(p) {
  */
 export function validateManifest(m, header) {
   if (!isObj(m)) throw bad('manifest must be an object');
-  if (m.spec !== SPEC) throw new CapsuleError('unsupported-spec', 'manifest spec is not ohana-capsule/0.1');
+  // the manifest names the same spec as its header (0.1 or 0.2); a header-less check accepts either
+  if (header && typeof header.spec === 'string' ? m.spec !== header.spec : !SPECS.includes(m.spec)) throw new CapsuleError('unsupported-spec', 'manifest spec does not name the spec of its header (ohana-capsule/0.1 or /0.2)');
   exactKeys(m, MANIFEST_KEYS, 'manifest');
   validateAgent(m.agent);
   validatePolicy(m.policy);

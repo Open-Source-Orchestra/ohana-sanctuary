@@ -1,19 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 //
-// capsule-web · CDK wrapping (spec §2): passphrase (scrypt) · x25519 (ephemeral-static ECDH + HKDF) · raw (32-byte key).
+// capsule-web · CDK wrapping (spec §2 · 0.2 §3): passphrase (scrypt) · x25519 (ephemeral-static ECDH + HKDF) · raw (32-byte key) ·
+// hybrid-x25519-mlkem768 (0.2: OPENED here — an X25519 agreement AND an ML-KEM-768 decapsulation into ONE HKDF; both secrets needed — over WebCrypto ML-KEM-768,
+// cw/pq.mjs; a browser without it refuses with `pq-unsupported`, never a guess. Sealing a 0.2 capsule is the Node reference's: this module never signs with ML-DSA).
 // The order in which `draw` is called is part of the test-vector contract (spec/vectors/README.md):
-//   passphrase: salt(16), nonce(12) · x25519: ephemeral secret(32), nonce(12) · raw: nonce(12)
+//   passphrase: salt(16), nonce(12) · x25519: ephemeral secret(32), nonce(12) · raw: nonce(12) · hybrid: ephemeral secret(32), nonce(12)
+//   (the ML-KEM encapsulation draws its own randomness from the platform — not from `draw`: spec 0.2 §7, known-answer vectors)
 import { CapsuleError } from './errors.mjs';
 import { b64u, asU8, concat, utf8 } from './bytes.mjs';
-import { SPEC, SCRYPT, NONCE_LEN, aeadSeal, aeadOpen, hkdf, passphraseBytes, scryptKey } from './crypto.mjs';
+import { SPEC, SPEC_02, SCRYPT, NONCE_LEN, aeadSeal, aeadOpen, hkdf, passphraseBytes, scryptKey } from './crypto.mjs';
 import { x25519Derive, x25519PublicOf } from './keys.mjs';
+import { HYBRID_WRAP_TYPE, MLKEM, mlkemDecapsulate } from './pq.mjs';
 
 export const KID_RE = /^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,63}$/;
 const WRAP_AAD = utf8(`${SPEC}/wrap`);
+const WRAP_AAD_02 = utf8(`${SPEC_02}/wrap`);
 const X25519_INFO = `${SPEC}/wrap/x25519`;
+export const HYBRID_INFO = `${SPEC_02}/wrap/hybrid`;
+export { HYBRID_WRAP_TYPE };
 
-export const wrapAad = (kid) => concat(WRAP_AAD, utf8(kid));
+/** AAD of a wrap record: the 0.1 types keep "ohana-capsule/0.1/wrap" ‖ kid in every header; the hybrid type uses "ohana-capsule/0.2/wrap" ‖ kid. */
+export const wrapAad = (kid, type = 'passphrase') => concat(type === HYBRID_WRAP_TYPE ? WRAP_AAD_02 : WRAP_AAD, utf8(kid));
 
 function raw32(x, what) {
   let b;
@@ -38,6 +46,9 @@ export function normalizeCreateRecipient(r, index) {
       return { type: 'x25519', kid: r.kid, publicKey: raw32(r.publicKey, 'recipient publicKey') };
     case 'raw':
       return { type: 'raw', kid: r.kid, key: raw32(r.key, 'recipient key') };
+    case HYBRID_WRAP_TYPE:
+      // the browser twin VERIFIES and OPENS 0.2 capsules; it does not seal them (a 0.2 header needs a hybrid owner signature, which this module does not produce — the Node reference does)
+      throw new CapsuleError('bad-options', `recipient #${index}: the browser implementation opens ${HYBRID_WRAP_TYPE} wraps but does not create them (seal 0.2 capsules with the Node reference)`);
     default:
       throw new CapsuleError('bad-recipient', `recipient #${index}: unknown type`);
   }
@@ -46,7 +57,7 @@ export function normalizeCreateRecipient(r, index) {
 /** Wrap the CDK for one recipient → wrapped_keys record. `opts.onProgress(fraction)` follows the scrypt of a passphrase wrap. */
 export async function wrapCdk(cdk, recipient, draw, opts = {}) {
   const { kid } = recipient;
-  const aad = wrapAad(kid);
+  const aad = wrapAad(kid, recipient.type);
   if (recipient.type === 'passphrase') {
     const pw = passphraseBytes(recipient.passphrase);
     let kek = null;
@@ -109,6 +120,23 @@ export function normalizeOpenRecipient(r) {
     }
     case 'raw':
       return { type: 'raw', kid: r.kid, key: raw32(r.key, 'recipient key') };
+    case HYBRID_WRAP_TYPE: {
+      // BOTH secret halves — the X25519 scalar (32 bytes) and the ML-KEM-768 seed (64 bytes, d ‖ z, the `raw-seed` WebCrypto imports) — plus the recipient's PUBLIC ML-KEM key
+      // (1184 bytes; it is bound into the KEK, and WebCrypto cannot derive the public half of an imported seed, so the holder passes it from its own public bundle)
+      if (r.x25519Secret === undefined || r.mlkemSeed === undefined || r.mlkemPub === undefined) throw new CapsuleError('bad-recipient', 'a hybrid credential needs x25519Secret (32 bytes), mlkemSeed (64 bytes) AND mlkemPub (the recipient public ML-KEM-768 key, 1184 bytes or its base64url)');
+      let secret;
+      let seed;
+      let pub;
+      try {
+        secret = asU8(r.x25519Secret, 'x25519 secret');
+        seed = asU8(r.mlkemSeed, 'ml-kem-768 seed');
+        pub = typeof r.mlkemPub === 'string' ? b64u.decodeFixed(r.mlkemPub, MLKEM.publicBytes, 'ml-kem-768 public key') : asU8(r.mlkemPub, 'ml-kem-768 public key');
+      } catch {
+        throw new CapsuleError('bad-key', 'hybrid credential: x25519Secret must be 32 bytes, mlkemSeed 64 bytes and mlkemPub 1184 bytes');
+      }
+      if (secret.length !== 32 || seed.length !== MLKEM.seedBytes || pub.length !== MLKEM.publicBytes) throw new CapsuleError('bad-key', 'hybrid credential: x25519Secret must be 32 bytes, mlkemSeed 64 bytes and mlkemPub 1184 bytes');
+      return { type: HYBRID_WRAP_TYPE, kid: r.kid, x25519Secret: secret, mlkemSeed: seed, mlkemPub: new Uint8Array(pub) };
+    }
     default:
       throw new CapsuleError('bad-recipient', 'unknown recipient type');
   }
@@ -116,7 +144,8 @@ export function normalizeOpenRecipient(r) {
 
 /**
  * Open the wrapped CDK with a credential. Every matching wrap is tried (type, and kid when given).
- * Throws CapsuleError('wrong-key') with a deliberately uniform message when nothing opens.
+ * Throws CapsuleError('wrong-key') with a deliberately uniform message when nothing opens — and `pq-unsupported`, said out loud, when a
+ * hybrid wrap meets a WebCrypto without ML-KEM-768.
  */
 export async function unwrapCdk(wrappedKeys, recipientIn, opts = {}) {
   const recipient = normalizeOpenRecipient(recipientIn);
@@ -125,8 +154,13 @@ export async function unwrapCdk(wrappedKeys, recipientIn, opts = {}) {
   if (candidates.length === 0) throw noMatch();
   let pw = null;
   let myPub = null;
+  let myKemPub = null;
   if (recipient.type === 'passphrase') pw = passphraseBytes(recipient.passphrase);
   if (recipient.type === 'x25519') myPub = await x25519PublicOf(recipient.secret);
+  if (recipient.type === HYBRID_WRAP_TYPE) {
+    myPub = await x25519PublicOf(recipient.x25519Secret);
+    myKemPub = recipient.mlkemPub;
+  }
   try {
     for (const w of candidates) {
       let kek = null;
@@ -138,13 +172,22 @@ export async function unwrapCdk(wrappedKeys, recipientIn, opts = {}) {
           const shared = await x25519Derive(recipient.secret, E);
           kek = await hkdf(concat(shared, E, myPub), X25519_INFO, 32);
           shared.fill(0);
+        } else if (w.type === HYBRID_WRAP_TYPE) {
+          const E = b64u.decodeFixed(w.eph, 32, 'eph');
+          const kemCt = b64u.decodeFixed(w.kem_ct, MLKEM.ciphertextBytes, 'kem_ct');
+          const sharedX = await x25519Derive(recipient.x25519Secret, E);
+          const sharedKem = await mlkemDecapsulate(recipient.mlkemSeed, kemCt); // a foreign ciphertext yields another secret: the AEAD below says wrong-key
+          kek = await hkdf(concat(sharedX, sharedKem, E, kemCt, myPub, myKemPub), HYBRID_INFO, 32);
+          sharedX.fill(0);
+          sharedKem.fill(0);
         } else {
           kek = new Uint8Array(recipient.key);
         }
-        const cdk = await aeadOpen(kek, b64u.decode(w.nonce), wrapAad(w.kid), b64u.decode(w.ct));
+        const cdk = await aeadOpen(kek, b64u.decode(w.nonce), wrapAad(w.kid, w.type), b64u.decode(w.ct));
         if (cdk.length === 32) return cdk;
-      } catch {
-        // try the next candidate; never reveal which step failed
+      } catch (e) {
+        if (e instanceof CapsuleError && e.class === 'pq-unsupported') throw e; // never "wrong key" for a missing runtime
+        // otherwise try the next candidate; never reveal which step failed
       } finally {
         if (kek) kek.fill(0);
       }

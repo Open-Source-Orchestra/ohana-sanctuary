@@ -3,29 +3,61 @@
 //
 // Shared read path of verify(deep) and restore: header/signature/trust checks, manifest opening, and the
 // chunk → group stream → file pipeline. Every check fails closed with a stable error class.
+// Two formats share this path: 0.1 (Ed25519, `owner_pub`) and 0.2 (hybrid Ed25519 + ML-DSA-65, `owner` bundle + `owner_id`). The result of
+// the header check says which (`sig_alg`, `legacy`), so a caller always knows whether the capsule it holds is post-quantum ready.
 import { createHash } from 'node:crypto';
 import { CapsuleError, toFailure } from './errors.mjs';
 import { b64u, HEX64_RE, ctEqual } from './bytes.mjs';
 import { parseCanonical } from './canonical.mjs';
 import { sha256hex, capsuleAad, openChunk, openManifest } from './crypto.mjs';
-import { parseHeaderBytes, computeCapsuleId, checkSignature } from './header.mjs';
+import { parseHeaderBytes, computeCapsuleId, checkSignatureDetail, isPqHeader, ownerBytesOf, ownerIdentityOf, sigAlgOf, sigCharsOf } from './header.mjs';
 import { validateManifest } from './manifest.mjs';
 import { unwrapCdk } from './wrap.mjs';
 import { chunkObjectName, MAX_MANIFEST_READ } from './source.mjs';
+import { ownerBundleOf, ownerIdOf, isOwnerBundle, HybridSigningKey } from './keys.mjs';
 
-const SIG_RE = /^[A-Za-z0-9_-]{86}$/;
+const B64U_RE = /^[A-Za-z0-9_-]+$/;
 
 const NO_ANCHOR = 'no trusted owner key was supplied (expectedOwnerPub): anyone can sign a capsule addressed to your public recovery key, '
   + 'so an unanchored capsule is not treated as yours. Pass the owner public key, or allowUntrusted:true to accept the risk';
+
+/**
+ * The trust anchor in its normal form: `{ id, ed25519_pub }`.
+ *   a 43-char b64u string / 32 bytes   → `id` (a 0.1 owner_pub or a 0.2 owner_id; `ed25519_pub` = the same string, so a 0.1 header matches it)
+ *   { ed25519_pub, mldsa65_pub }        → `id` = owner_id of the bundle, `ed25519_pub` = the classical half (so a 0.1 capsule of the SAME owner,
+ *                                         sealed before the upgrade, still matches: spec 0.2 §9 "keys upgrade")
+ *   a HybridSigningKey                  → its public bundle
+ * Anything else is the caller's misuse (bad-options).
+ */
+export function normalizeAnchor(expectedOwnerPub) {
+  if (expectedOwnerPub instanceof HybridSigningKey) return { id: expectedOwnerPub.ownerId, ed25519_pub: expectedOwnerPub.publicKeys.ed25519_pub, bundle: expectedOwnerPub.publicKeys };
+  if (typeof expectedOwnerPub === 'string') {
+    if (expectedOwnerPub.length !== 43 || !B64U_RE.test(expectedOwnerPub)) throw new CapsuleError('bad-options', 'expectedOwnerPub must be 43 base64url characters (an owner_pub or owner_id) or an owner bundle { ed25519_pub, mldsa65_pub }');
+    return { id: expectedOwnerPub, ed25519_pub: expectedOwnerPub, bundle: null };
+  }
+  if (Buffer.isBuffer(expectedOwnerPub) || expectedOwnerPub instanceof Uint8Array) {
+    if (expectedOwnerPub.length !== 32) throw new CapsuleError('bad-options', 'expectedOwnerPub must be 32 bytes');
+    const s = b64u.encode(expectedOwnerPub);
+    return { id: s, ed25519_pub: s, bundle: null };
+  }
+  if (isOwnerBundle(expectedOwnerPub)) {
+    const bundle = ownerBundleOf(expectedOwnerPub);
+    return { id: ownerIdOf(bundle), ed25519_pub: bundle.ed25519_pub, bundle };
+  }
+  throw new CapsuleError('bad-options', 'expectedOwnerPub must be 43 base64url characters (an owner_pub or owner_id), 32 bytes, or an owner bundle { ed25519_pub, mldsa65_pub }');
+}
 
 /**
  * Header, capsule_id, signature and the TRUST ANCHOR (spec §4, §13.6): the capsule is refused (`owner-untrusted`) unless the caller
  * names the owner key it expects (`expectedOwnerPub`) — or says out loud that it accepts the risk (`allowUntrusted === true`;
  * only the boolean counts, and an anchor, once given, always wins). `trusted = sigOk && idOk && ownerMatches`: it is never true
  * for a capsule whose signature or id is wrong, even if `owner_pub` equals the expected key (that key is public).
+ * A 0.2 signature is `sigOk` only when BOTH halves verify (law L26); a runtime without ML-DSA says `pq-unsupported` and is never `sigOk`.
+ * Returns also `sig_alg` ('ed25519' | 'hybrid-ed25519-mldsa65'), `pq` (0.2?) and `legacy` (true for a 0.1 capsule read with a hybrid anchor).
  * Throws CapsuleError on the first failure (restore). `collect` (verify) gets every failure instead of a throw.
  */
 export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted } = {}, collect = null) {
+  const anchor = expectedOwnerPub !== undefined && expectedOwnerPub !== null ? normalizeAnchor(expectedOwnerPub) : null;
   const problem = (cls, msg) => {
     const e = new CapsuleError(cls, msg);
     if (!collect) throw e;
@@ -53,6 +85,8 @@ export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrus
     problem(e.class || 'header-malformed', e.message);
     return null;
   }
+  const pq = isPqHeader(header);
+  const sigAlg = sigAlgOf(header);
   const idOk = ctEqual(computeCapsuleId(header), header.capsule_id);
   if (!idOk) problem('capsule-id-mismatch', 'capsule_id does not match the header');
   let sigOk = false;
@@ -63,19 +97,26 @@ export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrus
     problem('signature-missing', 'capsule.sig is missing');
   } else {
     const text = sb.toString('latin1');
-    if (!SIG_RE.test(text)) problem('signature-malformed', 'capsule.sig is not a canonical base64url Ed25519 signature');
-    else if (!checkSignature(header, text)) problem('signature-invalid', 'signature does not verify against owner_pub');
-    else sigOk = true;
+    const want = sigCharsOf(header);
+    if (text.length !== want || !B64U_RE.test(text)) problem('signature-malformed', pq ? `capsule.sig is not a canonical base64url hybrid Ed25519 ‖ ML-DSA-65 signature (${want} characters)` : 'capsule.sig is not a canonical base64url Ed25519 signature');
+    else {
+      const d = checkSignatureDetail(header, text);
+      if (d.pq_unsupported) problem('pq-unsupported', 'this runtime has no ML-DSA-65: the post-quantum half of the signature cannot be checked, and the capsule is not judged by its classical half alone');
+      else if (!d.ok) problem('signature-invalid', pq ? `signature does not verify against the owner bundle (ed25519 ${d.ed25519 ? 'ok' : 'FAILED'}, ml-dsa-65 ${d.mldsa65 ? 'ok' : 'FAILED'}: both must verify)` : 'signature does not verify against owner_pub');
+      else sigOk = true;
+    }
   }
   let ownerMatches = false;
+  let legacy = false;
   if (expectedOwnerPub !== undefined && expectedOwnerPub !== null) {
-    const want = typeof expectedOwnerPub === 'string' ? expectedOwnerPub : b64u.encode(expectedOwnerPub);
-    ownerMatches = ctEqual(want, header.owner_pub);
+    const identity = ownerIdentityOf(header);
+    ownerMatches = pq ? ctEqual(anchor.id, identity) : ctEqual(anchor.ed25519_pub, identity);
+    legacy = !pq && anchor.bundle !== null && ownerMatches; // a pre-upgrade capsule of a now-hybrid owner
     if (!ownerMatches) problem('owner-untrusted', 'the capsule is signed by a key other than the expected owner key');
   } else if (allowUntrusted !== true) {
     problem('owner-untrusted', NO_ANCHOR);
   }
-  return { header, trusted: sigOk && idOk && ownerMatches, sigOk, idOk, ownerMatches };
+  return { header, trusted: sigOk && idOk && ownerMatches, sigOk, idOk, ownerMatches, sig_alg: sigAlg, pq, legacy };
 }
 
 /** Open the manifest with the credential. Returns { manifest, tables, cdk, capAad }. Caller wipes cdk. */
@@ -87,7 +128,7 @@ export async function openCapsuleManifest(source, header, recipient) {
   }
   const cdk = await unwrapCdk(header.wrapped_keys, recipient);
   try {
-    const capAad = capsuleAad(b64u.decode(header.salt), b64u.decode(header.owner_pub), header.seq);
+    const capAad = capsuleAad(b64u.decode(header.salt), ownerBytesOf(header), header.seq, header.spec);
     let plain;
     try {
       plain = openManifest(cdk, capAad, b64u.decode(header.manifest.nonce), mb);

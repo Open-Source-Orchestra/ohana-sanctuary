@@ -6,9 +6,12 @@ import * as core from '../../capsule-core/src/index.mjs';
 
 export const realCapsule = core;
 export const {
-  canonicalize, parseCanonical, b64u, signDetached, verifyDetached, scanForSecrets, refKeyFor, CapsuleError, matchGlob,
+  canonicalize, parseCanonical, b64u, signDetached, verifyDetached, verifyDetachedDetail, scanForSecrets, refKeyFor, CapsuleError, matchGlob,
   createCapsule, verifyCapsule, restoreCapsule, listCapsuleFiles, DEFAULT_ALLOW, BUILTIN_DENY, isBuiltinDenied,
   generateOwnerKeys, loadOwnerSecretKey, generateX25519, loadX25519SecretKey, publicKeyOf,
+  // 0.2 — post-quantum ready (hybrid bundles)
+  generateHybridRecipient, loadHybridOwnerKey, loadHybridRecipientKey, HybridSigningKey, HybridRecipientKey, ownerBundleOf, ownerIdOf, isOwnerBundle,
+  HYBRID_WRAP_TYPE, HYBRID_SIG_ALG, HYBRID_SIG_CHARS, pqAvailable,
 } = core;
 
 /** The functions the Reserve calls on an engine. A custom `capsule` option must provide all of them. */

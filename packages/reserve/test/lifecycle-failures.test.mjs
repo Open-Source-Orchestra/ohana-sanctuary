@@ -4,12 +4,12 @@
 // quarantines and writes an alarm receipt (no wake); a wrong key is a refusal that changes nothing; adoption proves itself with a drill.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { cp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createFsStorage, createLocalRuntime, createReserve, initKeys, loadKeys, OwnerKeys, verifyReceipt } from '../src/index.mjs';
 import { objectBase } from '../src/copies.mjs';
-import { scanForSecrets, generateX25519, loadOwnerSecretKey, publicKeyOf } from '../src/capsule-bridge.mjs';
+import { scanForSecrets, generateX25519, loadOwnerSecretKey, loadHybridOwnerKey, publicKeyOf } from '../src/capsule-bridge.mjs';
 import { closeWorld, makeWorld, wakeA, wrapEngine } from './helpers/world.mjs';
 import { cleanupAfterAll, makeTmp } from './helpers/tmp.mjs';
 
@@ -97,7 +97,7 @@ describe('tampering with every copy: quarantined + alarm receipt, no wake', () =
       assert.equal(e.code, 'quarantined');
       assert.equal(e.details.receipt.type, 'quarantined');
       assert.equal(e.details.receipt.detail.reason, 'tamper');
-      assert.deepEqual(verifyReceipt(e.details.receipt, { ownerPub: w.ownerKeys.publicKey }), { ok: true, trusted: true, errors: [] });
+      assert.deepEqual(verifyReceipt(e.details.receipt, { ownerPub: w.ownerKeys.publicKey }), { ok: true, trusted: true, sig_alg: e.details.receipt.spec === 'ohana-receipt/0.2' ? 'hybrid-ed25519-mldsa65' : 'ed25519', errors: [] });
       return true;
     });
     assert.equal(w.reserve.state('aria'), 'quarantined');
@@ -227,7 +227,10 @@ describe('a wrong key is a refusal that changes nothing', () => {
 
 // an OwnerKeys with the world's real signing key but ONLY a passphrase (no recovery key)
 function ownerKeysFromBundle(w, passphrase) {
-  const sk = loadOwnerSecretKey(readFileSync(join(w.dir, 'sanctuary', 'keys', 'owner-ed25519.pkcs8')));
+  // the owner's SIGNING key alone (no recovery key): the Ed25519 half — and, for a hybrid (post-quantum) set, the ML-DSA-65 half beside it, so the identity matches the registry
+  const kd = join(w.dir, 'sanctuary', 'keys');
+  const ed = readFileSync(join(kd, 'owner-ed25519.pkcs8'));
+  const sk = existsSync(join(kd, 'owner-mldsa65.pkcs8')) ? loadHybridOwnerKey({ ed25519: ed, mldsa65: readFileSync(join(kd, 'owner-mldsa65.pkcs8')) }) : loadOwnerSecretKey(ed);
   return new OwnerKeys({ publicKey: publicKeyOf(sk), secretKey: sk, recovery: null, passphrase });
 }
 

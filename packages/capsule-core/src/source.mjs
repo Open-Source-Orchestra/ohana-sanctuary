@@ -12,7 +12,7 @@ import { asBuffer } from './bytes.mjs';
 
 export const OBJECT_RE = /^(?:capsule\.json|capsule\.sig|manifest\.enc|chunks\/[0-9a-f]{64}\.chunk)$/;
 export const CHUNK_FILE_RE = /^[0-9a-f]{64}\.chunk$/;
-const LIMITS = { 'capsule.json': 1024 * 1024, 'capsule.sig': 4096, 'manifest.enc': 1024 * 1024 * 1024 };
+const LIMITS = { 'capsule.json': 1024 * 1024, 'capsule.sig': 8192, 'manifest.enc': 1024 * 1024 * 1024 }; // capsule.sig: 86 chars (0.1) or 4498 (0.2 hybrid); 8192 bounds any read
 const CHUNK_LIMIT = 2 ** 28 + 64;
 /** Spec §13.9: a reader never asks for more than this many bytes of a manifest, whatever the header claims. */
 export const MAX_MANIFEST_READ = 1024 * 1024 * 1024;

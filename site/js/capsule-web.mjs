@@ -35,8 +35,8 @@ import { b64u, hex, utf8, fromUtf8 } from './cw/bytes.mjs';
 import { CapsuleError } from './cw/errors.mjs';
 import { ownerKeyFromSeed, verifyDetached, x25519Derive, x25519PublicOf } from './cw/keys.mjs';
 
-export { SPEC, SUITE, SCRYPT } from './cw/crypto.mjs';
-export { DEFAULT_CHUNK_SIZE, HYDRATION } from './cw/header.mjs';
+export { SPEC, SPEC_02, SPECS, SUITE, SCRYPT } from './cw/crypto.mjs';
+export { DEFAULT_CHUNK_SIZE, HYDRATION, isPqHeader } from './cw/header.mjs';
 export { BUILTIN_DENY, DEFAULT_ALLOW, DEFAULT_MAX_FILE_BYTES, isBuiltinDenied } from './cw/plan.mjs';
 export { RULE_IDS, EXTRA_RULE_IDS, scanForSecrets } from './cw/scan.mjs';
 export { CapsuleError } from './cw/errors.mjs';
@@ -45,8 +45,9 @@ export { canonicalize, parseStrict, parseCanonical, canonicalizeJsonText } from 
 export { matchGlob } from './cw/glob.mjs';
 export { scrypt } from './cw/scrypt.mjs';
 export {
-  ownerKeyFromSeed, generateOwnerKeys, verifyDetached, x25519KeyFromSecret, generateX25519, agentRefFor,
+  ownerKeyFromSeed, generateOwnerKeys, verifyDetached, verifyDetachedDetail, ownerBundleOf, ownerIdOf, isOwnerBundle, x25519KeyFromSecret, generateX25519, agentRefFor,
 } from './cw/keys.mjs';
+export { pqSupport, mldsaVerify, mlkemDecapsulate, HYBRID_WRAP_TYPE, HYBRID_SIG_ALG, HYBRID_SIG_CHARS, MLKEM, MLDSA } from './cw/pq.mjs';
 export { createCapsule } from './cw/create.mjs';
 export { verifyCapsule, inspectCapsuleHeader } from './cw/verify.mjs';
 export { restoreCapsule } from './cw/restore.mjs';

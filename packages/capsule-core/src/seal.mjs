@@ -4,16 +4,19 @@
 // Internal: turn a planned set of groups into the capsule directory (spec §3–§6). Used by createCapsule, and
 // by tests that need to forge hostile-but-correctly-signed capsules (set `validate:false`). Not part of the
 // public API (not re-exported from index.mjs).
+// The owner key decides the format: an Ed25519 KeyObject seals a 0.1 header; a HybridSigningKey (Ed25519 + ML-DSA-65) seals a 0.2 header
+// (spec/capsule-0.2.md §4: `sig_alg`, the `owner` bundle, `owner_id`; capsule_aad and the signature prefix carry the 0.2 spec string).
 import { mkdir, rename, rm, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CapsuleError } from './errors.mjs';
 import { b64u, ctEqual } from './bytes.mjs';
 import { canonicalize } from './canonical.mjs';
 import {
-  SPEC, SUITE, sha256hex, capsuleAad, sealChunk, sealManifest, agentRef, checkedRng, systemRng, NONCE_LEN,
+  SPEC, SPEC_02, SUITE, sha256hex, capsuleAad, sealChunk, sealManifest, agentRef, checkedRng, systemRng, NONCE_LEN,
 } from './crypto.mjs';
-import { publicKeyOf } from './keys.mjs';
+import { publicKeyOf, HybridSigningKey } from './keys.mjs';
 import { wrapCdk } from './wrap.mjs';
+import { HYBRID_SIG_ALG } from './pq.mjs';
 import { HYDRATION, computeCapsuleId, signHeader } from './header.mjs';
 import { validateManifest } from './manifest.mjs';
 import { readRegularFile } from './plan.mjs';
@@ -39,8 +42,10 @@ export async function sealCapsule(p) {
     recipients, rng, validate = true, maxFileBytes = 2 ** 31,
   } = p;
   const draw = checkedRng(rng ?? systemRng);
-  const ownerPub = publicKeyOf(ownerSecretKey);
-  const ownerPubBytes = b64u.decode(ownerPub);
+  const pq = ownerSecretKey instanceof HybridSigningKey;
+  const spec = pq ? SPEC_02 : SPEC;
+  const ownerPub = publicKeyOf(ownerSecretKey); // b64u owner_pub (0.1) or owner_id (0.2): 32 bytes either way
+  const ownerBytes = b64u.decode(ownerPub);
 
   // draw order is part of the vector contract: cdk, salt, manifest nonce, then each recipient in order
   const cdk = draw(32, 'cdk');
@@ -50,7 +55,7 @@ export async function sealCapsule(p) {
     const wrapped = [];
     for (const r of recipients) wrapped.push(await wrapCdk(cdk, r, draw));
 
-    const capAad = capsuleAad(salt, ownerPubBytes, seq);
+    const capAad = capsuleAad(salt, ownerBytes, seq, spec);
     const total = groups.reduce((a, g) => a + Math.ceil(g.bytes / chunkSize), 0);
 
     await mkdir(outDir, { recursive: true });
@@ -104,7 +109,7 @@ export async function sealCapsule(p) {
 
       // ── manifest ──
       const manifest = {
-        spec: SPEC,
+        spec,
         agent,
         groups: manifestGroups,
         files: manifestFiles,
@@ -114,18 +119,18 @@ export async function sealCapsule(p) {
         probes,
         policy,
       };
-      if (validate) validateManifest(manifest, { chunk_size: chunkSize, chunks: { count: total } });
+      if (validate) validateManifest(manifest, { spec, chunk_size: chunkSize, chunks: { count: total } });
       const manifestEnc = sealManifest(cdk, capAad, manifestNonce, canonicalize(manifest));
 
       // ── header + signature ──
       const header = {
-        spec: SPEC,
+        spec,
         suite: SUITE,
         created,
         seq,
         previous,
         agent_ref: b64u.encode(agentRef(refKey, agent.slug)),
-        owner_pub: ownerPub,
+        ...(pq ? { sig_alg: HYBRID_SIG_ALG, owner: { ...ownerSecretKey.publicKeys }, owner_id: ownerPub } : { owner_pub: ownerPub }),
         salt: b64u.encode(salt),
         chunk_size: chunkSize,
         chunks: { count: total },
@@ -156,4 +161,3 @@ export async function sealCapsule(p) {
     cdk.fill(0);
   }
 }
-

@@ -8,12 +8,35 @@ import { CapsuleError } from './errors.mjs';
 import { b64u, HEX64_RE, ctEqual, concat } from './bytes.mjs';
 import { parseCanonical } from './canonical.mjs';
 import { sha256hex, capsuleAad, openChunk, openManifest } from './crypto.mjs';
-import { parseHeaderBytes, computeCapsuleId, checkSignature } from './header.mjs';
+import { parseHeaderBytes, validateHeaderOwner, computeCapsuleId, checkSignatureDetail, isPqHeader, ownerBytesOf, ownerIdentityOf, sigAlgOf, sigCharsOf } from './header.mjs';
 import { validateManifest } from './manifest.mjs';
 import { unwrapCdk } from './wrap.mjs';
 import { chunkObjectName } from './source.mjs';
+import { ownerBundleOf, ownerIdOf, isOwnerBundle } from './keys.mjs';
 
-const SIG_RE = /^[A-Za-z0-9_-]{86}$/;
+const B64U_RE = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * The trust anchor in its normal form `{ id, ed25519_pub, bundle }` — the same contract as capsule-core's normalizeAnchor: a 43-char string (an owner_pub
+ * or an owner_id) or 32 bytes, or the hybrid owner bundle { ed25519_pub, mldsa65_pub } (whose Ed25519 half also matches a 0.1 capsule of the same owner,
+ * sealed before the upgrade: spec 0.2 §9). Anything else is the caller's misuse (bad-options).
+ */
+export async function normalizeAnchor(expectedOwnerPub) {
+  if (typeof expectedOwnerPub === 'string') {
+    if (expectedOwnerPub.length !== 43 || !B64U_RE.test(expectedOwnerPub)) throw new CapsuleError('bad-options', 'expectedOwnerPub must be 43 base64url characters (an owner_pub or owner_id) or an owner bundle { ed25519_pub, mldsa65_pub }');
+    return { id: expectedOwnerPub, ed25519_pub: expectedOwnerPub, bundle: null };
+  }
+  if (expectedOwnerPub instanceof Uint8Array) {
+    if (expectedOwnerPub.length !== 32) throw new CapsuleError('bad-options', 'expectedOwnerPub must be 32 bytes');
+    const s = b64u.encode(expectedOwnerPub);
+    return { id: s, ed25519_pub: s, bundle: null };
+  }
+  if (isOwnerBundle(expectedOwnerPub)) {
+    const bundle = ownerBundleOf(expectedOwnerPub);
+    return { id: await ownerIdOf(bundle), ed25519_pub: bundle.ed25519_pub, bundle };
+  }
+  throw new CapsuleError('bad-options', 'expectedOwnerPub must be 43 base64url characters (an owner_pub or owner_id), 32 bytes, or an owner bundle { ed25519_pub, mldsa65_pub }');
+}
 
 function latin1(bytes) {
   let s = '';
@@ -32,6 +55,7 @@ const NO_ANCHOR = 'no trusted owner key was supplied (expectedOwnerPub): anyone 
  * Throws CapsuleError on the earliest failure (restore). `collect` (verify) gets every failure instead of a throw.
  */
 export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted } = {}, collect = null) {
+  const anchor = expectedOwnerPub !== undefined && expectedOwnerPub !== null ? await normalizeAnchor(expectedOwnerPub) : null;
   const problem = (cls, msg) => {
     const e = new CapsuleError(cls, msg);
     if (!collect) throw e;
@@ -41,12 +65,13 @@ export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrus
   if (hb === null) { problem('header-missing', 'capsule.json is missing'); return null; }
   let header;
   try {
-    header = parseHeaderBytes(hb);
+    header = await validateHeaderOwner(parseHeaderBytes(hb));
   } catch (e) {
     if (e instanceof CapsuleError) problem(e.class || 'header-malformed', e.message);
     else problem('header-malformed', 'capsule.json is malformed');
     return null;
   }
+  const pq = isPqHeader(header);
   const idOk = ctEqual(await computeCapsuleId(header), header.capsule_id);
   if (!idOk) problem('capsule-id-mismatch', 'capsule_id does not match the header');
   let sigOk = false;
@@ -54,20 +79,27 @@ export async function readAndCheckHeader(source, { expectedOwnerPub, allowUntrus
   if (sb === null) {
     problem('signature-missing', 'capsule.sig is missing');
   } else {
-    const text = sb.length === 86 ? latin1(sb) : '';
-    if (!SIG_RE.test(text)) problem('signature-malformed', 'capsule.sig is not a canonical base64url Ed25519 signature');
-    else if (!(await checkSignature(header, text))) problem('signature-invalid', 'signature does not verify against owner_pub');
-    else sigOk = true;
+    const want = sigCharsOf(header);
+    const text = sb.length === want ? latin1(sb) : '';
+    if (text.length !== want || !B64U_RE.test(text)) problem('signature-malformed', pq ? `capsule.sig is not a canonical base64url hybrid Ed25519 ‖ ML-DSA-65 signature (${want} characters)` : 'capsule.sig is not a canonical base64url Ed25519 signature');
+    else {
+      const d = await checkSignatureDetail(header, text);
+      if (d.pq_unsupported) problem('pq-unsupported', 'this WebCrypto has no ML-DSA-65: the post-quantum half of the signature cannot be checked, and the capsule is not judged by its classical half alone');
+      else if (!d.ok) problem('signature-invalid', pq ? `signature does not verify against the owner bundle (ed25519 ${d.ed25519 ? 'ok' : 'FAILED'}, ml-dsa-65 ${d.mldsa65 ? 'ok' : 'FAILED'}: both must verify)` : 'signature does not verify against owner_pub');
+      else sigOk = true;
+    }
   }
   let ownerMatches = false;
-  if (expectedOwnerPub !== undefined && expectedOwnerPub !== null) {
-    const want = typeof expectedOwnerPub === 'string' ? expectedOwnerPub : b64u.encode(expectedOwnerPub);
-    ownerMatches = ctEqual(want, header.owner_pub);
+  let legacy = false;
+  if (anchor) {
+    const identity = ownerIdentityOf(header);
+    ownerMatches = pq ? ctEqual(anchor.id, identity) : ctEqual(anchor.ed25519_pub, identity);
+    legacy = !pq && anchor.bundle !== null && ownerMatches;
     if (!ownerMatches) problem('owner-untrusted', 'the capsule is signed by a key other than the expected owner key');
   } else if (allowUntrusted !== true) {
     problem('owner-untrusted', NO_ANCHOR);
   }
-  return { header, trusted: sigOk && idOk && ownerMatches, sigOk, idOk, ownerMatches };
+  return { header, trusted: sigOk && idOk && ownerMatches, sigOk, idOk, ownerMatches, sig_alg: sigAlgOf(header), pq, legacy };
 }
 
 /** Open the manifest with the credential. Returns { manifest, tables, cdk, capAad }. Caller wipes cdk. */
@@ -79,7 +111,7 @@ export async function openCapsuleManifest(source, header, recipient, opts = {}) 
   }
   const cdk = await unwrapCdk(header.wrapped_keys, recipient, opts);
   try {
-    const capAad = await capsuleAad(b64u.decode(header.salt), b64u.decode(header.owner_pub), header.seq);
+    const capAad = await capsuleAad(b64u.decode(header.salt), ownerBytesOf(header), header.seq, header.spec);
     let plain;
     try {
       plain = await openManifest(cdk, capAad, b64u.decode(header.manifest.nonce), mb);

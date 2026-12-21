@@ -20,7 +20,7 @@ LIB = sorted((PKG / "ohcap").glob("*.py"))
 ALL_SOURCES = sorted([*LIB, *(PKG / "tests").rglob("*.py"), PKG / "bin" / "ohcap", PKG / "setup.py"])
 TEXTS = [*ALL_SOURCES, PKG / "README.md", PKG / "setup.cfg", PKG / "pyproject.toml", *(PKG / "tests").rglob("*.mjs")]
 
-ALLOWED_THIRD_PARTY = {"cryptography"}
+ALLOWED_THIRD_PARTY = {"cryptography", "pqcrypto"}  # pqcrypto is the OPTIONAL post-quantum extra (ohcap/pq.py): absent, the twin refuses 0.2 with pq-unsupported
 FORBIDDEN_IMPORTS = {
     "random", "socket", "ssl", "urllib", "http", "ftplib", "smtplib", "telnetlib", "xmlrpc", "requests", "httpx", "aiohttp", "subprocess", "ctypes",
     "pickle", "shelve", "marshal", "webbrowser", "multiprocessing", "asyncio", "importlib", "pty", "pdb", "code", "imaplib", "poplib", "socketserver",

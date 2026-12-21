@@ -31,16 +31,17 @@ export async function verifyCapsule(o) {
   if (o.deep && o.deep.recipient) normalizeOpenRecipient(o.deep.recipient);
   const errors = [];
   const push = (cls, message, extra) => errors.push({ class: cls, message, ...extra });
-  const state = { header: null, trusted: false, deepDone: false };
+  const state = { header: null, trusted: false, deepDone: false, sig_alg: null, legacy: false };
   try {
     await verifyInto(o, source, errors, push, state);
   } catch (e) {
     // a bad capsule is data, not a crash: whatever escaped (an unreadable object, a platform error) becomes one more error
     errors.push(toFailure(e));
   }
-  const { header, trusted, deepDone } = state;
-  if (!header) return { ok: false, errors, header: null, capsuleId: null, trusted: false, deep: false };
-  return { ok: errors.length === 0, errors, header, capsuleId: header.capsule_id, trusted, deep: deepDone };
+  const { header, trusted, deepDone, sig_alg, legacy } = state;
+  if (!header) return { ok: false, errors, header: null, capsuleId: null, trusted: false, deep: false, sig_alg: null, legacy: false };
+  // sig_alg: 'ed25519' (0.1) or 'hybrid-ed25519-mldsa65' (0.2); legacy: a 0.1 capsule accepted under its owner's hybrid bundle (spec 0.2 §9)
+  return { ok: errors.length === 0, errors, header, capsuleId: header.capsule_id, trusted, deep: deepDone, sig_alg, legacy };
 }
 
 async function verifyInto(o, source, errors, push, state) {
@@ -55,6 +56,8 @@ async function verifyInto(o, source, errors, push, state) {
   if (!header) return;
   state.header = header;
   state.trusted = checked.trusted;
+  state.sig_alg = checked.sig_alg ?? null;
+  state.legacy = checked.legacy === true;
 
   // manifest.enc
   let manifestOk = false;
@@ -93,7 +96,7 @@ async function verifyInto(o, source, errors, push, state) {
       else if (!ctEqual(p.capsule_id, header.previous ?? '')) push('previous-mismatch', 'previous does not equal the predecessor capsule_id');
       else if (p.seq + 1 !== header.seq) push('previous-mismatch', 'seq is not predecessor seq + 1');
       else if (!ctEqual(p.agent_ref, header.agent_ref)) push('previous-mismatch', 'agent_ref differs from the predecessor');
-      else if (!ctEqual(p.owner_pub, header.owner_pub)) push('previous-mismatch', 'owner_pub differs from the predecessor');
+      else if (!sameOwner(p, header)) push('previous-mismatch', 'the owner differs from the predecessor');
     }
   }
 
@@ -132,6 +135,17 @@ async function verifyInto(o, source, errors, push, state) {
 }
 
 /**
+ * The owner of a predecessor equals the owner of its successor when both headers name the same identity — or, across the upgrade (spec 0.2 §9), when a 0.1
+ * predecessor's owner_pub is the Ed25519 half of the 0.2 successor's bundle. A 0.2 capsule is never followed by a 0.1 one (no downgrade). The same rule as capsule-core.
+ */
+function sameOwner(prev, next) {
+  const idOf = (h) => (h.spec === 'ohana-capsule/0.2' ? h.owner_id : h.owner_pub);
+  if (prev.spec === next.spec) return ctEqual(idOf(prev), idOf(next));
+  if (prev.spec === 'ohana-capsule/0.1' && next.spec === 'ohana-capsule/0.2') return ctEqual(prev.owner_pub, next.owner.ed25519_pub);
+  return false;
+}
+
+/**
  * Header-only check for storage adapters: reads just `capsule.json` and `capsule.sig` (through `files` or a `source`),
  * validates shape, capsule_id, signature and the trust anchor (`expectedOwnerPub`, or the explicit `allowUntrusted:true`). No manifest, no chunk is touched.
  * @returns {Promise<{ok:boolean, errors:{class:string,message:string}[], header:object|null, capsuleId:string|null, trusted:boolean}>}
@@ -146,5 +160,5 @@ export async function inspectCapsuleHeader(o) {
   } catch (e) {
     errors.push(toFailure(e));
   }
-  return { ok: errors.length === 0, errors, header: checked?.header ?? null, capsuleId: checked?.header?.capsule_id ?? null, trusted: checked?.trusted ?? false };
+  return { ok: errors.length === 0, errors, header: checked?.header ?? null, capsuleId: checked?.header?.capsule_id ?? null, trusted: checked?.trusted ?? false, sig_alg: checked?.sig_alg ?? null, legacy: checked?.legacy === true };
 }

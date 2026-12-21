@@ -20,6 +20,7 @@ CLASSES = (
     "dest-not-empty", "dest-is-symlink", "dest-not-directory", "dest-unusable",
     "secrets-found", "nothing-to-capsule", "path-collision", "file-changed", "exists", "source-unreadable",
     "probe-failed", "internal-error",
+    "pq-unsupported",  # 0.2: a post-quantum capsule on a runtime without ML-KEM-768 / ML-DSA-65 — refused, never judged by its classical half
 )
 CLASS_SET = frozenset(CLASSES)
 

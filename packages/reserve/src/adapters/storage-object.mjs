@@ -36,7 +36,7 @@
 import { ReserveError } from '../util.mjs';
 import { asBytes, validateStoragePath, validateStoragePrefix } from './path.mjs';
 import { cidOfBytes, cidFromSha256Hex } from '../cid.mjs';
-import { signDetached, verifyDetached } from '../../../capsule-core/src/index.mjs';
+import { consentSignerFields, signConsentBytes, checkConsentSignature } from '../consent-sig.mjs';
 
 export const CLOUD_CONSENT_SPEC = 'ohana-cloud-consent/0.1';
 export const CLOUD_CONSENT_SCOPE = 'cloud-ciphertext-copy';
@@ -60,10 +60,11 @@ export function cloudConsentCanonical(record) {
  *   provider  the driver kind (`s3`, `gdrive`, …)   account  the driver's place() string   exposure  'private-cloud' | 'public-network'
  */
 export function signCloudConsent({ agentRef, provider, account, exposure = 'private-cloud', choice = CLOUD_COPY_CHOICE, ownerKeys, now = () => new Date().toISOString() }) {
-  if (!ownerKeys || !ownerKeys.secretKey || typeof ownerKeys.publicKey !== 'string') throw new ReserveError('bad_keys', 'signCloudConsent needs the owner key bundle');
+  if (!ownerKeys || typeof ownerKeys.publicKey !== 'string') throw new ReserveError('bad_keys', 'signCloudConsent needs the owner key bundle');
   if (!EXPOSURES.includes(exposure)) throw new ReserveError('bad_keys', 'signCloudConsent: exposure must be private-cloud or public-network');
-  const record = { consent: CLOUD_CONSENT_SPEC, scope: CLOUD_CONSENT_SCOPE, provider: String(provider), account: String(account), exposure, agent_ref: String(agentRef), choice: String(choice), owner_pub: ownerKeys.publicKey, ts: now() };
-  return { ...record, sig: signDetached(ownerKeys.secretKey, Buffer.from(cloudConsentCanonical(record), 'utf8')) };
+  const { secretKey, fields } = consentSignerFields(ownerKeys); // owner_pub (+ sig_alg, owner_keys for a hybrid, post-quantum owner)
+  const record = { consent: CLOUD_CONSENT_SPEC, scope: CLOUD_CONSENT_SCOPE, provider: String(provider), account: String(account), exposure, agent_ref: String(agentRef), choice: String(choice), ...fields, ts: now() };
+  return { ...record, sig: signConsentBytes(secretKey, cloudConsentCanonical(record)) };
 }
 
 /**
@@ -85,15 +86,15 @@ export function checkCloudConsent({ record, ownerPub, agentRef, choice, provider
   if (record.agent_ref !== agentRef) return { ok: false, reason: 'consent_for_another_agent' };
   if (record.choice !== CLOUD_COPY_CHOICE) return { ok: false, reason: 'consent_not_ciphertext_copy' };
   if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };
-  let good = false;
-  try { good = typeof record.sig === 'string' && verifyDetached(ownerPub, Buffer.from(cloudConsentCanonical(record), 'utf8'), record.sig) === true; } catch { good = false; }
-  if (!good) return { ok: false, reason: 'consent_signature_invalid' };
+  // a classical (Ed25519-only) record is accepted as `legacy: true` so the caller sees it; a hybrid record needs BOTH halves (law L26)
+  const s = checkConsentSignature(record, cloudConsentCanonical(record));
+  if (!s.ok) return { ok: false, reason: s.reason };
   if (maxAgeDays !== undefined) {
     if (!(Number.isFinite(maxAgeDays) && maxAgeDays > 0)) return { ok: false, reason: 'consent_max_age_malformed' };
     const signedAt = Date.parse(String(record.ts)); // the signature already covers ts, so an edited stamp fails above
     if (!Number.isFinite(signedAt) || now() - signedAt > maxAgeDays * 86_400_000) return { ok: false, reason: 'consent_expired' };
   }
-  return { ok: true };
+  return { ok: true, sig_alg: s.sig_alg, legacy: s.legacy };
 }
 
 /** Validate a driver object against the contract above. Throws bad_adapter. */

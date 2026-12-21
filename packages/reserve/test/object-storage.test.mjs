@@ -55,8 +55,8 @@ describe('the consent gate ohana-cloud-consent/0.1 — the one way through, ever
     const good = signCloudConsent({ agentRef: AGENT, provider: 's3', account: 'host/bucket', ownerKeys: keys });
     assert.equal(good.consent, CLOUD_CONSENT_SPEC); assert.equal(good.scope, CLOUD_CONSENT_SCOPE); assert.equal(good.exposure, 'private-cloud');
     const ok = (over = {}) => checkCloudConsent({ record: good, ownerPub: keys.publicKey, agentRef: AGENT, choice: 'ciphertext-copy', provider: 's3', account: 'host/bucket', exposure: 'private-cloud', ...over });
-    assert.deepEqual(ok(), { ok: true });
-    assert.deepEqual(ok({ artistChoice: 'private' }), { ok: true }, 'a private cloud does not need a public artist choice: the bytes are ciphertext in the owner\'s own account');
+    assert.equal(ok().ok, true);
+    assert.equal(ok({ artistChoice: 'private' }).ok, true, 'a private cloud does not need a public artist choice: the bytes are ciphertext in the owner\'s own account');
     assert.equal(ok({ choice: 'private' }).reason, 'choice_not_ciphertext_copy');
     assert.equal(ok({ choice: undefined }).reason, 'choice_not_ciphertext_copy');
     assert.equal(ok({ ownerPub: '' }).reason, 'owner_pub_missing', 'no trusted key → no verdict, never "trust whoever signed"');
@@ -77,11 +77,11 @@ describe('the consent gate ohana-cloud-consent/0.1 — the one way through, ever
     assert.equal(ok({ record: { ...good, sig: 42 } }).reason, 'consent_signature_invalid');
     // CLOUD-10: ts is signed and, by design, NOT an expiry — the live choice revokes; an owner who wants a yes to age out passes maxAgeDays
     const old = signCloudConsent({ agentRef: AGENT, provider: 's3', account: 'host/bucket', ownerKeys: keys, now: () => '1999-01-01T00:00:00.000Z' });
-    assert.deepEqual(ok({ record: old }), { ok: true }, 'no maxAgeDays: a 1999 record stands (revocation is the live choice)');
+    assert.equal(ok({ record: old }).ok, true, 'no maxAgeDays: a 1999 record stands (revocation is the live choice)');
     assert.equal(ok({ record: old, maxAgeDays: 365 }).reason, 'consent_expired');
-    assert.deepEqual(ok({ maxAgeDays: 365 }), { ok: true }, 'a fresh record within the age passes');
+    assert.equal(ok({ maxAgeDays: 365 }).ok, true, 'a fresh record within the age passes');
     const day = 86_400_000; const t = Date.parse(good.ts);
-    assert.deepEqual(ok({ maxAgeDays: 30, now: () => t + 30 * day }), { ok: true }, 'exactly the age passes'); assert.equal(ok({ maxAgeDays: 30, now: () => t + 30 * day + 1 }).reason, 'consent_expired');
+    assert.equal(ok({ maxAgeDays: 30, now: () => t + 30 * day }).ok, true, 'exactly the age passes'); assert.equal(ok({ maxAgeDays: 30, now: () => t + 30 * day + 1 }).reason, 'consent_expired');
     assert.equal(ok({ record: { ...signCloudConsent({ agentRef: AGENT, provider: 's3', account: 'host/bucket', ownerKeys: keys, now: () => 'yesterday-ish' }) }, maxAgeDays: 1 }).reason, 'consent_expired', 'an unreadable ts never passes an age check');
     for (const maxAgeDays of [0, -1, 'soon', NaN]) assert.equal(ok({ maxAgeDays }).reason, 'consent_max_age_malformed', String(maxAgeDays));
     assert.ok(!cloudConsentCanonical(good).includes(good.sig), 'the signature is over the record without itself');
@@ -92,7 +92,7 @@ describe('the consent gate ohana-cloud-consent/0.1 — the one way through, ever
     const keys = owner();
     const good = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: 'gnosis/ns', exposure: 'public-network', ownerKeys: keys });
     const ok = (over = {}) => checkCloudConsent({ record: good, ownerPub: keys.publicKey, agentRef: AGENT, choice: 'ciphertext-copy', provider: 'fileverse', account: 'gnosis/ns', exposure: 'public-network', artistChoice: 'public', ...over });
-    assert.deepEqual(ok(), { ok: true });
+    assert.equal(ok().ok, true);
     assert.equal(ok({ artistChoice: 'private' }).reason, 'artist_choice_not_public');
     assert.equal(ok({ artistChoice: 'Public' }).reason, 'artist_choice_not_public');
     assert.equal(ok({ artistChoice: undefined }).reason, 'artist_choice_not_public');

@@ -1,25 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// Receipts — `ohana-receipt/0.1` (spec §3): canonical JSON, Ed25519 by the owner key, hash-linked per agent.
+// Receipts — `ohana-receipt/0.1` (spec §3) and `ohana-receipt/0.2` (post-quantum ready): canonical JSON, signed by the owner key, hash-linked per agent.
 //   id  = hex(SHA256(canonical(receipt without id, sig)))
-//   sig = b64u(Sign(owner_sk, "ohana-receipt/0.1/sig\n" ‖ canonical(receipt without sig)))
+//   sig = b64u(Sign(owner_sk, "<spec>/sig\n" ‖ canonical(receipt without sig)))
+// 0.1: `signer` is the Ed25519 public key (b64u), `sig` an Ed25519 signature (86 chars).
+// 0.2: `sig_alg` = hybrid-ed25519-mldsa65, `signer_keys` = { ed25519_pub, mldsa65_pub }, `signer` = owner_id = b64u(SHA256(canonical(signer_keys))),
+//      `sig` = Ed25519 ‖ ML-DSA-65 over the SAME bytes (4498 chars) — BOTH halves must verify (law L26); one failing half = `bad_signature`.
+// The receipt's `id` is the same construction in both, so the hcs-anchor envelope (`ohatag/0.1 <type> sha256:<id>`) is unchanged by the upgrade.
 // A receipt never holds plaintext memory, keys, visitor text, or host paths: adapter names and opaque uris only.
-import { canonicalize, parseCanonical, signDetached, verifyDetached } from './capsule-bridge.mjs';
+import { canonicalize, parseCanonical, signDetached, verifyDetachedDetail, ownerIdOf, isOwnerBundle, HybridSigningKey, HYBRID_SIG_ALG } from './capsule-bridge.mjs';
 import { B64U_RE, HEX_RE, ReserveError, isInt, isIsoSecond, isPlainObject, sha256Hex } from './util.mjs';
 
 export const RECEIPT_SPEC = 'ohana-receipt/0.1';
+export const RECEIPT_SPEC_02 = 'ohana-receipt/0.2';
+export const RECEIPT_SPECS = Object.freeze([RECEIPT_SPEC, RECEIPT_SPEC_02]);
 export const RECEIPT_TYPES = Object.freeze(['rested', 'rest_failed', 'woke', 'drill', 'failover', 'retired', 'quarantined', 'cleared']);
 const FIELDS = ['spec', 'type', 'agent_ref', 'seq', 'ts', 'capsule_id', 'capsule_seq', 'prev', 'copies', 'drill', 'reclaim', 'wake', 'detail', 'signer', 'id', 'sig'];
-const SIG_PREFIX = Buffer.from(`${RECEIPT_SPEC}/sig\n`, 'utf8');
+const FIELDS_02 = [...FIELDS, 'sig_alg', 'signer_keys'];
+const fieldsOf = (spec) => (spec === RECEIPT_SPEC_02 ? FIELDS_02 : FIELDS);
 
-const sigMessage = (withId) => Buffer.concat([SIG_PREFIX, canonicalize(withId)]);
+const sigMessage = (withId) => Buffer.concat([Buffer.from(`${withId.spec}/sig\n`, 'utf8'), canonicalize(withId)]);
 const withoutIdSig = (r) => { const { id: _i, sig: _s, ...rest } = r; return rest; };
 const withoutSig = (r) => { const { sig: _s, ...rest } = r; return rest; };
 
-/** Build and sign a receipt. `secretKey` is the owner's Ed25519 KeyObject; `signer` its b64u public key. */
-export function buildReceipt(fields, { secretKey, signer }) {
+/**
+ * Build and sign a receipt. `secretKey` is the owner's Ed25519 KeyObject (→ 0.1) or HybridSigningKey (→ 0.2); `signer` its identifying string
+ * (the public key, or the owner_id of the bundle). For a hybrid signer `signerKeys` (the public bundle) is taken from the key when not given.
+ */
+export function buildReceipt(fields, { secretKey, signer, signerKeys }) {
+  const pq = secretKey instanceof HybridSigningKey;
   const body = {
-    spec: RECEIPT_SPEC,
+    spec: pq ? RECEIPT_SPEC_02 : RECEIPT_SPEC,
     type: fields.type,
     agent_ref: fields.agent_ref,
     seq: fields.seq,
@@ -33,6 +44,7 @@ export function buildReceipt(fields, { secretKey, signer }) {
     wake: fields.wake ?? null,
     detail: fields.detail ?? null,
     signer,
+    ...(pq ? { sig_alg: HYBRID_SIG_ALG, signer_keys: { ...(signerKeys ?? secretKey.publicKeys) } } : {}),
   };
   const shape = checkShape({ ...body, id: '0'.repeat(64), sig: 'x' });
   if (shape.length) throw new ReserveError('bad_receipt', `refusing to sign a malformed receipt (${shape[0].code})`);
@@ -45,10 +57,11 @@ function checkShape(r) {
   const errs = [];
   const bad = (code, message) => errs.push({ code, message });
   if (!isPlainObject(r)) { bad('malformed', 'receipt is not an object'); return errs; }
-  for (const k of Object.keys(r)) if (!FIELDS.includes(k)) bad('unknown_field', `unknown field "${k}"`);
-  for (const k of FIELDS) if (!(k in r)) bad('missing_field', `missing field "${k}"`);
+  if (!RECEIPT_SPECS.includes(r.spec)) { bad('bad_spec', 'unknown receipt spec'); return errs; }
+  const fields = fieldsOf(r.spec);
+  for (const k of Object.keys(r)) if (!fields.includes(k)) bad('unknown_field', `unknown field "${k}"`);
+  for (const k of fields) if (!(k in r)) bad('missing_field', `missing field "${k}"`);
   if (errs.length) return errs;
-  if (r.spec !== RECEIPT_SPEC) bad('bad_spec', 'unknown receipt spec');
   if (!RECEIPT_TYPES.includes(r.type)) bad('bad_type', 'unknown receipt type');
   if (typeof r.agent_ref !== 'string' || !B64U_RE.test(r.agent_ref) || r.agent_ref.length !== 22) bad('bad_agent_ref', 'agent_ref malformed');
   if (!isInt(r.seq, 1)) bad('bad_seq', 'seq must be an integer ≥ 1');
@@ -59,6 +72,11 @@ function checkShape(r) {
   if (!Array.isArray(r.copies)) bad('bad_copies', 'copies must be an array');
   for (const k of ['drill', 'reclaim', 'wake', 'detail']) if (r[k] !== null && !isPlainObject(r[k])) bad('bad_section', `${k} must be an object or null`);
   if (typeof r.signer !== 'string' || !B64U_RE.test(r.signer) || r.signer.length !== 43) bad('bad_signer', 'signer malformed');
+  if (r.spec === RECEIPT_SPEC_02) {
+    if (r.sig_alg !== HYBRID_SIG_ALG) bad('bad_sig_alg', `sig_alg must be ${HYBRID_SIG_ALG}`);
+    if (!isOwnerBundle(r.signer_keys)) bad('bad_signer_keys', 'signer_keys must be { ed25519_pub, mldsa65_pub }');
+    else if (typeof r.signer === 'string' && ownerIdOf(r.signer_keys) !== r.signer) bad('bad_signer', 'signer is not the sha-256 of signer_keys');
+  }
   if (typeof r.id !== 'string') bad('bad_id', 'id malformed');
   if (typeof r.sig !== 'string') bad('bad_sig', 'sig malformed');
   try { canonicalize(r); } catch { bad('not_canonical', 'receipt is not restricted canonical JSON (integers only, ASCII keys)'); }
@@ -66,7 +84,7 @@ function checkShape(r) {
 }
 
 const NEEDS_ANCHOR = 'a receipt is checked against the owner key you trust — pass { ownerPub } — or, for a receipt that can only vouch for itself (a canary\'s, signed by a throwaway key), leave ownerPub out and pass { allowSelfSigned: true }; anyone can sign a receipt with a key of their own';
-const BAD_ANCHOR = 'ownerPub is not an owner key (a 43-character base64url Ed25519 public key): a key that was lost, empty or mistyped is a mistake, never "trust whoever signed it", and not even { allowSelfSigned: true } turns it into one — leave ownerPub out to verify without a key';
+const BAD_ANCHOR = 'ownerPub is not an owner key (a 43-character base64url Ed25519 public key or owner_id, or the owner bundle { ed25519_pub, mldsa65_pub }): a key that was lost, empty or mistyped is a mistake, never "trust whoever signed it", and not even { allowSelfSigned: true } turns it into one — leave ownerPub out to verify without a key';
 const isKey = (k) => typeof k === 'string' && k.length === 43 && B64U_RE.test(k);
 
 /** The refusal of a verdict that has no key to stand on. `code` says which kind of "no key"; `class` is the kit-wide name of the situation (capsule-core's own). */
@@ -77,40 +95,52 @@ function noAnchor(code, message) {
 }
 
 /**
- * The trust anchor of one verification: the owner key it is held to — or `null`, the one explicit way without a key: ownerPub LEFT OUT (undefined) together with the boolean
- * `allowSelfSigned: true`. A value that is given but is not a key — null, '', 0, false, {}, [], a Buffer, a wrong length, not base64url —
- * is refused WHATEVER ELSE is passed (RES-12b: a registry that lost its key used to read as "anchor the chain to its own first signer").
+ * The trust anchor of one verification, normalised to `{ id, ed25519_pub }` — or `null`, the one explicit way without a key: ownerPub LEFT OUT (undefined)
+ * together with the boolean `allowSelfSigned: true`. A 43-char string anchors both kinds of receipt (a 0.1 receipt's `signer` is the Ed25519 key, a 0.2 receipt's
+ * the owner_id); the owner BUNDLE anchors a 0.2 receipt by its owner_id and a 0.1 receipt by the bundle's Ed25519 half (the owner upgraded after signing it;
+ * such a receipt is `legacy`). A value that is given but is neither — null, '', 0, false, {}, [], a Buffer, a wrong length, not base64url — is refused
+ * WHATEVER ELSE is passed (RES-12b: a registry that lost its key used to read as "anchor the chain to its own first signer").
  */
 function anchorOf(ownerPub, optOut) {
   if (ownerPub === undefined) {
     if (optOut === true) return null;
     throw noAnchor('no_trust_anchor', NEEDS_ANCHOR);
   }
-  if (!isKey(ownerPub)) throw noAnchor('bad_trust_anchor', BAD_ANCHOR);
-  return ownerPub;
+  if (isKey(ownerPub)) return { id: ownerPub, ed25519_pub: ownerPub, bundle: false };
+  if (isOwnerBundle(ownerPub)) return { id: ownerIdOf(ownerPub), ed25519_pub: ownerPub.ed25519_pub, bundle: true };
+  throw noAnchor('bad_trust_anchor', BAD_ANCHOR);
 }
+const badSignatureMessage = (d, pq) => (pq ? `signature does not verify (ed25519 ${d.ed25519 ? 'ok' : 'FAILED'}, ml-dsa-65 ${d.mldsa65 ? 'ok' : 'FAILED'}: both must verify)` : 'signature does not verify');
+const signerMatches = (anchor, r) => (r.spec === RECEIPT_SPEC_02 ? r.signer === anchor.id : r.signer === anchor.ed25519_pub);
 
 /**
- * Verify one receipt. Returns { ok, trusted, errors:[{code,message}] }. `ownerPub` (b64u) is the signer the caller trusts and is REQUIRED (RES-12): without it the embedded
- * `signer` would be trusted, and a receipt signed by anybody would pass. A missing or malformed key throws (`owner-untrusted`: code `no_trust_anchor` / `bad_trust_anchor`).
- * `trusted` is true only for a receipt that is consistent AND signed by the key you named. `{ allowSelfSigned: true }` (key left out) checks internal consistency only and says
- * so — `trusted: false`, `self_signed: true` — it can be `ok` but is never `trusted`.
+ * Verify one receipt. Returns { ok, trusted, sig_alg, errors:[{code,message}] } (+ `legacy: true` for a 0.1 receipt accepted under a hybrid bundle anchor,
+ * `self_signed: true` under the opt-out). `ownerPub` is the signer the caller trusts and is REQUIRED (RES-12): without it the embedded `signer` would be
+ * trusted, and a receipt signed by anybody would pass. A missing or malformed key throws (`owner-untrusted`: code `no_trust_anchor` / `bad_trust_anchor`).
+ * `trusted` is true only for a receipt that is consistent AND signed by the key you named. `{ allowSelfSigned: true }` (key left out) checks internal
+ * consistency only and says so — `trusted: false`, `self_signed: true` — it can be `ok` but is never `trusted`.
+ * A 0.2 receipt is `ok` only when BOTH signature halves verify; a runtime without ML-DSA reports `pq_unsupported` and is never `ok`.
  */
 export function verifyReceipt(r, { ownerPub, allowSelfSigned = false } = {}) {
   const anchor = anchorOf(ownerPub, allowSelfSigned === true);
   const self = anchor === null ? { self_signed: true } : {};
   const errors = checkShape(r);
-  if (errors.length) return { ok: false, trusted: false, errors, ...self };
+  if (errors.length) return { ok: false, trusted: false, sig_alg: null, errors, ...self };
   const push = (code, message) => errors.push({ code, message });
+  const pq = r.spec === RECEIPT_SPEC_02;
+  const sigAlg = pq ? HYBRID_SIG_ALG : 'ed25519';
   if (sha256Hex(canonicalize(withoutIdSig(r))) !== r.id) push('id_mismatch', 'id does not match the receipt content (a field was edited)');
-  if (anchor !== null && r.signer !== anchor) push('signer_mismatch', 'receipt is signed by a key other than the owner key');
-  if (!verifyDetached(r.signer, sigMessage(withoutSig(r)), r.sig)) push('bad_signature', 'signature does not verify');
-  return { ok: errors.length === 0, trusted: anchor !== null && errors.length === 0, errors, ...self };
+  if (anchor !== null && !signerMatches(anchor, r)) push('signer_mismatch', 'receipt is signed by a key other than the owner key');
+  const d = verifyDetachedDetail(pq ? r.signer_keys : r.signer, sigMessage(withoutSig(r)), r.sig);
+  if (d.pq_unsupported) push('pq_unsupported', 'this runtime has no ML-DSA-65: the post-quantum half of the signature cannot be checked, and the receipt is not judged by its classical half alone');
+  else if (!d.ok) push('bad_signature', badSignatureMessage(d, pq));
+  const legacy = !pq && anchor !== null && anchor.bundle && errors.length === 0 ? { legacy: true } : {};
+  return { ok: errors.length === 0, trusted: anchor !== null && errors.length === 0, sig_alg: sigAlg, errors, ...self, ...legacy };
 }
 
 /**
  * Verify a whole per-agent chain (in file order). Detects gaps, forks, reordering, edited fields, wrong signer, mixed agents,
- * and a truncated tail (when `head` — the registry's {seq,id} — is supplied).
+ * and a truncated tail (when `head` — the registry's {seq,id} — is supplied). A chain may cross the upgrade: 0.1 receipts, then 0.2 — never back.
  */
 export function verifyReceiptChain(receipts, { ownerPub, agentRef, head = null, allowSelfSigned = false } = {}) {
   const named = anchorOf(ownerPub, allowSelfSigned === true);
@@ -119,14 +149,18 @@ export function verifyReceiptChain(receipts, { ownerPub, agentRef, head = null, 
   const add = (index, code, message, seq = null) => errors.push({ index, seq, code, message });
   if (!Array.isArray(receipts)) return { ok: false, trusted: false, errors: [{ index: -1, seq: null, code: 'malformed', message: 'chain is not an array' }], warnings, count: 0, head: null };
   // an untrusted chain (no key named, the explicit opt-out) is consistent only if it is signed by ONE key: the first receipt's
-  const anchor = named ?? (isPlainObject(receipts[0]) && isKey(receipts[0].signer) ? receipts[0].signer : null);
+  const first = isPlainObject(receipts[0]) ? receipts[0] : null;
+  const anchorValue = named !== null ? ownerPub : (first && first.spec === RECEIPT_SPEC_02 && isOwnerBundle(first.signer_keys) ? first.signer_keys : first && isKey(first.signer) ? first.signer : null);
   const childrenOf = new Map();
   let prev = null;
+  let sawPq = false;
   receipts.forEach((r, i) => {
-    const v = verifyReceipt(r, anchor !== null ? { ownerPub: anchor } : { allowSelfSigned: true });
+    const v = verifyReceipt(r, anchorValue !== null ? { ownerPub: anchorValue } : { allowSelfSigned: true });
     for (const e of v.errors) add(i, e.code, e.message, r?.seq ?? null);
     if (!isPlainObject(r) || typeof r.id !== 'string') return;
     if (agentRef !== undefined && r.agent_ref !== agentRef) add(i, 'wrong_agent', 'receipt belongs to a different agent', r.seq);
+    if (r.spec === RECEIPT_SPEC_02) sawPq = true;
+    else if (sawPq) add(i, 'downgraded', 'a classical (0.1) receipt follows a post-quantum (0.2) one: a chain never steps back', r.seq);
     if (i === 0) {
       if (r.seq !== 1) add(i, r.seq > 1 ? 'gap' : 'bad_start', 'the chain must start at seq 1', r.seq);
       if (r.prev !== null) add(i, 'bad_start', 'the first receipt must have prev = null', r.seq);
@@ -151,7 +185,7 @@ export function verifyReceiptChain(receipts, { ownerPub, agentRef, head = null, 
     else if (last.seq === head.seq && last.id !== head.id) add(-1, 'head_mismatch', 'the last receipt is not the one the registry recorded', last.seq);
     else if (last.seq > head.seq) warnings.push({ index: receipts.length - 1, code: 'ahead_of_registry', message: 'the chain is ahead of the registry (a crash before the registry write; recovery adopts it)' });
   }
-  return { ok: errors.length === 0, trusted: named !== null && errors.length === 0, errors, warnings, count: receipts.length, head: last ? { seq: last.seq, id: last.id } : null, ...(named === null ? { self_signed: true } : {}) };
+  return { ok: errors.length === 0, trusted: named !== null && errors.length === 0, errors, warnings, count: receipts.length, head: last ? { seq: last.seq, id: last.id } : null, pq: sawPq, ...(named === null ? { self_signed: true } : {}) };
 }
 
 /**

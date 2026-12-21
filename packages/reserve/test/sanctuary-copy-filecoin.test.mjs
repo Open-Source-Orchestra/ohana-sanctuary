@@ -236,7 +236,7 @@ describe('filecoin --bundle and the consent command', () => {
     const r = await c(['--capsule', x.a.dir, '--chain', 'calibration', '--out', join(x.d, 'c1.json')]);
     assert.equal(r.exit, 0, r.text); assert.match(r.text, /CIPHERTEXT copy of capsule/);
     const rec = JSON.parse(await readFile(join(x.d, 'c1.json'), 'utf8'));
-    assert.deepEqual(checkFilecoinConsent({ record: rec, ownerPub: x.a.ownerPub, agentRef: x.a.agent_ref, choice: 'ciphertext-copy', chain: 'calibration' }), { ok: true });
+    assert.equal(checkFilecoinConsent({ record: rec, ownerPub: x.a.ownerPub, agentRef: x.a.agent_ref, choice: 'ciphertext-copy', chain: 'calibration' }).ok, true);
     const rb = await c(['--bundle', join(x.d, 'b.tar'), '--chain', 'calibration', '--out', join(x.d, 'cb.json')]);
     assert.equal(rb.exit, 0, rb.text); assert.match(rb.text, /PUBLIC upload of 2 files .* to filecoin calibration/);
     const f = startFakeSynapse(); const p = providers(f);

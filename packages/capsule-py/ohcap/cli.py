@@ -28,7 +28,7 @@ from .fsio import open_regular, read_fd_limited
 from .prims import load_ed25519_private, load_x25519_private
 from .restore import restore_capsule
 from .verify import verify_capsule
-from .wraps import Passphrase, PassphraseRecipient, RawKey, RawRecipient, X25519Key, X25519Recipient
+from .wraps import HybridKey, Passphrase, PassphraseRecipient, RawKey, RawRecipient, X25519Key, X25519Recipient
 
 USAGE = """\
 ohcap — client-side encrypted, signed agent-memory capsules (ohana-capsule/0.1), independent Python implementation
@@ -38,10 +38,10 @@ ohcap — client-side encrypted, signed agent-memory capsules (ohana-capsule/0.1
                [--allow G]… [--deny G]… [--on-secret fail|exclude] [--seq N] [--previous ID] [--chunk-size N]
                [--growth-file F] [--probes-file F] [--json]
         recipient: passphrase:KID:FILE|-  ·  x25519:KID:<b64u public key>  ·  raw:KID:FILE
-  ohcap verify <dir> [--deep (--passphrase-file F|- | --key-file F | --x25519-key-file F) [--kid KID]]
+  ohcap verify <dir> [--deep (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID]]
                (--owner-pub B64U | --allow-untrusted) [--previous DIR] [--ref-key-file F] [--json]
   ohcap restore <dir> --dest DIR [--hydrate core|project|full] [--project NAME]
-               (--passphrase-file F|- | --key-file F | --x25519-key-file F) [--kid KID]
+               (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID]
                (--owner-pub B64U | --allow-untrusted) [--ref-key-file F] [--json]
 
 TRUST ANCHOR: verify and restore refuse a capsule (owner-untrusted, exit 1) unless you name the owner public key you expect (--owner-pub; it is
@@ -59,8 +59,8 @@ _SECRET_WORDS = frozenset(
 _VALUE_OPTS = {
     "create": {"src", "out", "slug", "name", "born", "lineage", "owner-key-file", "ref-key-file", "recipient", "allow", "deny",
                "on-secret", "seq", "previous", "chunk-size", "growth-file", "probes-file"},
-    "verify": {"passphrase-file", "key-file", "x25519-key-file", "kid", "owner-pub", "previous", "ref-key-file"},
-    "restore": {"dest", "hydrate", "project", "passphrase-file", "key-file", "x25519-key-file", "kid", "owner-pub", "ref-key-file"},
+    "verify": {"passphrase-file", "key-file", "x25519-key-file", "mlkem-key-file", "kid", "owner-pub", "previous", "ref-key-file"},
+    "restore": {"dest", "hydrate", "project", "passphrase-file", "key-file", "x25519-key-file", "mlkem-key-file", "kid", "owner-pub", "ref-key-file"},
 }
 _FLAG_OPTS = {"create": {"json"}, "verify": {"deep", "json", "allow-untrusted"}, "restore": {"json", "allow-untrusted"}}
 _MULTI = {"recipient", "allow", "deny"}
@@ -244,14 +244,17 @@ def _private_key_file(path: str, option: str, loader) -> Any:
 def _credential(opts: dict[str, Any]):
     given = [k for k in ("passphrase-file", "key-file", "x25519-key-file") if k in opts]
     if len(given) != 1:
-        raise Usage("exactly one of --passphrase-file, --key-file, --x25519-key-file is required")
+        raise Usage("exactly one of --passphrase-file, --key-file, --x25519-key-file is required (add --mlkem-key-file to the x25519 one for a hybrid, post-quantum wrap)")
     kid = opts.get("kid")
     k = given[0]
     if k == "passphrase-file":
         return Passphrase(_passphrase_from(opts[k], k), kid)
     if k == "key-file":
         return RawKey(_key_file(opts[k], k), kid)
-    return X25519Key(_private_key_file(opts[k], k, load_x25519_private), kid)
+    x = _private_key_file(opts[k], k, load_x25519_private)
+    if "mlkem-key-file" in opts:  # a 0.2 hybrid wrap opens with BOTH halves; the ML-KEM-768 half is the PKCS#8 file the reference wrote (0600)
+        return HybridKey(x, _read_secret_bytes(opts["mlkem-key-file"], "mlkem-key-file"), kid)
+    return X25519Key(x, kid)
 
 
 # ---------------------------------------------------------------------------------------------------------- commands

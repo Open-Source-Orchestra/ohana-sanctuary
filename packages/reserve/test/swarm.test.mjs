@@ -79,7 +79,7 @@ describe('the consent gate (ʻohana review 5 Dec 2026, consensus #1) — every c
     const good = signConsent({ agentRef: AGENT, artistChoice: 'public', ownerKeys: keys });
     assert.equal(good.consent, CONSENT_SPEC);
     const ok = (over = {}) => checkConsent({ record: good, ownerPub: keys.publicKey, agentRef: AGENT, artistChoice: 'public', ...over });
-    assert.deepEqual(ok(), { ok: true });
+    assert.equal(ok().ok, true);
     assert.equal(ok({ artistChoice: 'private' }).reason, 'artist_choice_not_public');
     assert.equal(ok({ artistChoice: 'Public' }).reason, 'artist_choice_not_public');
     assert.equal(ok({ artistChoice: undefined }).reason, 'artist_choice_not_public');

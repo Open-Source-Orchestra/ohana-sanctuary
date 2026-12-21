@@ -21,7 +21,7 @@
 import { ReserveError } from '../util.mjs';
 import { asBytes, validateStoragePath, validateStoragePrefix } from './path.mjs';
 import { cidOfBytes } from '../cid.mjs';
-import { signDetached, verifyDetached } from '../../../capsule-core/src/index.mjs';
+import { consentSignerFields, signConsentBytes, checkConsentSignature } from '../consent-sig.mjs';
 
 export const CONSENT_SPEC = 'ohana-swarm-consent/0.1';
 export const CONSENT_SCOPE = 'swarm-public-copy';
@@ -39,14 +39,16 @@ export function consentCanonical(record) {
 
 /** The owner signs consent for ONE agent's public copy (in the owner's process — the only place the owner key lives). */
 export function signConsent({ agentRef, artistChoice, ownerKeys, now = () => new Date().toISOString() }) {
-  if (!ownerKeys || !ownerKeys.secretKey || typeof ownerKeys.publicKey !== 'string') throw new ReserveError('bad_keys', 'signConsent needs the owner key bundle');
-  const record = { consent: CONSENT_SPEC, scope: CONSENT_SCOPE, agent_ref: String(agentRef), artist_choice: String(artistChoice), owner_pub: ownerKeys.publicKey, ts: now() };
-  return { ...record, sig: signDetached(ownerKeys.secretKey, Buffer.from(consentCanonical(record), 'utf8')) };
+  if (!ownerKeys || typeof ownerKeys.publicKey !== 'string') throw new ReserveError('bad_keys', 'signConsent needs the owner key bundle');
+  const { secretKey, fields } = consentSignerFields(ownerKeys); // owner_pub (+ sig_alg, owner_keys for a hybrid, post-quantum owner)
+  const record = { consent: CONSENT_SPEC, scope: CONSENT_SCOPE, agent_ref: String(agentRef), artist_choice: String(artistChoice), ...fields, ts: now() };
+  return { ...record, sig: signConsentBytes(secretKey, consentCanonical(record)) };
 }
 
 /**
- * The gate. → { ok: true } or { ok: false, reason } — never throws. Every refusal names ONE reason a human can act on; no refusal leaks the record.
- * ownerPub is the Reserve's trusted owner public key (b64u) — the record's own `owner_pub` is data until it matches it.
+ * The gate. → { ok: true, sig_alg, legacy } or { ok: false, reason } — never throws. Every refusal names ONE reason a human can act on; no refusal leaks the record.
+ * ownerPub is the Reserve's trusted owner public key (b64u; the owner_id of a hybrid owner) — the record's own `owner_pub` is data until it matches it.
+ * A classical (Ed25519-only) record is accepted as `legacy: true` — the caller sees it; a hybrid record needs BOTH signature halves (law L26).
  */
 export function checkConsent({ record, ownerPub, agentRef, artistChoice }) {
   if (artistChoice !== 'public') return { ok: false, reason: 'artist_choice_not_public' };
@@ -56,8 +58,9 @@ export function checkConsent({ record, ownerPub, agentRef, artistChoice }) {
   if (record.agent_ref !== agentRef) return { ok: false, reason: 'consent_for_another_agent' };
   if (record.artist_choice !== 'public') return { ok: false, reason: 'consent_not_public' };
   if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };
-  if (typeof record.sig !== 'string' || !verifyDetached(ownerPub, Buffer.from(consentCanonical(record), 'utf8'), record.sig)) return { ok: false, reason: 'consent_signature_invalid' };
-  return { ok: true };
+  const s = checkConsentSignature(record, consentCanonical(record));
+  if (!s.ok) return { ok: false, reason: s.reason };
+  return { ok: true, sig_alg: s.sig_alg, legacy: s.legacy };
 }
 
 /**

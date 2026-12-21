@@ -12,6 +12,8 @@ import { asU8, utf8, concat, be64, isWellFormed } from './bytes.mjs';
 import { scrypt } from './scrypt.mjs';
 
 export const SPEC = 'ohana-capsule/0.1';
+export const SPEC_02 = 'ohana-capsule/0.2'; // post-quantum ready: hybrid wraps + hybrid signatures (spec/capsule-0.2.md); the data layer below is the same
+export const SPECS = Object.freeze([SPEC, SPEC_02]);
 export const SUITE = 'oc1';
 export const SCRYPT = Object.freeze({ N: 32768, r: 8, p: 1, dkLen: 32, saltLen: 16 });
 export const NONCE_LEN = 12;
@@ -88,7 +90,8 @@ export async function aeadOpen(key, nonce, aad, sealed) {
 
 // ── derived keys, nonces and AADs (spec §5, §6) ──
 
-export const capsuleAad = (saltBytes, ownerPubBytes, seq) => sha256(utf8(SPEC), saltBytes, ownerPubBytes, be64(seq));
+/** capsule_aad = SHA256(spec ‖ salt ‖ owner_bytes ‖ be64(seq)) — the header's own spec string; owner_pub (0.1) or owner_id (0.2). */
+export const capsuleAad = (saltBytes, ownerPubBytes, seq, spec = SPEC) => sha256(utf8(spec), saltBytes, ownerPubBytes, be64(seq));
 export const chunkKey = (cdk, i) => hkdf(cdk, `${SPEC}/chunk/${i}`, 32);
 export const chunkNonce = (i) => concat(new Uint8Array(4), be64(i));
 export const chunkAad = (capAad, i, total) => concat(capAad, be64(i), be64(total));

@@ -3,6 +3,8 @@
 //
 // Primitives of suite `oc1` (spec §1). Everything goes through named imports from node:crypto so the
 // guard tests can observe every AEAD call / every random draw (module.syncBuiltinESMExports).
+// The DATA LAYER is the same in 0.1 and 0.2 (AES-256-GCM, HKDF-SHA256, scrypt; the chunk/manifest HKDF labels keep the 0.1 text);
+// what a 0.2 header changes is its own spec string in `capsule_aad` and in the signature prefix (spec/capsule-0.2.md §5).
 import {
   createHash, createHmac, createCipheriv, createDecipheriv, hkdfSync, randomBytes, scrypt as nodeScrypt,
 } from 'node:crypto';
@@ -10,6 +12,8 @@ import { CapsuleError } from './errors.mjs';
 import { be64, asBuffer } from './bytes.mjs';
 
 export const SPEC = 'ohana-capsule/0.1';
+export const SPEC_02 = 'ohana-capsule/0.2';
+export const SPECS = Object.freeze([SPEC, SPEC_02]);
 export const SUITE = 'oc1';
 export const SCRYPT = Object.freeze({ N: 32768, r: 8, p: 1, dkLen: 32, saltLen: 16 });
 const ZERO32 = Buffer.alloc(32);
@@ -57,8 +61,12 @@ export function aeadOpen(key, nonce, aad, sealed) {
 
 // ── derived keys, nonces and AADs (spec §5, §6) ──
 
-export const capsuleAad = (saltBytes, ownerPubBytes, seq) =>
-  sha256(ascii(SPEC), saltBytes, ownerPubBytes, be64(seq));
+/**
+ * capsule_aad = SHA256(spec ‖ salt ‖ owner_bytes ‖ be64(seq)). `owner_bytes` is the 32-byte owner_pub of a 0.1 header, or the 32-byte
+ * owner_id (SHA256 of the owner bundle) of a 0.2 header; `spec` is the header's own spec string (default 0.1).
+ */
+export const capsuleAad = (saltBytes, ownerBytes, seq, spec = SPEC) =>
+  sha256(ascii(spec), saltBytes, ownerBytes, be64(seq));
 
 export const chunkKey = (cdk, i) => hkdf(cdk, `${SPEC}/chunk/${i}`, 32);
 export const chunkNonce = (i) => Buffer.concat([Buffer.alloc(4), be64(i)]);

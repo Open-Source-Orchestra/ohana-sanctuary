@@ -10,30 +10,34 @@ import { join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { CapsuleError } from './errors.mjs';
 import { b64u } from './bytes.mjs';
-import { generateOwnerKeys, generateX25519, loadOwnerSecretKey, loadX25519SecretKey } from './keys.mjs';
+import { generateOwnerKeys, generateX25519, generateHybridRecipient, loadOwnerSecretKey, loadHybridOwnerKey, loadX25519SecretKey, loadHybridRecipientKey, recipientBundleOf } from './keys.mjs';
+import { HYBRID_WRAP_TYPE } from './pq.mjs';
 import { createCapsule } from './create.mjs';
 import { verifyCapsule } from './verify.mjs';
 import { restoreCapsule } from './restore.mjs';
 import { planSource, DEFAULT_ALLOW, readRegularFile } from './plan.mjs';
 import { scanForSecrets } from './scan.mjs';
 
-const USAGE = `capsule — client-side encrypted, signed agent-memory capsules (ohana-capsule/0.1)
+const USAGE = `capsule — client-side encrypted, signed agent-memory capsules (ohana-capsule/0.1 · /0.2 post-quantum ready)
 
-  capsule keygen <outDir>                       write owner/recovery/ref keys (mode 0600) and print the PUBLIC keys
+  capsule keygen <outDir> [--pq]                write owner/recovery/ref keys (mode 0600) and print the PUBLIC keys
+                                                --pq: the hybrid bundles (Ed25519 + ML-DSA-65 owner · X25519 + ML-KEM-768 recovery) → 0.2 capsules
   capsule scan <dir> [--all] [--allow G]… [--deny G]… [--json]
   capsule create --src DIR --out DIR --slug S --name N --born YYYY-MM-DD [--lineage a,b,c]
-                 --owner-key-file F --ref-key-file F --recipient KIND:KID:VALUE …
+                 --owner-key-file F [--owner-mldsa-key-file F] --ref-key-file F --recipient KIND:KID:VALUE …
                  [--allow G]… [--deny G]… [--on-secret fail|exclude] [--seq N] [--previous ID] [--chunk-size N]
                  [--growth-file F] [--probes-file F] [--json]
-        recipient: passphrase:KID:FILE|-  ·  x25519:KID:<b64u public key>  ·  raw:KID:FILE
-  capsule verify <dir> [--deep (--passphrase-file F|- | --key-file F | --x25519-key-file F) [--kid KID]]
+        recipient: passphrase:KID:FILE|-  ·  x25519:KID:<b64u public key>  ·  raw:KID:FILE  ·  hybrid:KID:FILE (the public recovery.pub JSON of keygen --pq)
+  capsule verify <dir> [--deep (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID]]
                  (--owner-pub B64U | --allow-untrusted) [--previous DIR] [--json]
   capsule restore <dir> --dest DIR [--hydrate core|project|full] [--project NAME]
-                 (--passphrase-file F|- | --key-file F | --x25519-key-file F) [--kid KID] (--owner-pub B64U | --allow-untrusted) [--json]
+                 (--passphrase-file F|- | --key-file F | --x25519-key-file F [--mlkem-key-file F]) [--kid KID] (--owner-pub B64U | --allow-untrusted) [--json]
 
 TRUST ANCHOR: verify and restore refuse a capsule (owner-untrusted, exit 1) unless you name the owner public key you expect (--owner-pub; it is
-public — \`capsule keygen\` prints it) or accept the risk with --allow-untrusted. Anyone who knows your public recovery key can build a capsule
-addressed to you; only the owner key tells yours from theirs.
+public — \`capsule keygen\` prints it: the Ed25519 key, or the owner_id of a --pq bundle) or accept the risk with --allow-untrusted. Anyone who
+knows your public recovery key can build a capsule addressed to you; only the owner key tells yours from theirs.
+POST-QUANTUM (0.2): a --pq owner seals hybrid wraps and hybrid signatures (both halves must verify). Opening a hybrid wrap needs BOTH
+--x25519-key-file and --mlkem-key-file. Words: "post-quantum ready — hybrid classical + NIST FIPS 203/204" (docs/PQ.md), nothing more.
 
 Secrets are read ONLY from files (mode 0600) or stdin ("-"). Options such as --passphrase=… or --key=… are refused (exit 3).
 Losing every key loses the capsule: it is client-side encrypted and we cannot read or recover it.
@@ -48,15 +52,15 @@ class Refusal extends Error {}
 class Usage extends Error {}
 
 const COMMANDS = {
-  keygen: { flags: ['force', 'json'], values: [], multi: [], positionals: 1 },
+  keygen: { flags: ['force', 'json', 'pq'], values: [], multi: [], positionals: 1 },
   scan: { flags: ['all', 'json'], values: [], multi: ['allow', 'deny'], positionals: 1 },
   create: {
     flags: ['json'],
-    values: ['src', 'out', 'slug', 'name', 'born', 'lineage', 'owner-key-file', 'ref-key-file', 'on-secret', 'seq', 'previous', 'chunk-size', 'growth-file', 'probes-file'],
+    values: ['src', 'out', 'slug', 'name', 'born', 'lineage', 'owner-key-file', 'owner-mldsa-key-file', 'ref-key-file', 'on-secret', 'seq', 'previous', 'chunk-size', 'growth-file', 'probes-file'],
     multi: ['recipient', 'allow', 'deny'], positionals: 0,
   },
-  verify: { flags: ['deep', 'json', 'allow-untrusted'], values: ['passphrase-file', 'key-file', 'x25519-key-file', 'kid', 'owner-pub', 'previous'], multi: [], positionals: 1 },
-  restore: { flags: ['json', 'allow-untrusted'], values: ['dest', 'hydrate', 'project', 'passphrase-file', 'key-file', 'x25519-key-file', 'kid', 'owner-pub'], multi: [], positionals: 1 },
+  verify: { flags: ['deep', 'json', 'allow-untrusted'], values: ['passphrase-file', 'key-file', 'x25519-key-file', 'mlkem-key-file', 'kid', 'owner-pub', 'previous'], multi: [], positionals: 1 },
+  restore: { flags: ['json', 'allow-untrusted'], values: ['dest', 'hydrate', 'project', 'passphrase-file', 'key-file', 'x25519-key-file', 'mlkem-key-file', 'kid', 'owner-pub'], multi: [], positionals: 1 },
 };
 
 const printable = (s) => String(s).replace(/[\u0000-\u001f\u007f-\u009f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
@@ -164,11 +168,16 @@ function parseRawKey(buf, what) {
 
 async function loadCredential(values, I) {
   const given = ['passphrase-file', 'key-file', 'x25519-key-file'].filter((k) => values[k] !== undefined);
-  if (given.length !== 1) throw new Usage('give exactly one of --passphrase-file, --key-file, --x25519-key-file');
+  if (given.length !== 1) throw new Usage('give exactly one of --passphrase-file, --key-file, --x25519-key-file (plus --mlkem-key-file for a hybrid wrap)');
+  if (values['mlkem-key-file'] !== undefined && given[0] !== 'x25519-key-file') throw new Usage('--mlkem-key-file goes with --x25519-key-file: a hybrid wrap opens with BOTH halves');
   const kid = values.kid;
   if (given[0] === 'passphrase-file') return { type: 'passphrase', kid, passphrase: passphraseText(await readSecret(values['passphrase-file'], I, '--passphrase-file'), '--passphrase-file') };
   if (given[0] === 'key-file') return { type: 'raw', kid, key: parseRawKey(await readSecret(values['key-file'], I, '--key-file'), 'the raw key') };
-  return { type: 'x25519', kid, secretKey: loadX25519SecretKey(await readSecret(values['x25519-key-file'], I, '--x25519-key-file')) };
+  const x25519 = await readSecret(values['x25519-key-file'], I, '--x25519-key-file');
+  if (values['mlkem-key-file'] !== undefined) {
+    return { type: HYBRID_WRAP_TYPE, kid, secretKey: loadHybridRecipientKey({ x25519, mlkem768: await readSecret(values['mlkem-key-file'], I, '--mlkem-key-file') }) };
+  }
+  return { type: 'x25519', kid, secretKey: loadX25519SecretKey(x25519) };
 }
 
 async function readJsonFile(path, what) {
@@ -198,9 +207,21 @@ function emit(I, opts, human, json) {
 async function cmdKeygen(opts, I) {
   const dir = resolve(opts.positionals[0]);
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  const owner = generateOwnerKeys();
-  const rec = generateX25519();
-  const files = [
+  const pq = opts.flags.pq === true;
+  const owner = generateOwnerKeys({ pq });
+  const rec = pq ? generateHybridRecipient() : generateX25519();
+  // --pq: owner.key / recovery.key hold the classical halves (the same files as before), the post-quantum halves sit beside them (PKCS#8 PEM,
+  // seed ‖ expanded key as OpenSSL 3.5 writes it); owner.pub is the owner_id and owner-bundle.json / recovery.pub the public bundles
+  const files = pq ? [
+    ['owner.key', owner.secretKey.ed25519.export({ type: 'pkcs8', format: 'pem' })],
+    ['owner-mldsa65.key', owner.secretKey.mldsa65.export({ type: 'pkcs8', format: 'pem' })],
+    ['owner.pub', `${owner.publicKey}\n`],
+    ['owner-bundle.json', `${JSON.stringify({ alg: owner.alg, owner_id: owner.publicKey, ...owner.keys }, null, 2)}\n`],
+    ['recovery.key', rec.secretKey.x25519.export({ type: 'pkcs8', format: 'pem' })],
+    ['recovery-mlkem768.key', rec.secretKey.mlkem768.export({ type: 'pkcs8', format: 'pem' })],
+    ['recovery.pub', `${JSON.stringify({ type: rec.type, kid: rec.kid, ...rec.keys }, null, 2)}\n`],
+    ['ref.key', `${b64u.encode(randomBytes(32))}\n`],
+  ] : [
     ['owner.key', owner.secretKey.export({ type: 'pkcs8', format: 'pem' })],
     ['owner.pub', `${owner.publicKey}\n`],
     ['recovery.key', rec.secretKey.export({ type: 'pkcs8', format: 'pem' })],
@@ -240,13 +261,19 @@ async function cmdKeygen(opts, I) {
       throw e;
     }
   }
-  emit(I, opts, [
+  emit(I, opts, pq ? [
+    `keys written to ${printable(dir)} (secret files mode 0600) — post-quantum ready: hybrid classical + NIST FIPS 203/204`,
+    `owner id (anchor):      ${owner.publicKey}   (sha-256 of the owner bundle: owner-bundle.json)`,
+    `recovery kid:           ${rec.kid}   (public bundle: recovery.pub — the --recipient hybrid:KID:FILE)`,
+    'Keep owner.key, owner-mldsa65.key, recovery.key, recovery-mlkem768.key and ref.key safe and backed up in more than one place.',
+    'Lose every key and the capsule is gone: it is client-side encrypted and we cannot read or recover it.',
+  ] : [
     `keys written to ${printable(dir)} (secret files mode 0600)`,
     `owner public key:    ${owner.publicKey}`,
     `recovery public key: ${rec.publicKey}`,
     'Keep owner.key, recovery.key and ref.key safe and backed up in more than one place.',
     'Lose every key and the capsule is gone: it is client-side encrypted and we cannot read or recover it.',
-  ], { dir, owner_pub: owner.publicKey, recovery_pub: rec.publicKey });
+  ], pq ? { dir, pq: true, sig_alg: owner.alg, owner_id: owner.publicKey, owner_keys: owner.keys, recovery_kid: rec.kid, recovery_keys: rec.keys } : { dir, owner_pub: owner.publicKey, recovery_pub: rec.publicKey });
   return 0;
 }
 
@@ -288,16 +315,25 @@ async function cmdCreate(opts, I) {
   for (const need of ['src', 'out', 'slug', 'name', 'born', 'owner-key-file', 'ref-key-file']) if (v[need] === undefined) throw new Usage(`--${need} is required`);
   const specs = opts.multi.recipient ?? [];
   if (specs.length === 0) throw new Usage('at least one --recipient is required');
-  const ownerKey = loadOwnerSecretKey(await readSecret(v['owner-key-file'], I, '--owner-key-file'));
+  const ownerEd = await readSecret(v['owner-key-file'], I, '--owner-key-file');
+  const ownerKey = v['owner-mldsa-key-file'] !== undefined
+    ? loadHybridOwnerKey({ ed25519: ownerEd, mldsa65: await readSecret(v['owner-mldsa-key-file'], I, '--owner-mldsa-key-file') })
+    : loadOwnerSecretKey(ownerEd);
   const refKey = parseRawKey(await readSecret(v['ref-key-file'], I, '--ref-key-file'), 'the ref key');
   const recipients = [];
   for (const spec of specs) {
-    const m = /^(passphrase|x25519|raw):([^:]+):(.+)$/.exec(spec);
-    if (!m) throw new Usage('--recipient must look like KIND:KID:VALUE with KIND = passphrase | x25519 | raw');
+    const m = /^(passphrase|x25519|raw|hybrid):([^:]+):(.+)$/.exec(spec);
+    if (!m) throw new Usage('--recipient must look like KIND:KID:VALUE with KIND = passphrase | x25519 | raw | hybrid');
     const [, type, kid, value] = m;
     if (type === 'passphrase') recipients.push({ type, kid, passphrase: passphraseText(await readSecret(value, I, `--recipient ${type}:${kid}`), `--recipient ${type}:${kid}`) });
     else if (type === 'raw') recipients.push({ type, kid, key: parseRawKey(await readSecret(value, I, `--recipient ${type}:${kid}`), 'the raw key') });
-    else recipients.push({ type, kid, publicKey: value });
+    else if (type === 'hybrid') {
+      // the PUBLIC bundle file keygen --pq wrote as recovery.pub: { x25519_pub, mlkem768_pub } (extra fields such as type/kid are ignored)
+      const j = await readJsonFile(value, `--recipient hybrid:${kid}`);
+      let keys;
+      try { keys = recipientBundleOf({ x25519_pub: j?.x25519_pub, mlkem768_pub: j?.mlkem768_pub }); } catch (e) { throw new Usage(`--recipient hybrid:${kid}: ${e.message}`); }
+      recipients.push({ type: HYBRID_WRAP_TYPE, kid, ...keys });
+    } else recipients.push({ type, kid, publicKey: value });
   }
   const policy = { allow: opts.multi.allow ?? [...DEFAULT_ALLOW], deny: opts.multi.deny ?? [] };
   let result;

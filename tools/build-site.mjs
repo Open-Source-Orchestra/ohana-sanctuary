@@ -116,6 +116,8 @@ export function previewSubstitution(text) {
 const DOCS = [
   { src: 'docs/BLUEPRINT.md', dest: 'blueprint/index.html', title: 'The blueprint', kind: 'blueprint' },
   { src: 'spec/capsule-0.1.md', dest: 'spec/capsule-0.1/index.html', title: 'ohana-capsule/0.1 — the Memory Capsule', kind: 'spec' },
+  { src: 'spec/capsule-0.2.md', dest: 'spec/capsule-0.2/index.html', title: 'ohana-capsule/0.2 — post-quantum ready', kind: 'spec' },
+  { src: 'docs/PQ.md', dest: 'spec/pq/index.html', title: 'Post-quantum ready, honestly', kind: 'spec' },
   { src: 'spec/reserve-0.1.md', dest: 'spec/reserve-0.1/index.html', title: 'ohana-reserve/0.1 — the Reserve', kind: 'spec' },
   { src: 'spec/thirds-0.1.md', dest: 'spec/thirds-0.1/index.html', title: 'ohana-thirds/0.1 — memory in thirds', kind: 'spec' },
   { src: 'spec/bell-0.1.md', dest: 'spec/bell-0.1/index.html', title: 'ohana-bell/0.1 — the Bell', kind: 'spec' },
@@ -264,6 +266,8 @@ async function collect(targetDir, origin, { base = '/', indexable = false, landi
   out.copy('data/vectors/capsule-v1.json', join(REPO, 'spec/vectors/capsule-v1.json'));
   out.copy('data/vectors/secrets.json', join(REPO, 'spec/vectors/secrets.json'));
   out.copy('data/vectors/thirds-v1.json', join(REPO, 'spec/vectors/thirds-v1.json'));   // the verdict vectors, replayed in the page by the real verdictOf
+  out.copy('data/vectors/capsule-0.2/kat-capsule.json', join(REPO, 'spec/vectors/capsule-0.2/kat-capsule.json'));     // the post-quantum known-answer vectors (0.2), run in-page where WebCrypto has ML-KEM/ML-DSA
+  out.copy('data/vectors/capsule-0.2/kat-signature.json', join(REPO, 'spec/vectors/capsule-0.2/kat-signature.json'));
 
   // 5 · template previews (theater, radio) — the templates' own files; the page hands each one to its frame as a document (srcdoc), because the
   //     dashboard host refuses to let a page be framed by its address (frame-ancestors, even by its own site). A document handed over that way has no

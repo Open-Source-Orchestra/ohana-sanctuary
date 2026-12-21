@@ -188,11 +188,12 @@ test('platform: this runtime has every WebCrypto primitive capsule-web needs (kn
 
 // ═════════════════════ 1 · byte-exact vectors: one test per row ═════════════════════
 
-const ROWS = await runConformance({ vectors: VECTORS, secrets: SECRETS });
+const PQ = { capsule: JSON.parse(readFileSync(join(VEC_DIR, 'capsule-0.2/kat-capsule.json'), 'utf8')), signature: JSON.parse(readFileSync(join(VEC_DIR, 'capsule-0.2/kat-signature.json'), 'utf8')) };
+const ROWS = await runConformance({ vectors: VECTORS, secrets: SECRETS, pq: PQ }); // the 0.2 (post-quantum) rows run here too: Node's WebCrypto has ML-KEM-768 / ML-DSA-65
 test('vectors: the conformance runner produced its rows (vector capsule + 74 secrets-corpus cases)', () => {
   assert.ok(ROWS.length >= 150, `only ${ROWS.length} rows`);
   assert.ok(ROWS.filter((r) => r.name.startsWith('secrets: ')).length >= 74);
-  for (const group of ['rng', 'keys', 'create', 'intermediates', 'verify', 'restore', 'selective', 'trust', 'stranger', 'negative', 'hostile', 'secrets']) {
+  for (const group of ['rng', 'keys', 'create', 'intermediates', 'verify', 'restore', 'selective', 'trust', 'stranger', 'negative', 'hostile', 'secrets', '0.2 · platform', '0.2 · verify', '0.2 · restore', '0.2 · negative', '0.2 · signature KAT']) {
     assert.ok(ROWS.some((r) => r.name.startsWith(`${group}: `)), `no rows for ${group}`);
   }
   assert.equal(new Set(ROWS.map((r) => r.name)).size, ROWS.length, 'row names are unique');
@@ -1998,7 +1999,7 @@ async function mutantDir(file, edits) {
 const mutantOf = async (file, edits) => import(pathToFileURL(join(await mutantDir(file, edits), 'capsule-web.mjs')).href);
 
 const MUTATIONS = [
-  ['skip the signature check', 'invariant signatureRequired', 'cw/header.mjs', [['  return verifyDetached(header.owner_pub, sigMessage(header), sigText);', '  return true;']]],
+  ['skip the signature check', 'invariant signatureRequired', 'cw/header.mjs', [['  return verifyDetachedDetail(isPqHeader(header) ? ownerBundleOf(header.owner) : header.owner_pub, sigMessage(header), sigText);', '  return { ok: true, alg: sigAlgOf(header), ed25519: true, mldsa65: true };']]],
   ['drop the chunk AAD (no binding to capsule, index or chunk count)', 'genuineCapsulesOpen', 'cw/crypto.mjs', [['export const chunkAad = (capAad, i, total) => concat(capAad, be64(i), be64(total));', 'export const chunkAad = (capAad, i, total) => new Uint8Array(0);']]],
   ['drop the manifest AAD', 'genuineCapsulesOpen', 'cw/crypto.mjs', [["export const manifestAad = (capAad) => concat(capAad, utf8('manifest'));", 'export const manifestAad = (capAad) => new Uint8Array(0);']]],
   ['use one fixed chunk nonce', 'genuineCapsulesOpen', 'cw/crypto.mjs', [['export const chunkNonce = (i) => concat(new Uint8Array(4), be64(i));', 'export const chunkNonce = (i) => new Uint8Array(12);']]],
@@ -2039,7 +2040,7 @@ for (const [label, invariant, file, edits] of MUTATIONS) {
 }
 
 test('mutation harness: an identity edit is not "caught" (the harness does not manufacture failures), and an unknown anchor is itself an error', async () => {
-  const same = await mutantOf('cw/header.mjs', [['  return verifyDetached(header.owner_pub, sigMessage(header), sigText);', '  return verifyDetached(header.owner_pub, sigMessage(header), sigText);']]);
+  const same = await mutantOf('cw/header.mjs', [['  return verifyDetachedDetail(isPqHeader(header) ? ownerBundleOf(header.owner) : header.owner_pub, sigMessage(header), sigText);', '  return verifyDetachedDetail(isPqHeader(header) ? ownerBundleOf(header.owner) : header.owner_pub, sigMessage(header), sigText);']]);
   await INVARIANTS.signatureRequired(same);
   await INVARIANTS.genuineCapsulesOpen(same);
   await assert.rejects(() => mutantOf('cw/header.mjs', [['this text is not in the file', 'x']]), assert.AssertionError);

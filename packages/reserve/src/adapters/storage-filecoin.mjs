@@ -37,7 +37,7 @@ import { ReserveError } from '../util.mjs';
 import { asBytes, validateStoragePath, validateStoragePrefix } from './path.mjs';
 import { cidOfBytes, cidFromSha256Hex } from '../cid.mjs';
 import { parsePieceCidV2, pieceCidOf } from '../piece-cid.mjs';
-import { signDetached, verifyDetached } from '../../../capsule-core/src/index.mjs';
+import { consentSignerFields, signConsentBytes, checkConsentSignature } from '../consent-sig.mjs';
 
 export const FILECOIN_CONSENT_SPEC = 'ohana-filecoin-consent/0.1';
 export const FILECOIN_CONSENT_SCOPE = 'filecoin-network-copy';
@@ -60,9 +60,10 @@ export function filecoinConsentCanonical(record) {
 
 /** The owner signs consent for ONE agent's ciphertext copy on ONE Filecoin chain (in the owner's process — the only place the owner key lives). */
 export function signFilecoinConsent({ agentRef, chain = 'calibration', choice = COPY_CHOICE, ownerKeys, now = () => new Date().toISOString() }) {
-  if (!ownerKeys || !ownerKeys.secretKey || typeof ownerKeys.publicKey !== 'string') throw new ReserveError('bad_keys', 'signFilecoinConsent needs the owner key bundle');
-  const record = { consent: FILECOIN_CONSENT_SPEC, scope: FILECOIN_CONSENT_SCOPE, network: 'filecoin', chain: String(chain), agent_ref: String(agentRef), choice: String(choice), owner_pub: ownerKeys.publicKey, ts: now() };
-  return { ...record, sig: signDetached(ownerKeys.secretKey, Buffer.from(filecoinConsentCanonical(record), 'utf8')) };
+  if (!ownerKeys || typeof ownerKeys.publicKey !== 'string') throw new ReserveError('bad_keys', 'signFilecoinConsent needs the owner key bundle');
+  const { secretKey, fields } = consentSignerFields(ownerKeys); // owner_pub (+ sig_alg, owner_keys for a hybrid, post-quantum owner)
+  const record = { consent: FILECOIN_CONSENT_SPEC, scope: FILECOIN_CONSENT_SCOPE, network: 'filecoin', chain: String(chain), agent_ref: String(agentRef), choice: String(choice), ...fields, ts: now() };
+  return { ...record, sig: signConsentBytes(secretKey, filecoinConsentCanonical(record)) };
 }
 
 /**
@@ -79,10 +80,10 @@ export function checkFilecoinConsent({ record, ownerPub, agentRef, choice, chain
   if (record.agent_ref !== agentRef) return { ok: false, reason: 'consent_for_another_agent' };
   if (record.choice !== COPY_CHOICE) return { ok: false, reason: 'consent_not_ciphertext_copy' };
   if (record.owner_pub !== ownerPub) return { ok: false, reason: 'consent_not_by_owner' };
-  let good = false;
-  try { good = typeof record.sig === 'string' && verifyDetached(ownerPub, Buffer.from(filecoinConsentCanonical(record), 'utf8'), record.sig) === true; } catch { good = false; }
-  if (!good) return { ok: false, reason: 'consent_signature_invalid' };
-  return { ok: true };
+  // a classical (Ed25519-only) record is accepted as `legacy: true` so the caller sees it; a hybrid record needs BOTH halves (law L26)
+  const s = checkConsentSignature(record, filecoinConsentCanonical(record));
+  if (!s.ok) return { ok: false, reason: s.reason };
+  return { ok: true, sig_alg: s.sig_alg, legacy: s.legacy };
 }
 
 /** The double lock (the hcs-anchor idea): calibration always; mainnet only with allowMainnet === true AND env.OHANA_MAINNET === '1'. Throws, never returns false. */

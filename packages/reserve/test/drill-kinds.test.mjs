@@ -94,7 +94,7 @@ describe('ciphertext drill — no key needed', () => {
     assert.equal(r.drill.runway_days, null, 'these adapters report no runway, and we say nothing rather than guess');
     assert.deepEqual(calls.filter((c) => c[0] === 'restore'), [], 'nothing was decrypted or restored');
     assert.deepEqual(calls.filter((c) => c[1] === true), [], 'no deep (key-using) verification either');
-    assert.deepEqual(verifyReceipt(r, { ownerPub: w.bundle.owner.publicKey }), { ok: true, trusted: true, errors: [] });
+    assert.deepEqual(verifyReceipt(r, { ownerPub: w.bundle.owner.publicKey }), { ok: true, trusted: true, sig_alg: r.spec === 'ohana-receipt/0.2' ? 'hybrid-ed25519-mldsa65' : 'ed25519', errors: [] });
     assert.equal(keyless.get('aria').last_restore_verified_at, verified, 'a ciphertext drill never touches last_restore_verified_at');
     // and everything that needs the key refuses clearly
     await assert.rejects(() => keyless.drill('aria'), { code: 'no_decryption_key' });

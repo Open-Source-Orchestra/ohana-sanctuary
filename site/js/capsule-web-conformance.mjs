@@ -162,7 +162,7 @@ function mutate(files, n) {
  * @param {{vectors:object, secrets?:object, log?:(line:string)=>void}} o
  * @returns {Promise<{name:string, ok:boolean, detail:string}[]>}
  */
-export async function runConformance({ vectors, secrets, log } = {}) {
+export async function runConformance({ vectors, secrets, pq, log } = {}) {
   const rows = [];
   const say = typeof log === 'function' ? log : () => {};
   const row = async (name, fn) => {
@@ -195,7 +195,93 @@ export async function runConformance({ vectors, secrets, log } = {}) {
   } else {
     await runSecretRows(secrets, row);
   }
+  // ohana-capsule/0.2 — the post-quantum known-answer vectors (OPTIONAL document: a page that does not pass them gets no 0.2 rows, never a silent pass of anything)
+  if (pq && typeof pq === 'object' && pq.capsule && pq.signature) await runPqRows(pq, row);
   return rows;
+}
+
+/**
+ * The 0.2 rows: honest about the platform before anything else. Where this WebCrypto has ML-DSA-65 and ML-KEM-768 the KAT capsule is verified (both halves), unwrapped (both secrets) and
+ * restored, and every committed mutation is refused; where it lacks them, the rows prove the REFUSAL (`pq-unsupported`, never a classical-only pass) — and say so.
+ */
+async function runPqRows(P, row) {
+  const K = P.capsule; const S = P.signature;
+  const sup = await cw.pqSupport();
+  await row(`0.2 · platform: WebCrypto ML-DSA-65 ${sup.mldsa65 ? 'available' : 'MISSING'}, ML-KEM-768 ${sup.mlkem768 ? 'available' : 'MISSING'} — ${sup.ok ? 'the post-quantum rows run here' : 'this browser cannot judge a post-quantum capsule: the twin refuses it (pq-unsupported), it never passes it by its Ed25519 half'}`, async () => `${sup.ok ? 'post-quantum ready — hybrid classical + NIST FIPS 203/204' : 'honest refusal below'}`);
+  const files = filesMapOf(K.capsule_files);
+  const anchor = K.keys.owner_id;
+  await row('0.2 · header: the KAT header is read (sig_alg hybrid-ed25519-mldsa65, owner bundle, owner_id = sha256 of the bundle, a hybrid wrap beside a passphrase wrap)', async () => {
+    const h = JSON.parse(fromUtf8(files.get('capsule.json')));
+    same(h.spec, 'ohana-capsule/0.2', 'spec'); same(h.sig_alg, 'hybrid-ed25519-mldsa65', 'sig_alg');
+    same(await cw.ownerIdOf(h.owner), h.owner_id, 'owner_id'); same(h.owner_id, anchor, 'the KAT owner_id');
+    sameJson(h.wrapped_keys.map((w) => w.type), K.expected.wrap_types, 'wrap types');
+  });
+  if (!sup.ok) {
+    await row('0.2 · refusal: verify says pq-unsupported (and is not ok, not trusted)', async () => {
+      const v = await cw.verifyCapsule({ files, expectedOwnerPub: anchor });
+      if (v.ok || v.trusted) throw new Error('a post-quantum capsule passed on a platform without ML-DSA-65');
+      if (!v.errors.some((e) => e.class === 'pq-unsupported')) throw new Error(`expected pq-unsupported, got ${sortedCls(v.errors).join(', ')}`);
+    });
+    await row('0.2 · refusal: restore with the hybrid key says pq-unsupported and writes nothing', async () => {
+      const r = await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret: hex.decode(K.keys.recipient_x25519_secret_hex), mlkemSeed: hex.decode(K.keys.recipient_mlkem768_seed_hex), mlkemPub: K.keys.recipient.mlkem768_pub }, expectedOwnerPub: anchor, hydrate: 'full' });
+      if (r.ok) throw new Error('restored on a platform without ML-KEM-768');
+      if (!r.report.failures.some((f) => f.class === 'pq-unsupported')) throw new Error(`expected pq-unsupported, got ${r.report.failures.map((f) => f.class).join(', ')}`);
+    });
+    return;
+  }
+  await row('0.2 · verify: the KAT capsule verifies — both halves — under the owner_id anchor and under the bundle anchor; the Ed25519 half alone is owner-untrusted', async () => {
+    const v = await cw.verifyCapsule({ files, expectedOwnerPub: anchor });
+    if (!v.ok || !v.trusted) throw new Error(`verify: ${sortedCls(v.errors).join(', ') || 'untrusted'}`);
+    same(v.sig_alg, 'hybrid-ed25519-mldsa65', 'sig_alg');
+    const v2 = await cw.verifyCapsule({ files, expectedOwnerPub: K.keys.owner });
+    if (!v2.trusted) throw new Error('the bundle anchor did not trust the capsule');
+    const v3 = await cw.verifyCapsule({ files, expectedOwnerPub: K.keys.owner.ed25519_pub });
+    sameJson(sortedCls(v3.errors), ['owner-untrusted'], 'ed25519 half alone');
+  });
+  await row('0.2 · restore: the hybrid recipient (X25519 scalar + ML-KEM-768 seed) opens the KAT and every file matches its sha-256; the passphrase beside it opens too', async () => {
+    const r = await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret: hex.decode(K.keys.recipient_x25519_secret_hex), mlkemSeed: hex.decode(K.keys.recipient_mlkem768_seed_hex), mlkemPub: K.keys.recipient.mlkem768_pub }, expectedOwnerPub: anchor, hydrate: 'full' });
+    if (!r.ok) throw new Error(`restore: ${r.report.failures.map((f) => f.class).join(', ')}`);
+    for (const [path, sha] of Object.entries(K.expected.files)) same(await cw.sha256Hex(r.files.get(path)), sha, path);
+    same(r.report.spec, 'ohana-capsule/0.2', 'report spec');
+    const p = await cw.restoreCapsule({ files, recipient: { type: 'passphrase', passphrase: K.keys.passphrase }, expectedOwnerPub: anchor });
+    if (!p.ok) throw new Error('the passphrase wrap did not open');
+  });
+  await row('0.2 · wrong keys: a foreign hybrid key and a half-right key (one correct half) are wrong-key — both secrets are needed', async () => {
+    const otherX = hex.decode(K.wrong_keys.other_x25519_secret_hex); const otherKem = hex.decode(K.wrong_keys.other_mlkem768_seed_hex);
+    const goodX = hex.decode(K.keys.recipient_x25519_secret_hex); const goodKem = hex.decode(K.keys.recipient_mlkem768_seed_hex);
+    for (const [label, x25519Secret, mlkemSeed] of [['foreign', otherX, otherKem], ['right x25519, other kem', goodX, otherKem], ['other x25519, right kem', otherX, goodKem]]) {
+      const r = await cw.restoreCapsule({ files, recipient: { type: 'hybrid-x25519-mlkem768', x25519Secret, mlkemSeed, mlkemPub: K.keys.recipient.mlkem768_pub }, expectedOwnerPub: anchor });
+      if (r.ok) throw new Error(`${label}: opened`);
+      sameJson(r.report.failures.map((f) => f.class), ['wrong-key'], label);
+    }
+  });
+  const sigRaw = cw.b64u.decode(K.capsule_files['capsule.sig']);
+  for (const [label, off] of [['ed25519 half', 3], ['ml-dsa-65 half', 64 + 100]]) {
+    await row(`0.2 · negative: one flipped bit in the ${label} of capsule.sig is signature-invalid (both halves must verify)`, async () => {
+      const bad = new Uint8Array(sigRaw); bad[off] ^= 1;
+      const f2 = new Map(files); f2.set('capsule.sig', utf8(cw.b64u.encode(bad)));
+      const v = await cw.verifyCapsule({ files: f2, expectedOwnerPub: anchor });
+      sameJson(sortedCls(v.errors), ['signature-invalid'], label);
+    });
+  }
+  await row('0.2 · negative: an 86-character (Ed25519-only) capsule.sig on a 0.2 header is signature-malformed', async () => {
+    const f2 = new Map(files); f2.set('capsule.sig', utf8(K.capsule_files['capsule.sig'].slice(0, 86)));
+    sameJson(sortedCls((await cw.verifyCapsule({ files: f2, expectedOwnerPub: anchor })).errors), ['signature-malformed'], 'truncated');
+  });
+  await row('0.2 · signature KAT: the committed hybrid signature verifies; each committed mutation is refused and names the half that failed', async () => {
+    const msg = utf8(S.message_utf8);
+    const d = await cw.verifyDetachedDetail(S.owner, msg, S.signature);
+    sameJson({ ok: d.ok, ed25519: d.ed25519, mldsa65: d.mldsa65 }, { ok: true, ed25519: true, mldsa65: true }, 'the KAT signature');
+    same(await cw.ownerIdOf(S.owner), S.owner_id, 'owner_id');
+    for (const m of S.must_refuse) {
+      const r = await cw.verifyDetachedDetail(m.against === 'owner_id' ? S.owner_id : S.owner, msg, m.signature);
+      if (r.ok) throw new Error(`${m.case}: verified`);
+      for (const [k, v] of Object.entries(m.expect)) same(r[k], v, `${m.case}: ${k}`);
+    }
+    const legacy = await cw.verifyDetachedDetail(S.legacy.ed25519_pub, msg, S.legacy.signature);
+    same(legacy.ok && legacy.alg === 'ed25519', true, 'the legacy Ed25519 signature verifies under its own key');
+    same(await cw.verifyDetached(S.owner, msg, S.legacy.signature), false, 'and never under the hybrid bundle');
+  });
 }
 
 async function runVectorRows(V, row) {

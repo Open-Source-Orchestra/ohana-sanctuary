@@ -1,27 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 //
-// capsule-web · capsule.json (spec §3, §13.1) and capsule.sig (spec §4): strict shape validation, capsule_id, signature.
+// capsule-web · capsule.json (spec §3, §13.1 · 0.2 §4) and capsule.sig (spec §4 · 0.2 §6): strict shape validation, capsule_id, signature.
+// Two header shapes are read, as in capsule-core: 0.1 (`owner_pub`, an Ed25519 signature of 86 characters) and 0.2 (`sig_alg`, the `owner`
+// bundle, `owner_id`, a hybrid Ed25519 ‖ ML-DSA-65 signature of 4498 characters — BOTH halves must verify, law L26 — and the
+// `hybrid-x25519-mlkem768` wrap type). The ML-DSA half runs on WebCrypto's ML-DSA-65 (cw/pq.mjs); a browser without it refuses with `pq-unsupported`.
 import { CapsuleError } from './errors.mjs';
-import { b64u, HEX64_RE, utf8, concat } from './bytes.mjs';
+import { b64u, HEX64_RE, utf8, concat, ctEqual } from './bytes.mjs';
 import { canonicalize, parseCanonical } from './canonical.mjs';
-import { SPEC, SUITE, SCRYPT, sha256hex } from './crypto.mjs';
-import { verifyDetached } from './keys.mjs';
+import { SPEC, SPEC_02, SUITE, SCRYPT, sha256hex } from './crypto.mjs';
+import { verifyDetachedDetail, ownerBundleOf, ownerIdOf } from './keys.mjs';
 import { KID_RE } from './wrap.mjs';
+import { HYBRID_SIG_ALG, HYBRID_WRAP_TYPE, HYBRID_SIG_CHARS, MLKEM, MLDSA } from './pq.mjs';
 
 export const SIG_PREFIX = utf8(`${SPEC}/sig\n`);
+export const sigPrefix = (spec) => utf8(`${spec}/sig\n`);
 export const DEFAULT_CHUNK_SIZE = 262144;
 export const MIN_CHUNK_SIZE = 16;
 export const MAX_CHUNK_SIZE = 2 ** 28;
 export const MAX_HEADER_BYTES = 1024 * 1024;
 export const MAX_WRAPS = 32;
 export const HYDRATION = Object.freeze(['core', 'project', 'full']);
+export const ED25519_SIG_CHARS = 86;
 
 const HEADER_KEYS = ['agent_ref', 'capsule_id', 'chunk_size', 'chunks', 'created', 'hydration', 'manifest', 'owner_pub', 'previous', 'salt', 'seq', 'spec', 'suite', 'wrapped_keys'];
+const HEADER_KEYS_02 = ['agent_ref', 'capsule_id', 'chunk_size', 'chunks', 'created', 'hydration', 'manifest', 'owner', 'owner_id', 'previous', 'salt', 'seq', 'sig_alg', 'spec', 'suite', 'wrapped_keys'];
 const WRAP_KEYS = {
   passphrase: ['N', 'ct', 'kdf', 'kid', 'nonce', 'p', 'r', 'salt', 'type'],
   x25519: ['ct', 'eph', 'kid', 'nonce', 'type'],
   raw: ['ct', 'kid', 'nonce', 'type'],
+  [HYBRID_WRAP_TYPE]: ['ct', 'eph', 'kem_ct', 'kid', 'nonce', 'type'],
 };
 
 const CREATED_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/;
@@ -64,12 +72,22 @@ function b64uFixed(v, n, what) {
   }
 }
 
-/** Validate a parsed header object. Throws CapsuleError (header-malformed | unsupported-spec | unsupported-suite | unsupported-kdf). */
+/** true iff the header is a 0.2 (hybrid, post-quantum) header. */
+export const isPqHeader = (h) => isObj(h) && h.spec === SPEC_02;
+/** the 32 bytes that identify the owner in capsule_aad: owner_pub (0.1) or owner_id (0.2) */
+export const ownerBytesOf = (h) => b64u.decode(isPqHeader(h) ? h.owner_id : h.owner_pub);
+/** the owner identity string a trust anchor is compared with */
+export const ownerIdentityOf = (h) => (isPqHeader(h) ? h.owner_id : h.owner_pub);
+export const sigAlgOf = (h) => (isPqHeader(h) ? HYBRID_SIG_ALG : 'ed25519');
+export const sigCharsOf = (h) => (isPqHeader(h) ? HYBRID_SIG_CHARS : ED25519_SIG_CHARS);
+
+/** Validate a parsed header object (shape only; the owner_id ↔ bundle check is async: `validateHeaderOwner`). Throws CapsuleError. */
 export function validateHeader(h) {
   if (!isObj(h)) throw malformed('header must be a JSON object');
-  if (h.spec !== SPEC) throw new CapsuleError('unsupported-spec', 'unknown spec value');
+  if (h.spec !== SPEC && h.spec !== SPEC_02) throw new CapsuleError('unsupported-spec', 'unknown spec value');
   if (h.suite !== SUITE) throw new CapsuleError('unsupported-suite', 'unknown suite value');
-  exactKeys(h, HEADER_KEYS, 'header');
+  const pq = h.spec === SPEC_02;
+  exactKeys(h, pq ? HEADER_KEYS_02 : HEADER_KEYS, 'header');
   if (!isRfc3339Utc(h.created)) throw malformed('created must be RFC 3339 UTC with a Z suffix');
   if (!isInt(h.seq, 1, 2 ** 53)) throw malformed('seq must be an integer >= 1');
   if (h.seq === 1) {
@@ -78,7 +96,16 @@ export function validateHeader(h) {
     throw malformed('previous must be a capsule_id when seq > 1');
   }
   b64uFixed(h.agent_ref, 16, 'agent_ref');
-  b64uFixed(h.owner_pub, 32, 'owner_pub');
+  if (pq) {
+    if (h.sig_alg !== HYBRID_SIG_ALG) throw malformed(`sig_alg must be ${HYBRID_SIG_ALG} in a ${SPEC_02} header`);
+    if (!isObj(h.owner)) throw malformed('owner must be an object { ed25519_pub, mldsa65_pub }');
+    exactKeys(h.owner, ['ed25519_pub', 'mldsa65_pub'], 'owner');
+    b64uFixed(h.owner.ed25519_pub, 32, 'owner.ed25519_pub');
+    b64uFixed(h.owner.mldsa65_pub, MLDSA.publicBytes, 'owner.mldsa65_pub');
+    b64uFixed(h.owner_id, 32, 'owner_id');
+  } else {
+    b64uFixed(h.owner_pub, 32, 'owner_pub');
+  }
   b64uFixed(h.salt, 16, 'salt');
   if (!isInt(h.chunk_size, MIN_CHUNK_SIZE, MAX_CHUNK_SIZE)) throw malformed('chunk_size out of range');
   if (!isObj(h.chunks)) throw malformed('chunks must be an object');
@@ -93,6 +120,7 @@ export function validateHeader(h) {
   const kids = new Set();
   for (const w of h.wrapped_keys) {
     if (!isObj(w) || typeof w.type !== 'string' || !(w.type in WRAP_KEYS)) throw malformed('wrapped key has an unknown type');
+    if (w.type === HYBRID_WRAP_TYPE && !pq) throw malformed(`a ${HYBRID_WRAP_TYPE} wrap needs a ${SPEC_02} header`);
     exactKeys(w, WRAP_KEYS[w.type], 'wrapped key');
     if (typeof w.kid !== 'string' || !KID_RE.test(w.kid)) throw malformed('wrapped key kid is malformed');
     if (kids.has(w.kid)) throw malformed('duplicate wrapped key kid');
@@ -106,10 +134,19 @@ export function validateHeader(h) {
       b64uFixed(w.salt, SCRYPT.saltLen, 'wrap salt');
     } else if (w.type === 'x25519') {
       b64uFixed(w.eph, 32, 'wrap eph');
+    } else if (w.type === HYBRID_WRAP_TYPE) {
+      b64uFixed(w.eph, 32, 'wrap eph');
+      b64uFixed(w.kem_ct, MLKEM.ciphertextBytes, 'wrap kem_ct');
     }
   }
   if (!Array.isArray(h.hydration) || h.hydration.length !== 3 || h.hydration.some((x, i) => x !== HYDRATION[i])) throw malformed('hydration must be ["core","project","full"]');
   if (typeof h.capsule_id !== 'string' || !HEX64_RE.test(h.capsule_id)) throw malformed('capsule_id must be lowercase hex sha-256');
+  return h;
+}
+
+/** The async half of header validation: a 0.2 header's owner_id must be the SHA-256 of its owner bundle (WebCrypto digests are async). */
+export async function validateHeaderOwner(h) {
+  if (isPqHeader(h) && !ctEqual(await ownerIdOf(h.owner), h.owner_id)) throw malformed('owner_id is not the SHA-256 of the owner bundle');
   return h;
 }
 
@@ -119,18 +156,23 @@ export async function computeCapsuleId(header) {
   return sha256hex(canonicalize(rest));
 }
 
-export const sigMessage = (header) => concat(SIG_PREFIX, canonicalize(header));
+/** message = "<spec>/sig\n" ‖ canonical(header) — the header's own spec string. */
+export const sigMessage = (header) => concat(sigPrefix(header.spec), canonicalize(header));
 
 export async function signHeader(owner, header) {
   return b64u.encode(await owner.sign(sigMessage(header)));
 }
 
+/** The detailed verdict of a header signature ({ ok, alg, ed25519, mldsa65, pq_unsupported? }). */
+export async function checkSignatureDetail(header, sigText) {
+  if (typeof sigText !== 'string') return { ok: false, alg: sigAlgOf(header), ed25519: false, mldsa65: isPqHeader(header) ? false : null };
+  return verifyDetachedDetail(isPqHeader(header) ? ownerBundleOf(header.owner) : header.owner_pub, sigMessage(header), sigText);
+}
 export async function checkSignature(header, sigText) {
-  if (typeof sigText !== 'string') return false;
-  return verifyDetached(header.owner_pub, sigMessage(header), sigText);
+  return (await checkSignatureDetail(header, sigText)).ok;
 }
 
-/** capsule.json bytes → validated header, requiring canonical form. */
+/** capsule.json bytes → validated header, requiring canonical form (the async owner_id check is the engine's, right after). */
 export function parseHeaderBytes(bytes) {
   if (bytes.length > MAX_HEADER_BYTES) throw malformed('capsule.json is too large');
   let parsed;

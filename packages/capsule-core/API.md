@@ -49,13 +49,14 @@ base64url, no padding. Decoding is strict (canonical form only). `ctEqual(a, b)`
 ### Keys
 | function | |
 |---|---|
-| `generateOwnerKeys()` | Ed25519 → `{ publicKey: b64u(32), secretKey: KeyObject, exportSecretPkcs8(): Buffer }` |
+| `generateOwnerKeys({ pq? })` | Ed25519 → `{ publicKey: b64u(32), secretKey: KeyObject, exportSecretPkcs8(): Buffer }`; `{ pq: true }` → the hybrid owner (0.2): `{ alg, publicKey: owner_id, keys: { ed25519_pub, mldsa65_pub }, secretKey: HybridSigningKey, exportSecretPkcs8(): { ed25519, mldsa65 } }` |
+| `generateHybridRecipient()` / `loadHybridRecipientKey({ x25519, mlkem768 })` / `loadHybridOwnerKey({ ed25519, mldsa65 })` / `hybridOwnerFromSeeds` / `hybridRecipientFromSeeds` | the 0.2 bundles (X25519 + ML-KEM-768 recipient · Ed25519 + ML-DSA-65 owner); `ownerIdOf(bundle)` · `recipientKidOf(bundle)` · `pqAvailable()` · `MLKEM` · `MLDSA` · `HYBRID_WRAP_TYPE` · `HYBRID_SIG_ALG` |
 | `loadOwnerSecretKey(pkcs8)` | PKCS#8 DER or PEM → Ed25519 private `KeyObject` (`CapsuleError('bad-key')` otherwise) |
 | `ownerKeyFromSeed(seed32)` | deterministic Ed25519 key (RFC 8032) — derivation, vectors |
 | `generateX25519()` / `loadX25519SecretKey(pkcs8)` / `x25519KeyFromSecret(secret32)` | recovery/recipient keys |
-| `publicKeyOf(keyObject)` | `b64u(32)` of an Ed25519/X25519 key |
+| `publicKeyOf(keyObject)` | `b64u(32)` of an Ed25519/X25519 key — or the `owner_id` of a HybridSigningKey |
 | `ed25519PublicKeyObject(b64u)` / `x25519PublicKeyObject(b64u)` | public `KeyObject` from raw bytes |
-| `signDetached(secretKey, message) / verifyDetached(pubB64u, message, sigB64u)` | Ed25519 with b64u I/O (receipts use these) |
+| `signDetached(secretKey, message) / verifyDetached(pub, message, sigB64u) / verifyDetachedDetail(pub, …)` | Ed25519 with b64u I/O (receipts use these) — or, with a HybridSigningKey / an owner bundle `{ ed25519_pub, mldsa65_pub }`, the hybrid Ed25519 ‖ ML-DSA-65 signature (4498 chars; `verifyDetachedDetail` names each half, `ok` only when BOTH verify — law L26) |
 | `refKeyFor(slug, refKeyBuffer) → string` | `agent_ref = b64u(HMAC-SHA256(refKey, "ohana-agent:" ‖ slug)[0:16])` |
 
 ### `scanForSecrets(textOrBuffer, { path? }) → [{ rule, line, path? }]`
@@ -121,7 +122,7 @@ and is also written to `<destDir>/restore-report.json` (canonical JSON). Restore
 | area | classes |
 |---|---|
 | caller | `bad-options` · `bad-json` · `bad-encoding` · `bad-glob` · `bad-key` · `bad-recipient` · `bad-agent` · `bad-rng` |
-| header | `header-missing` · `header-malformed` · `unsupported-spec` · `unsupported-suite` · `unsupported-kdf` · `capsule-id-mismatch` · `signature-missing` · `signature-malformed` · `signature-invalid` · `owner-untrusted` |
+| header | `header-missing` · `header-malformed` · `unsupported-spec` · `unsupported-suite` · `unsupported-kdf` · `capsule-id-mismatch` · `signature-missing` · `signature-malformed` · `signature-invalid` · `owner-untrusted` · `pq-unsupported` (a 0.2 capsule on a runtime without ML-KEM-768 / ML-DSA-65: never judged by its classical half) |
 | manifest | `manifest-missing` · `manifest-hash-mismatch` · `manifest-decrypt-failed` · `manifest-malformed` |
 | chunks / files | `chunk-missing` · `chunk-hash-mismatch` · `chunk-count-mismatch` · `chunk-unexpected` · `chunk-decrypt-failed` · `chunk-length-mismatch` · `file-hash-mismatch` · `stream-length-mismatch` · `unexpected-entry` |
 | keys | `wrong-key` (one uniform message for every cause: wrong passphrase, wrong key, wrong kid) |
@@ -173,7 +174,7 @@ Windows path semantics (reserved device names, alternate data streams) are not t
 * Files are read whole (twice: scan, then seal) and capped at **256 MiB** each (`DEFAULT_MAX_FILE_BYTES`; a larger file is reported as `too-large` in `blocked`, a file whose scan fails as `unreadable:scan` — neither aborts the capsule); memory use is about one file plus its decoded text, and one chunk at a time on restore.
 * `createCapsule` writes to a temporary `.capsule-tmp-*` directory inside `outDir` and renames it; a process killed mid-create can leave one behind. It holds ciphertext only (no plaintext, no key) and is safe to delete.
 * The directory that receives a new capsule is never swallowed by the next one when it lies inside the source (reported as `capsule-output`); `srcDir` itself may be a symlink, entries inside it never are followed.
-* No incremental capsules, no server-side search, no credential vault, no post-quantum wraps (spec §12).
+* No incremental capsules, no server-side search, no credential vault (spec §12). Post-quantum wraps and signatures: `ohana-capsule/0.2` (`spec/capsule-0.2.md`, `docs/PQ.md`) — hybrid classical + NIST FIPS 203/204, both halves always.
 * A capsule proves **integrity and origin**, not **recency**: whoever stores it can serve an older, still-valid capsule. Freshness comes from the `seq` / `previous` chain and the Reserve's signed receipts, which decide which capsule is current.
 * Key custody is the owner's: the package never stores, escrows or transmits a key.
 

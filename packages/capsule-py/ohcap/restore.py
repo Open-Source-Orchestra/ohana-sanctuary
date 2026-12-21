@@ -31,7 +31,7 @@ from .errors import CapsuleError, internal_error
 from .fsio import (
     O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, open_regular, read_fd_limited, rmtree_quiet, write_new_file,
 )
-from .header import MAX_MANIFEST_READ, check_capsule_id, check_signature_text, parse_header, verify_signature
+from .header import MAX_MANIFEST_READ, check_capsule_id, check_signature_text, is_pq, owner_identity, parse_header, verify_signature
 from .manifest import FileInfo
 from .pathrules import RESERVED_NAME
 from .prims import SPEC, agent_ref_bytes, ct_equal, sha256_hex
@@ -346,17 +346,19 @@ def _run(src, cred, wanted_project, hydrate, anchor, allow_untrusted, ref_key, r
         raise CapsuleError("header-missing", "capsule.json is missing")
     header = parse_header(header_text)
     report["capsule_id"] = header["capsule_id"]
+    report["spec"] = header["spec"]  # a 0.2 capsule's report says 0.2
     # (2) capsule_id (3) signature (4) owner ------------------------------------------------------------------------------
     if not check_capsule_id(header):
         raise CapsuleError("capsule-id-mismatch", "capsule_id is not the SHA-256 of the header")
     sig_text = fetch("capsule.sig", MAX_SIG_BYTES)
     if sig_text is None:
         raise CapsuleError("signature-missing", "capsule.sig is missing")
-    sig = check_signature_text(sig_text)
+    sig = check_signature_text(sig_text, header)
+    # a 0.2 header without the post-quantum backend raises pq-unsupported here — before any key is derived (never a classical-only pass)
     if sig is None or not verify_signature(header, header_text, sig):
-        raise CapsuleError("signature-invalid", "the signature does not verify under owner_pub")
+        raise CapsuleError("signature-invalid", "the signature does not verify under the owner key" + (" (both halves of a hybrid signature must verify)" if is_pq(header) else ""))
     # (4) the trust anchor — refused HERE, at the header: no manifest, no chunk, no key derivation has happened yet
-    owner_matches, refusal = judge_owner(anchor, allow_untrusted, header["owner_pub"])
+    owner_matches, refusal = judge_owner(anchor, allow_untrusted, owner_identity(header))
     state["trusted"] = owner_matches  # the signature and the id were just verified, so trusted = sig_ok ∧ id_ok ∧ owner_matches
     if refusal is not None:
         raise refusal

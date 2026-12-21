@@ -527,7 +527,7 @@ site/             this preview (static, no build step)
 spec/             the contracts + conformance vectors
 docs/             blueprint · laws · status
 tests/            cross-package tests</pre>
-        <p class="hint">Every spec is rendered here: <a href="spec/capsule-0.1/">capsule</a> · <a href="spec/reserve-0.1/">reserve</a> · <a href="spec/thirds-0.1/">thirds</a> · <a href="spec/bell-0.1/">bell</a> · <a href="spec/door-0.1/">door</a> · <a href="spec/gift-0.1/">gift</a> · <a href="spec/laws/">the laws</a> · <a href="blueprint/">the blueprint</a>.</p>
+        <p class="hint">Every spec is rendered here: <a href="spec/capsule-0.1/">capsule</a> · <a href="spec/capsule-0.2/">capsule 0.2 (post-quantum ready)</a> · <a href="spec/pq/">post-quantum, honestly</a> · <a href="spec/reserve-0.1/">reserve</a> · <a href="spec/thirds-0.1/">thirds</a> · <a href="spec/bell-0.1/">bell</a> · <a href="spec/door-0.1/">door</a> · <a href="spec/gift-0.1/">gift</a> · <a href="spec/laws/">the laws</a> · <a href="blueprint/">the blueprint</a>.</p>
       </div>
       <div>
         <h3>Run it</h3>
@@ -552,6 +552,7 @@ node --test tests/site/*.test.mjs</pre>
     <div class="panel conf" id="conf-panel">
       <h3 style="margin-top:0">Run the capsule conformance vectors — in your browser, right now</h3>
       <p>The browser implementation of the capsule format (<code>js/capsule-web.mjs</code>) is checked here against the same byte-exact vectors the Node and Python implementations must pass. These checks run on your device.</p>
+      <p>The last rows are <strong>ohana-capsule/0.2 — post-quantum ready</strong> (hybrid classical + NIST FIPS 203/204: X25519 + ML-KEM-768 wraps, Ed25519 + ML-DSA-65 signatures, both halves always; <a href="spec/capsule-0.2/">the spec</a>, <a href="spec/pq/">the honest page</a>). They use your browser's own WebCrypto ML-KEM-768 / ML-DSA-65 — no library is shipped for it. Where your browser lacks them, the rows show the twin <em>refusing</em> a post-quantum capsule (<code>pq-unsupported</code>) rather than passing it on its classical half; the Node kit runs the same vectors on every test run.</p>
       <button type="button" class="btn primary" id="conf-run">▶ Run the vectors</button>
       <p class="msg neutral" id="conf-sum" role="status"></p>
       <ul class="conf-list" id="conf-list" aria-label="Conformance results"></ul>

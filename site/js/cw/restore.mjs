@@ -71,6 +71,7 @@ export async function restoreCapsule(o) {
   try {
     const checked = await readAndCheckHeader(source, { expectedOwnerPub, allowUntrusted });
     const { header } = checked;
+    report.spec = header.spec; // a 0.2 capsule's report says 0.2
     report.capsule_id = header.capsule_id;
     trusted = checked.trusted;
     report.owner_trusted = trusted;

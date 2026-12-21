@@ -3,6 +3,8 @@
 //
 // verifyCapsule (spec §8): shallow (no key) and deep (key). Returns every problem it can find, each with a stable
 // error class, instead of stopping at the first. Never throws for a bad capsule; throws only for caller misuse.
+// The result names the signature algorithm it judged (`sig_alg`: ed25519 for a 0.1 capsule, hybrid-ed25519-mldsa65 for 0.2) and says
+// `legacy: true` when a 0.1 capsule was accepted under a hybrid anchor (the owner upgraded after sealing it; spec 0.2 §9).
 import { CapsuleError, toFailure } from './errors.mjs';
 import { ctEqual } from './bytes.mjs';
 import { sha256hex } from './crypto.mjs';
@@ -12,14 +14,16 @@ import {
   readAndCheckHeader, openCapsuleManifest, makeChunkReader, groupPieces, consumeGroup, nullSink,
 } from './engine.mjs';
 
+const about = (checked) => ({ sig_alg: checked?.sig_alg ?? null, legacy: checked?.legacy ?? false });
+
 /**
  * @param {object} o
  * @param {string} o.dir                      capsule directory
- * @param {string|Buffer} [o.expectedOwnerPub] the trust anchor: the owner key (b64u or 32 bytes) the capsule must be signed by; mismatch ⇒ `owner-untrusted`
+ * @param {string|Buffer|object} [o.expectedOwnerPub] the trust anchor: the owner the capsule must be signed by — a b64u owner_pub / owner_id, 32 bytes, or the hybrid bundle { ed25519_pub, mldsa65_pub }; mismatch ⇒ `owner-untrusted`
  * @param {boolean} [o.allowUntrusted]         explicit opt-out (only `true` counts): without an anchor the capsule is otherwise refused with `owner-untrusted`
  * @param {{recipient:object}} [o.deep]       credential for deep verification
  * @param {string} [o.previousDir]            predecessor capsule directory (checks the `previous` chain)
- * @returns {Promise<{ok:boolean, errors:{class:string,message:string}[], header:object|null, capsuleId:string|null, trusted:boolean, deep:boolean}>}
+ * @returns {Promise<{ok:boolean, errors:{class:string,message:string}[], header:object|null, capsuleId:string|null, trusted:boolean, deep:boolean, sig_alg:string|null, legacy:boolean}>}
  */
 export async function verifyCapsule(o) {
   if (!o || typeof o.dir !== 'string') throw new CapsuleError('bad-options', 'verifyCapsule needs { dir }');
@@ -32,14 +36,14 @@ export async function verifyCapsule(o) {
   try {
     listing = await listCapsuleDir(o.dir);
   } catch (e) {
-    return { ok: false, errors: [toFailure(e)], header: null, capsuleId: null, trusted: false, deep: false };
+    return { ok: false, errors: [toFailure(e)], header: null, capsuleId: null, trusted: false, deep: false, ...about(null) };
   }
   for (const u of listing.unexpected) push('unexpected-entry', `unexpected entry in capsule directory: ${u}`);
 
   const checked = await readAndCheckHeader(source, { expectedOwnerPub: o.expectedOwnerPub, allowUntrusted: o.allowUntrusted }, errors);
   const header = checked?.header ?? null;
   const trusted = checked?.trusted ?? false;
-  if (!header) return { ok: false, errors, header: null, capsuleId: null, trusted: false, deep: false };
+  if (!header) return { ok: false, errors, header: null, capsuleId: null, trusted: false, deep: false, ...about(null) };
 
   // manifest.enc
   let manifestOk = false;
@@ -88,7 +92,7 @@ export async function verifyCapsule(o) {
       else if (!ctEqual(p.capsule_id, header.previous ?? '')) push('previous-mismatch', 'previous does not equal the predecessor capsule_id');
       else if (p.seq + 1 !== header.seq) push('previous-mismatch', 'seq is not predecessor seq + 1');
       else if (!ctEqual(p.agent_ref, header.agent_ref)) push('previous-mismatch', 'agent_ref differs from the predecessor');
-      else if (!ctEqual(p.owner_pub, header.owner_pub)) push('previous-mismatch', 'owner_pub differs from the predecessor');
+      else if (!sameOwner(p, header)) push('previous-mismatch', 'the owner differs from the predecessor');
     }
   }
 
@@ -127,13 +131,24 @@ export async function verifyCapsule(o) {
     }
   }
 
-  return { ok: errors.length === 0, errors, header, capsuleId: header.capsule_id, trusted, deep: deepDone };
+  return { ok: errors.length === 0, errors, header, capsuleId: header.capsule_id, trusted, deep: deepDone, ...about(checked) };
+}
+
+/**
+ * The owner of a predecessor equals the owner of its successor when both headers name the same identity — or, across the upgrade
+ * (spec 0.2 §9), when a 0.1 predecessor's owner_pub is the Ed25519 half of the 0.2 successor's bundle.
+ */
+function sameOwner(prev, next) {
+  const idOf = (h) => (h.spec === 'ohana-capsule/0.2' ? h.owner_id : h.owner_pub);
+  if (prev.spec === next.spec) return ctEqual(idOf(prev), idOf(next));
+  if (prev.spec === 'ohana-capsule/0.1' && next.spec === 'ohana-capsule/0.2') return ctEqual(prev.owner_pub, next.owner.ed25519_pub);
+  return false; // a 0.2 capsule is never followed by a 0.1 one (no downgrade)
 }
 
 /**
  * Header-only check for storage adapters: reads just `capsule.json` and `capsule.sig` (through a directory or a `source`
  * hook), validates shape, capsule_id, signature and — when given — the expected owner key. No manifest, no chunk is touched.
- * @returns {Promise<{ok:boolean, errors:{class:string,message:string}[], header:object|null, capsuleId:string|null, trusted:boolean}>}
+ * @returns {Promise<{ok:boolean, errors:{class:string,message:string}[], header:object|null, capsuleId:string|null, trusted:boolean, sig_alg:string|null, legacy:boolean}>}
  */
 export async function inspectCapsuleHeader(o) {
   if (!o || (typeof o.dir !== 'string' && typeof o.source !== 'function')) throw new CapsuleError('bad-options', 'inspectCapsuleHeader needs { dir } or { source }');
@@ -145,5 +160,5 @@ export async function inspectCapsuleHeader(o) {
   } catch (e) {
     errors.push(toFailure(e));
   }
-  return { ok: errors.length === 0, errors, header: checked?.header ?? null, capsuleId: checked?.header?.capsule_id ?? null, trusted: checked?.trusted ?? false };
+  return { ok: errors.length === 0, errors, header: checked?.header ?? null, capsuleId: checked?.header?.capsule_id ?? null, trusted: checked?.trusted ?? false, ...about(checked) };
 }

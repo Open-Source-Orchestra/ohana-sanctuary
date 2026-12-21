@@ -188,6 +188,8 @@ export class Reserve {
   #lockPath(slug) { return join(this.#paths.locks, `${assertSlug(slug)}.lock`); }
   #receiptsPath(slug) { return join(this.#paths.receipts, `${assertSlug(slug)}.jsonl`); }
   #openers() { return this.#keys.openers(); }
+  /** The trust anchor every engine call carries (law L22): the hybrid public bundle of a post-quantum owner (so a 0.1 capsule sealed before the upgrade still verifies, spec 0.2 §9), else the owner public key. */
+  #trustedOwnerPub() { return this.#keys.anchor ?? this.#keys.publicKey; }
   #agentRefFor(slug) {
     if (!this.#refKey) throw new ReserveError('no_decryption_key', 'this Reserve was opened sign-only: it has no agent_ref key');
     return this.#capsule.refKeyFor(slug, this.#refKey);
@@ -497,7 +499,7 @@ export class Reserve {
       base.head = { capsule_id: head.capsule_id, seq: head.seq };
       base.state = 'resting';
       const drill = await runDrill({
-        capsule: this.#capsule, adapters: this.#storage, agentRef: base.agent_ref, head: base.head, expectedOwnerPub: this.#keys.publicKey, openers: this.#openers(),
+        capsule: this.#capsule, adapters: this.#storage, agentRef: base.agent_ref, head: base.head, expectedOwnerPub: this.#trustedOwnerPub(), openers: this.#openers(),
         tmpRoot: this.#tmpDir, sandboxRoot: this.#paths.sandboxes, probes: base.probes, minCopies: base.policy.rest.min_copies,
       });
       if (!drill.ok) throw new ReserveError('adopt_failed', `the capsule did not pass a clean-host drill (${drill.reasons.join(', ')})`, { reasons: drill.reasons });
@@ -584,7 +586,7 @@ export class Reserve {
       let headDir = null;
       if (entry.head && !(entry.sandbox.hydrate === 'full')) {
         headDir = join(staging, 'head');
-        const r = await restoreFromCopies({ capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, destDir: headDir, hydrate: 'full', expectedOwnerPub: this.#keys.publicKey, openers: this.#openers() });
+        const r = await restoreFromCopies({ capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, destDir: headDir, hydrate: 'full', expectedOwnerPub: this.#trustedOwnerPub(), openers: this.#openers() });
         if (!r.ok) throw new ReserveError('head_unrestorable', `the previous capsule cannot be restored to carry the unrestored groups forward (${r.kind})`);
       }
       const staged = await stageSandbox({ sandboxDir: sdir, src, headDir, hydrated: held });
@@ -617,14 +619,14 @@ export class Reserve {
         const a = this.#storage[i];
         const uri = a.uri(`${base}/capsule.json`);
         if (!puts[i].ok) { copies.push({ adapter: a.name, ok: false, uri, class: puts[i].class }); continue; }
-        const v = await verifyCopy({ capsule: this.#capsule, adapter: a, base, rels, tmpDir: join(staging, `verify-${i}`), expectedOwnerPub: this.#keys.publicKey, openers: this.#openers(), previousDir: prevDir });
+        const v = await verifyCopy({ capsule: this.#capsule, adapter: a, base, rels, tmpDir: join(staging, `verify-${i}`), expectedOwnerPub: this.#trustedOwnerPub(), openers: this.#openers(), previousDir: prevDir });
         copies.push(v.ok ? { adapter: a.name, ok: true, uri, verified_sha256: v.verified_sha256 } : { adapter: a.name, ok: false, uri, class: v.class });
       }
       await this.#hook('rest:copies_verified');
 
       // the clean-host drill: restore from the copies that verified, compare with the snapshot, run every probe
       drill = await runDrill({
-        capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: { capsule_id: created.capsuleId, seq }, expectedOwnerPub: this.#keys.publicKey,
+        capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: { capsule_id: created.capsuleId, seq }, expectedOwnerPub: this.#trustedOwnerPub(),
         openers: this.#openers(), tmpRoot: this.#tmpDir, sandboxRoot: this.#paths.sandboxes, probes: entry.probes, minCopies: entry.policy.rest.min_copies,
         compare: { dir: src, paths: created.report.included.map((f) => f.path) }, verified: copies,
       });
@@ -958,7 +960,7 @@ export class Reserve {
       await rt.provision({ slug, dir });
       const r = await restoreFromCopies({
         capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, destDir: dir, hydrate: dec.hydrate, project: dec.project,
-        expectedOwnerPub: this.#keys.publicKey, openers: this.#openers(), now: new Date(nowMs),
+        expectedOwnerPub: this.#trustedOwnerPub(), openers: this.#openers(), now: new Date(nowMs),
       });
       await this.#hook('wake:restored');
       if (!r.ok) {
@@ -1044,7 +1046,7 @@ export class Reserve {
       const dest = join(tmp, 'restored');
       const r = await restoreFromCopies({
         capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, destDir: dest, hydrate: dec.hydrate, project: dec.project,
-        expectedOwnerPub: this.#keys.publicKey, openers: this.#openers(), now: new Date(nowMs),
+        expectedOwnerPub: this.#trustedOwnerPub(), openers: this.#openers(), now: new Date(nowMs),
       });
       if (!r.ok || !r.report.ok) {
         if (r.kind === 'wrong_key') throw new ReserveError('wrong_key', 'the owner keys in use do not open this agent\'s capsule; nothing was changed');
@@ -1345,11 +1347,11 @@ export class Reserve {
         const nowMs = now === undefined ? this.#now() : toMs(now);
         const d = kind === 'restore'
           ? await runDrill({
-            capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, expectedOwnerPub: this.#keys.publicKey, openers: this.#openers(),
+            capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, expectedOwnerPub: this.#trustedOwnerPub(), openers: this.#openers(),
             tmpRoot: this.#tmpDir, sandboxRoot: this.#paths.sandboxes, probes: entry.probes, minCopies: entry.policy.rest.min_copies,
           })
           : await ciphertextDrill({
-            capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, expectedOwnerPub: this.#keys.publicKey, tmpRoot: this.#tmpDir, minCopies: entry.policy.rest.min_copies,
+            capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, expectedOwnerPub: this.#trustedOwnerPub(), tmpRoot: this.#tmpDir, minCopies: entry.policy.rest.min_copies,
           });
         // an agent that is asleep and cannot be restored safely is paused for care; an awake agent keeps serving (its live sandbox is fine)
         const asleep = ['resting', 'cold'].includes(entry.state);
@@ -1529,7 +1531,7 @@ export class Reserve {
         if (!ap) throw new ReserveError('reclaim_not_approved', 'reclaim needs an explicit owner approval');
         const nowMs = this.#now();
         const d = await runDrill({
-          capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, expectedOwnerPub: this.#keys.publicKey, openers: this.#openers(),
+          capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, expectedOwnerPub: this.#trustedOwnerPub(), openers: this.#openers(),
           tmpRoot: this.#tmpDir, sandboxRoot: this.#paths.sandboxes, probes: entry.probes, minCopies: Math.max(2, entry.policy.rest.min_copies), // L5: never reclaim on one copy (RES-4)
         });
         if (!d.ok) throw new ReserveError('reclaim_refused', `a fresh drill did not pass (${d.reasons.join(', ')}); nothing was deleted`, { reasons: d.reasons });

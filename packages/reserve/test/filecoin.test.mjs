@@ -110,7 +110,7 @@ describe('the consent gate — the owner\'s yes, for THIS agent, on THIS chain; 
     const good = signFilecoinConsent({ agentRef: AGENT, chain: CAL, ownerKeys: keys });
     assert.equal(good.consent, FILECOIN_CONSENT_SPEC); assert.equal(good.network, 'filecoin'); assert.equal(good.chain, CAL);
     const ok = (over = {}) => checkFilecoinConsent({ record: good, ownerPub: keys.publicKey, agentRef: AGENT, choice: 'ciphertext-copy', chain: CAL, ...over });
-    assert.deepEqual(ok(), { ok: true });
+    assert.equal(ok().ok, true);
     for (const choice of ['private', 'Ciphertext-Copy', 'public', undefined, null, '']) assert.equal(ok({ choice }).reason, 'choice_not_ciphertext_copy', String(choice));
     assert.equal(ok({ ownerPub: '' }).reason, 'owner_pub_missing', 'no trusted key → no verdict, never "trust whoever signed"');
     assert.equal(ok({ ownerPub: undefined }).reason, 'owner_pub_missing');

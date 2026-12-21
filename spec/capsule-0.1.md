@@ -186,7 +186,7 @@ The exact transfer/loss numbers are part of the product: **a restore that cannot
 ## 12 · Not in v0.1 (named so nobody assumes)
 
 Incremental/delta capsules · deduplicated chunk keys across versions · server-side search · credential vaulting (credentials are excluded) ·
-streaming restore · single-file packing (`.ohcap`) · post-quantum wraps. Each needs its own threat model.
+streaming restore · single-file packing (`.ohcap`). Each needs its own threat model. Post-quantum wraps and signatures landed as **`ohana-capsule/0.2`** (`capsule-0.2.md`, 21 Dec 2026): hybrid classical + NIST FIPS 203/204, both halves always; 0.1 capsules keep opening and verifying.
 
 ## 13 · Precisions (normative · added 28 Nov 2026 by the Node reference builder, so two implementations cannot drift)
 

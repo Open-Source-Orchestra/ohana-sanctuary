@@ -28,14 +28,14 @@ from . import b64u
 from .engine import deep_check, open_manifest
 from .errors import CapsuleError, internal_error
 from .fsio import O_CLOEXEC, O_NOFOLLOW, iter_fd
-from .header import MAX_MANIFEST_READ, check_capsule_id, check_signature_text, parse_header, verify_signature
+from .header import MAX_MANIFEST_READ, check_capsule_id, check_signature_text, is_pq, owner_identity, parse_header, verify_signature
 from .prims import agent_ref_bytes, ct_equal
 from .source import CHUNK_FILE_RE, FsSource, call_source
 from .trust import judge_owner, normalize_anchor
 from .wraps import coerce_credential, unwrap_cdk
 
 MAX_HEADER_BYTES = 1 << 20
-MAX_SIG_BYTES = 1 << 10
+MAX_SIG_BYTES = 1 << 13  # capsule.sig is 86 chars (0.1) or 4498 (0.2 hybrid Ed25519 ‖ ML-DSA-65); 8 KiB bounds any read
 
 
 @dataclass
@@ -83,14 +83,19 @@ def check_identity(header: dict, header_text: bytes, sig_text: bytes | None, anc
         errs.add("signature-missing", "capsule.sig is missing")
     else:
         try:
-            sig = check_signature_text(sig_text)
+            sig = check_signature_text(sig_text, header)
         except CapsuleError as e:
             errs.add_error(e)
         else:
-            sig_ok = sig is not None and verify_signature(header, header_text, sig)
-            if not sig_ok:
-                errs.add("signature-invalid", "the signature does not verify under owner_pub")
-    owner_matches, refusal = judge_owner(anchor, allow_untrusted, header["owner_pub"])
+            try:
+                sig_ok = sig is not None and verify_signature(header, header_text, sig)
+            except CapsuleError as e:  # a 0.2 capsule on a Python without the post-quantum backend: pq-unsupported, never a classical-only pass
+                errs.add_error(e)
+                sig_ok = False
+            else:
+                if not sig_ok:
+                    errs.add("signature-invalid", "the signature does not verify under the owner key" + (" (both halves of a hybrid signature must verify)" if is_pq(header) else ""))
+    owner_matches, refusal = judge_owner(anchor, allow_untrusted, owner_identity(header))
     if refusal is not None:
         errs.add_error(refusal)
     return sig_ok and id_ok and owner_matches
