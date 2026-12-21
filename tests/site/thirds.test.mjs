@@ -143,7 +143,7 @@ test('the provider chips are the rows of providers.json (checked: spec, kind, di
   assert.ok(textOf(renderProviders(view, { h })[0]).includes(NO_STATUS));
   // refusals
   assert.match(providersView('{not json').refused, /not JSON/);
-  assert.match(providersView({ spec: 'x', providers: [] }).refused, /not an ohana-cloud-providers\/0\.1 registry/);
+  assert.match(providersView({ spec: 'x', providers: [] }).refused, /not an ohana-cloud-providers\/0\.2 registry/);
   assert.match(textOf(renderProviders(providersView({ spec: 'x' }), { h })[0]), /could not be read/);
   const odd = providersView({ spec: PROVIDERS_SPEC, providers: [doc.providers[0], { kind: 'weird', display: 'X', class: 'magic' }, { kind: 'NO CAPS', display: 'Y', class: 'private-cloud' }] });
   assert.deepEqual([odd.items.length, odd.skipped], [1, 2]);

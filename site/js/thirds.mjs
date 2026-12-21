@@ -9,7 +9,7 @@
 //                               compares them; the pass count is COMPUTED here (law L17: never a number we cannot prove)
 //   WORDS                       the plain words under each verdict — what the kit does, and honestly what is not built yet (the repair receipts, the pause for care)
 export const SPEC = 'ohana-thirds/0.1';
-export const PROVIDERS_SPEC = 'ohana-cloud-providers/0.1';
+export const PROVIDERS_SPEC = 'ohana-cloud-providers/0.2'; // 0.2 (21 Dec 2026): `classes` named in the registry, `presets` (storj through the s3 driver); the provider rows are unchanged in shape
 export const REPO_URL = 'https://github.com/Open-Source-Orchestra/ohana-sanctuary';
 
 export const THIRDS = Object.freeze([
@@ -33,6 +33,7 @@ export const WORDS = Object.freeze({
 export const CLASS_WORDS = Object.freeze({
   'private-cloud': 'private cloud · your own account, read only with your credentials',
   'public-network': 'public network · anyone with the id can read the pin',
+  'network-with-operator': 'a decentralized network run by one company (Storj): erasure-coded across independent node operators, cheap, deletable by your key — a third side of the triangle, said as what it is',
 });
 export const NO_STATUS = 'no status line yet';
 const KIND = /^[a-z][a-z0-9-]{0,31}$/;

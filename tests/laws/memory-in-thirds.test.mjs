@@ -370,8 +370,8 @@ describe('laws/memory-in-thirds (L25) — the real Reserve', () => {
 });
 
 describe('laws/memory-in-thirds (L25) — mutation twins (one line broken in a throw-away copy of the Reserve → the same judge is RED)', () => {
-  it('L25 · MUTATION (i-put): members counted as votes at put → home ×2 alone succeeds → red', async (t) => {
-    const m = await reserveMutant(t, [[FILE, 'if (ok) accepted++;', 'accepted += r.members.filter((x) => x.ok).length;']]);
+  it('L25 · MUTATION (i-put): a side\'s members counted as votes at the put\'s refusal → home ×2 alone succeeds → red', async (t) => {
+    const m = await reserveMutant(t, [[FILE, "if (accepted < quorum) throw new ReserveError('put_failed',", "if (accepted < quorum && report[T[0].third].members.filter((x) => x.ok).length < quorum) throw new ReserveError('put_failed',"]]); // the refusal bent: a side's MEMBERS counted as votes
     red('members as votes', await oneVoteProblems(m), /counted as a quorum at put/);
   });
   it('L25 · MUTATION (i-get): a quorum of one at the verdict → bytes served from one third → red', async (t) => {

@@ -65,7 +65,8 @@ import { VERDICTS, tally, verdictOf } from './thirds-verdict.mjs';
 import { ROLES, TRIANGLE_ORDER, WRITE_STATES, mirrorPlan, writeState } from './thirds-roles.mjs';
 
 /** the verdict rule itself lives in thirds-verdict.mjs (pure, copied into the preview site by tools/build-site.mjs); the roles in thirds-roles.mjs; re-exported here so every importer keeps its path */
-export { VERDICTS, verdictOf, ROLES, TRIANGLE_ORDER, WRITE_STATES, writeState, mirrorPlan };
+export { VERDICTS, verdictOf };
+export { ROLES, TRIANGLE_ORDER, WRITE_STATES, writeState, mirrorPlan };
 
 export const THIRDS_SPEC = 'ohana-thirds/0.2';
 export const LEGACY_SPEC = 'ohana-thirds/0.1';

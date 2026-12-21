@@ -412,7 +412,7 @@ describe('the Reserve on filecoin + mem (spec §8 shapes): rest writes every cip
     const sg = { artistChoice: 'public' }; let sw;
     const ws = await makeWorld({ plainKeys: true, openaiOptions: FREE, policy, storageOverride: () => { sw = createSwarmStorage({ bee: b.url, batchId: 'ab'.repeat(32), gate: sg }); return [sw]; } });
     worlds.push(ws);
-    sg.agentRef = ws.ref; sg.ownerPub = ws.ownerKeys.publicKey; sg.consent = signSwarmConsent({ agentRef: ws.ref, artistChoice: 'public', ownerKeys: ws.bundle.owner });
+    sg.agentRef = ws.ref; sg.ownerPub = ws.ownerKeys.publicKey; sg.consent = signSwarmConsent({ agentRef: ws.ref, artistChoice: 'public', noTakedownAck: true, ownerKeys: ws.bundle.owner });
     await ws.reserve.rest('aria');
     for (const [p, e] of Object.entries(sw.index)) if (p.includes('/chunks/')) b.flip(e.reference);
     await assert.rejects(() => ws.reserve.wake(wakeA(ws)), (e) => e.code === 'quarantined');
