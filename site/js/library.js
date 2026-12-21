@@ -81,11 +81,12 @@ export async function initLibrary() {
   members.forEach((f, i) => {
     const id = f.id;
     const shelf = shelfOf(i);
-    const art = h('span', { class: 'cap-art' });
-    const btn = h('button', { type: 'button', class: 'cap', 'data-friend': id, 'data-shelf': shelf, 'aria-label': `${f.name}, ${f.kind} — open this capsule in the simulator (synthetic memory; nothing leaves this page)`,
+    const art = h('span', { class: 'cap-art', 'aria-hidden': 'true' });   // decorative: the button's own label names the character; the fox module mounts its svg with a label of its own, which axe would read as visible text (21 Dec 2026)
+    const btn = h('button', { type: 'button', class: 'cap', 'data-friend': id, 'data-shelf': shelf, 'aria-label': `${f.name} ${f.kind} — open this capsule in the simulator (synthetic memory; nothing leaves this page)`,
       onclick: () => pick(id) },
       h('span', { class: 'cap-seal', 'aria-hidden': 'true' }), art,
-      h('span', { class: 'cap-name', text: f.name }), h('span', { class: 'cap-kind', text: f.kind }), h('span', { class: 'cap-lock', 'aria-hidden': 'true', text: shelf === 'public' ? '🌐' : '🔒' }));
+      // the space between name and kind: the visible text 'KuJo a fox…' must be a substring of the accessible name (axe label-content-name-mismatch, 21 Dec 2026) — block spans, no visual change
+      h('span', { class: 'cap-name', text: f.name }), ' ', h('span', { class: 'cap-kind', text: f.kind }), h('span', { class: 'cap-lock', 'aria-hidden': 'true', text: shelf === 'public' ? '🌐' : '🔒' }));
     lists[shelf].append(h('li', {}, btn));
     let api = null;
     try { if (!F || !f.artId) throw new Error('no drawing to mount'); api = F.mountMember(art, f.artId, { size: 'auto', decorative: true }); } catch { art.append(h('span', { class: 'cap-emoji', text: f.emoji || '✨' })); }

@@ -159,7 +159,7 @@ test('the strip lives on the shelf (in flow, inside the library room, before the
   assert.doesNotMatch(block, /position:(?:fixed|sticky)/, 'nothing floats: no piece to fold (L9)');
   assert.doesNotMatch(block, /var\(\s*--/, 'literal colours only');
   for (const sel of ['html[data-stage] .lib-copies .copies-title{font-size:1.8rem}', 'html[data-stage] .copy{font-size:1.2rem;', '@media (prefers-reduced-motion:reduce){.lib-copies::before{animation:none!important}}']) assert.ok(block.includes(sel), sel);
-  assert.ok(block.includes('.copy.chain-testnet,.copy.chain-calibration{border:2px dashed #e08a2a}') && block.includes('.copy-chain.chain-mainnet{background:#1f7a70;'), 'mainnet solid teal · testnet dashed mango');
+  assert.ok(block.includes('.copies-list .copy.chain-testnet,.copies-list .copy.chain-calibration{border:2px dashed #e08a2a}') && block.includes('.copy-chain.chain-mainnet{background:#1f7a70;'), 'mainnet solid teal · testnet dashed mango');
   for (const f of block.matchAll(/@keyframes ([a-z-]+)\{([\s\S]*?)\}\s*\n/g)) assert.ok([...f[2].matchAll(/([a-z-]+):/g)].every((m) => m[1] === 'opacity' || m[1] === 'transform'), f[1]);
 });
 
