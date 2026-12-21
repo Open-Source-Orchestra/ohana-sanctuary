@@ -7,15 +7,16 @@
 // without no_takedown_ack is refused `no_takedown_ack`.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { createThirdsStorage, THIRDS_SPEC, LEGACY_SPEC, TRIANGLE_ORDER, WRITE_STATES } from '../src/adapters/storage-thirds.mjs';
-import { createMemStorage, createCountingStorage } from '../src/index.mjs';
+import { createMemStorage, createCountingStorage, createFsStorage } from '../src/index.mjs';
 import { signConsent, checkConsent } from '../src/adapters/storage-swarm.mjs';
 import { signCloudConsent, checkCloudConsent } from '../src/adapters/storage-object.mjs';
 import { generateOwnerKeys } from '../src/capsule-bridge.mjs';
 import { ReserveError, sha256Hex } from '../src/util.mjs';
 import { objectBase } from '../src/copies.mjs';
 import { closeWorld, makeWorld, wakeA } from './helpers/world.mjs';
-import { cleanupAfterAll } from './helpers/tmp.mjs';
+import { cleanupAfterAll, makeTmp } from './helpers/tmp.mjs';
 
 cleanupAfterAll();
 const worlds = [];
@@ -74,7 +75,53 @@ describe('thirds v0.2 · construction, describe, read order', () => {
     assert.throws(() => createThirdsStorage({ triangle: { swarm: a }, pending: 'x' }), { code: 'bad_adapter' });
   });
 
-  test('WRITE_STATES are the three of the spec', () => { assert.deepEqual([...WRITE_STATES], ['COMPLETE', 'PENDING_COMPLETE', 'put_failed']); });
+  test('WRITE_STATES are the four of the spec (COMPLETE_OF_DECLARED since the PAʻA review of 21 Dec 2026)', () => { assert.deepEqual([...WRITE_STATES], ['COMPLETE', 'COMPLETE_OF_DECLARED', 'PENDING_COMPLETE', 'put_failed']); });
+
+  test('PAʻA TRI-6 · a triangle declaring TWO sides: every declared side accepting is COMPLETE_OF_DECLARED with note fewer_than_three_declared, declared 2, design_sides 3 — never COMPLETE; three declared → COMPLETE, declared 3, no note; one side with quorum 1 → COMPLETE_OF_DECLARED too; the legacy roles keep COMPLETE', async () => {
+    const two = createThirdsStorage({ triangle: { filecoin: mem('f'), third: mem('s') }, mirrors: [mem('d')] });
+    const r2 = await two.put(P, HELLO);
+    assert.equal(r2.state, 'COMPLETE_OF_DECLARED'); assert.equal(r2.accepted, 2); assert.equal(r2.declared, 2); assert.equal(r2.design_sides, 3); assert.equal(r2.note, 'fewer_than_three_declared'); assert.equal(r2.pending, undefined);
+    assert.deepEqual(two.pending(), [], 'nothing is owed: every declared side holds it');
+    const v2 = await two.verify('capsules');
+    assert.equal(v2.objects[0].verdict, 'CANONICAL_2_REPAIRING'); assert.equal(v2.objects[0].reason, 'fewer_than_three_declared'); assert.equal(v2.objects[0].declared, 2);
+    const { t } = triangle();
+    const r3 = await t.put(P, HELLO);
+    assert.equal(r3.state, 'COMPLETE'); assert.equal(r3.declared, 3); assert.equal(r3.design_sides, 3); assert.equal(r3.note, undefined);
+    const one = createThirdsStorage({ triangle: { third: mem('only') }, quorum: 1 });
+    const r1 = await one.put(P, HELLO);
+    assert.equal(r1.state, 'COMPLETE_OF_DECLARED'); assert.equal(r1.declared, 1); assert.equal(r1.note, 'fewer_than_three_declared');
+    const legacy = createThirdsStorage({ thirds: { home: mem('h'), swarm: mem('s2') } });
+    const rl = await legacy.put(P, HELLO);
+    assert.equal(rl.state, 'COMPLETE', 'the legacy roles are 0.1: no design count'); assert.equal(rl.note, undefined);
+  });
+
+  test('PAʻA TRI-5 · a MIRROR over a side\'s place is refused by check() — "a mirror shares a place with a side" — and before the first put; a mirror in its own place passes', async () => {
+    const root = await makeTmp('thirds-mirror-side-');
+    const side = createFsStorage({ root: join(root, 'x'), name: 'side-fs' });
+    const mirrorSame = createFsStorage({ root: join(root, 'x'), name: 'mirror-fs' });
+    const mirrorInside = createFsStorage({ root: join(root, 'x', 'sub'), name: 'mirror-inside' });
+    const mirrorOwn = createFsStorage({ root: join(root, 'y'), name: 'mirror-own' });
+    const bad = createThirdsStorage({ triangle: { swarm: mem('s'), filecoin: mem('f'), third: side }, mirrors: [mirrorSame], allowLocalSides: true });
+    const e = await rejects(bad.check());
+    assert.equal(e.code, 'bad_adapter'); assert.match(e.message, /a mirror shares a place with a side/); assert.deepEqual(e.details, { mirror: 'mirror-fs', side: { third: 'third', member: 'side-fs' } });
+    assert.equal((await rejects(bad.put(P, HELLO))).code, 'bad_adapter', 'the first operation runs the check');
+    assert.equal((await rejects(createThirdsStorage({ triangle: { swarm: mem('s'), filecoin: mem('f'), third: side }, mirrors: [mirrorInside], allowLocalSides: true }).check())).code, 'bad_adapter', 'one inside the other is one place');
+    const good = createThirdsStorage({ triangle: { swarm: mem('s'), filecoin: mem('f'), third: side }, mirrors: [mirrorOwn], allowLocalSides: true });
+    assert.deepEqual(await good.check(), { ok: true, thirds: 3, members: 3, mirrors: 1 });
+    assert.equal((await good.put(P, HELLO)).state, 'COMPLETE');
+  });
+
+  test('PAʻA TRI-13 · the kit\'s fs adapter — the owner\'s disk — is refused as a SIDE of the triangle (local_side) unless allowLocalSides: true (tests only); it is welcome as a mirror; the legacy roles are untouched', async () => {
+    const root = await makeTmp('thirds-local-side-');
+    const disk = createFsStorage({ root: join(root, 'disk'), name: 'disk' });
+    const e = assert.throws(() => createThirdsStorage({ triangle: { swarm: mem('s'), filecoin: mem('f'), third: disk } }), { code: 'bad_adapter', message: /owner's own disk and cannot be a SIDE/ });
+    void e;
+    try { createThirdsStorage({ triangle: { home: disk, swarm: mem('s') } }); assert.fail('accepted'); } catch (err) { assert.equal(err.details.reason, 'local_side'); assert.equal(err.details.third, 'home'); }
+    assert.equal(createThirdsStorage({ triangle: { swarm: mem('s'), filecoin: mem('f'), third: disk }, allowLocalSides: true })._roles, 'triangle');
+    assert.equal(createThirdsStorage({ triangle: { swarm: mem('s'), filecoin: mem('f'), third: mem('t') }, mirrors: [disk] })._mirrors.length, 1, 'a disk is a mirror');
+    assert.equal(createThirdsStorage({ thirds: { home: disk, swarm: mem('s') } })._roles, 'legacy', 'legacy roles: home votes, as 0.1 said');
+    assert.throws(() => createThirdsStorage({ triangle: { swarm: mem('s') }, allowLocalSides: 'yes' }), { code: 'bad_adapter' });
+  });
 });
 
 describe('thirds v0.2 · the mirrors take every write and the first read, and cast no vote', () => {

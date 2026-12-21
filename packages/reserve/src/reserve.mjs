@@ -20,7 +20,7 @@ import { buildPublicView } from './publicview.mjs';
 import { RECEIPT_SPEC, buildReceipt, receiptLine, verifyReceiptLines } from './receipts.mjs';
 import { DEFAULT_POLICY, WAKES_KEPT, agentCaps, decideWake, normalizePolicy, validateWakeRequest, WAKE_SPEC } from './policy.mjs';
 import { addSpend, addTotals, bucketOf, readBuckets, windowTotals } from './spend.mjs';
-import { ownerKeysFrom, refKeyFrom, createAgentShredKey, loadAgentShredKey, destroyAgentShredKey, hasAgentShredKey } from './keys.mjs';
+import { ownerKeysFrom, refKeyFrom, createAgentShredKey, loadAgentShredKey, destroyAgentShredKey, hasAgentShredKey, keySecretStrings } from './keys.mjs';
 import { FORGET_COOLING_DAYS, checkCancelShare, checkForgetShares, coolingUntil, normalizeHolders } from './forget.mjs';
 import { runProbes, validateProbeSpecs, identityProbe } from './probes.mjs';
 import { assertInside, copyTree, dirSize, listGraves, listTree, readFileSafe, removeGrave, removeTree, writeFileSafe } from './sandbox.mjs';
@@ -70,7 +70,7 @@ function assertAnchorsAdapter(a) {
 }
 
 export class Reserve {
-  #dir; #paths; #keys; #refKey; #runtimes; #storage; #capsule; #now; #rng; #hooks; #tmpDir; #scrub; #reg;
+  #dir; #paths; #keys; #refKey; #runtimes; #storage; #capsule; #now; #rng; #hooks; #tmpDir; #scrub; #secrets; #reg;
   #readyP = null;
   #wakes = new Map();
   /** Owner wake requests are minted HERE, in this process (makeWakeRequest with from.kind "owner"). A request that arrived as data — parsed JSON, a copy, a signed message — is never an owner request (RES-3). */
@@ -126,10 +126,12 @@ export class Reserve {
       this.#runtimes.set(name, rt);
     }
     this.#anchors = anchors === undefined || anchors === null ? null : assertAnchorsAdapter(anchors);
-    const secrets = [...this.#keys.secretStrings(), ...(this.#refKey ? [this.#refKey.toString('hex'), this.#refKey.toString('base64url')] : [])];
-    this.#scrub = makeScrubber(secrets);
+    this.#secrets = [...this.#keys.secretStrings(), ...(this.#refKey ? [this.#refKey.toString('hex'), this.#refKey.toString('base64url')] : [])];
+    this.#scrub = makeScrubber(this.#secrets);
     this.#reg = new Registry({ path: this.#paths.registry, lockPath: this.#paths.registryLock, hooks: this.#hooks });
   }
+  /** the scrubber's list grows when a per-agent shred key is loaded (PAʻA TRI-11): every form of it joins the owner keys' forms; the scrubber is rebuilt, never bypassed */
+  #addSecrets(strings) { this.#secrets.push(...strings.filter((s) => !this.#secrets.includes(s))); this.#scrub = makeScrubber(this.#secrets); }
 
   // ═══════════════════════════════════════════════ plumbing ═══════════════════════════════════════════════
   get ownerPublicKey() { return this.#keys.publicKey; }
@@ -193,11 +195,15 @@ export class Reserve {
   #openers() { return this.#keys.openers(); }
   /** the recipients a NEW capsule of this agent is wrapped for: a forgettable agent's ONE shred key (so destroying that key forgets every capsule), else the owner's bundle */
   #recipientsFor(entry) { return entry.shred_key ? [{ type: 'x25519', kid: entry.shred_key.kid, publicKey: entry.shred_key.publicKey }] : this.#keys.createRecipients(); }
-  /** the credentials that open this agent's capsules: the shred key from the vault (loaded once per process; gone = `no_shred_key`), else the owner's openers */
+  /**
+   * the credentials that open this agent's capsules: the shred key from the vault (loaded once per process, but the FILE is the truth — every call stats it first, so a key
+   * destroyed or lost since is `no_shred_key`, never a cached ghost that outlives its file: PAʻA TRI-3/TRI-4), else the owner's openers
+   */
   async #openersFor(entry) {
     if (!entry.shred_key) return this.#keys.openers();
+    if (!(await hasAgentShredKey(this.#dir, entry.slug))) { this.#shredKeys.delete(entry.slug); throw new ReserveError('no_shred_key', 'this agent\'s shred key is gone: its capsules cannot be opened by anyone (forgotten, or never made)'); }
     let k = this.#shredKeys.get(entry.slug);
-    if (!k) { k = await loadAgentShredKey(this.#dir, entry.slug); this.#shredKeys.set(entry.slug, k); }
+    if (!k) { k = await loadAgentShredKey(this.#dir, entry.slug); this.#shredKeys.set(entry.slug, k); this.#addSecrets(keySecretStrings(k)); }
     return [{ type: 'x25519', secretKey: k }];
   }
   /** the three key-holders of an agent (spec/thirds-0.1.md §2): the steward is always the owner key the Reserve trusts; agent and witness are registered with the agent */
@@ -397,7 +403,7 @@ export class Reserve {
       const behavior = this.#validateBehaviorProbes(spec.behavior_probes ?? []);
       const cap = this.#normalizeCapsulePolicy(spec.capsule_policy);
       // memory in thirds v0.2 (spec/thirds-0.2.md §3): the key-holders for a forget (steward = the owner key; agent + witness given here) and the per-agent shred key
-      const holders = normalizeHolders(spec.holders);
+      const holders = normalizeHolders(spec.holders, { steward: this.#keys.publicKey }); // three different keys: neither holder may be the owner's own (holder_is_owner)
       if (spec.forgettable !== undefined && typeof spec.forgettable !== 'boolean') throw new ReserveError('bad_agent', 'forgettable must be true or false');
       const forgettable = spec.forgettable === true;
       if (forgettable && (spec.state === 'resting' || spec.head)) throw new ReserveError('bad_agent', 'an adopted capsule was wrapped for other keys: a forgettable agent is registered new (its capsules are wrapped for its own shred key from the first rest)');
@@ -966,6 +972,8 @@ export class Reserve {
     const snapshot = { state: entry.state, state_since: entry.state_since };
     const gen = (entry.sandbox_gen ?? 0) + 1;
     const dir = this.#sandboxDir(slug, gen);
+    // the openers BEFORE the transition (PAʻA TRI-4): a forgettable agent whose shred key file is gone says `no_shred_key` here and never enters `waking`
+    const openers = await this.#openersFor(entry);
 
     await this.#transition(slug, 'waking', (e) => { e.waking = { from, request_id: req.id, pid: process.pid, started: isoSecond(nowMs), gen }; });
     await this.#hook('wake:waking_marked');
@@ -982,7 +990,7 @@ export class Reserve {
       await rt.provision({ slug, dir });
       const r = await restoreFromCopies({
         capsule: this.#capsule, adapters: this.#storage, agentRef: entry.agent_ref, head: entry.head, destDir: dir, hydrate: dec.hydrate, project: dec.project,
-        expectedOwnerPub: this.#keys.publicKey, openers: await this.#openersFor(entry), now: new Date(nowMs),
+        expectedOwnerPub: this.#keys.publicKey, openers, now: new Date(nowMs),
       });
       await this.#hook('wake:restored');
       if (!r.ok) {
@@ -1043,7 +1051,8 @@ export class Reserve {
       await this.#log('woke', { slug, hydrate: dec.hydrate, runtime: rtName, degraded: degraded.length });
       return { handle, receipt, restoreReport: report };
     } catch (err) {
-      if (!(err instanceof ReserveError)) {
+      // a crash of our own code, or a key that is missing / loose / gone: the agent never stays `waking` for it (recovery would clear it later; the door sees the truth now)
+      if (!(err instanceof ReserveError) || ['no_shred_key', 'key_missing', 'key_perms'].includes(err.code)) {
         try { const cur = this.#entry(slug); if (cur.state === 'waking') await revert(); } catch { /* recovery will finish it */ }
       }
       throw err;
@@ -1337,8 +1346,14 @@ export class Reserve {
           try { await this.cool(slug); } catch (err) { await this.#log('tick_skip', { slug, code: err?.code ?? 'error' }); }
           continue;
         }
-        if (e.state === 'forgetting' && e.forget && nowMs >= Date.parse(e.forget.cooling_until)) {
-          try { receipts.push(await this.completeForget(slug, { now: nowMs })); } catch (err) { await this.#log('tick_skip', { slug, code: err?.code ?? 'error' }); }
+        // FORGET (spec/thirds-0.2.md §3): the cooling clock is the Reserve's OWN (`this.#now()`), never tick's `now` — that argument drives the idle timer only (PAʻA TRI-1)
+        if (e.state === 'forgetting' && e.forget && this.#now() >= Date.parse(e.forget.cooling_until)) {
+          try { receipts.push(await this.#completeForget(slug, 'tick')); } catch (err) { await this.#log('tick_skip', { slug, code: err?.code ?? 'error' }); }
+          continue;
+        }
+        // a forgotten agent whose second phase is owed (the key still in the vault after a crash between phases, or its `forgotten` receipt not yet anchored) is finished here, every tick, until done
+        if (e.state === 'forgotten') {
+          try { await this.#finishForgotten(slug); } catch (err) { await this.#log('tick_skip', { slug, code: err?.code ?? 'error' }); }
           continue;
         }
         if (e.state !== 'active') continue;
@@ -1551,11 +1566,14 @@ export class Reserve {
   // ═══════════════════════════════════════════════ forget (memory in thirds v0.2 · spec/thirds-0.2.md §3) ═══════════════════════════════════════════════
   /**
    * FORGET by crypto-shredding — the one irreversible act, so ALL THREE key-holders (steward · agent · witness, spec/thirds-0.1.md §2) sign it and a cooling period runs.
-   * `shares` are the three holders' signed shares (forget.mjs signForgetShare) for one fresh request id. The agent must be at rest and registered `forgettable` (its
-   * capsules are wrapped for its own shred key alone). → the `forget_pending` receipt; the agent is `forgetting` (no wake) until completeForget() or cancelForget().
+   * `shares` are the three holders' signed shares (forget.mjs signForgetShare) for one fresh request id, each FRESH: its `ts` within ±300 s of the Reserve's own clock
+   * (`share_stale` otherwise). The agent must be at rest and registered `forgettable` (its capsules are wrapped for its own shred key alone). → the `forget_pending`
+   * receipt; the agent is `forgetting` (no wake) until completeForget() or cancelForget(). THE CLOCK IS THE RESERVE'S: no caller names the time (PAʻA review TRI-1,
+   * 21 Dec 2026 — a `now` argument let the steward skip the cooling period); the cooling period is measured by `createReserve({ clock })` and nothing else.
+   * `forget_seen` keeps the last 200 request ids (a cancelled or completed request is never replayed; with the ±300 s freshness rule an old set is unusable anyway — the list is the belt).
    * Nothing on any network is touched, now or later: Swarm cannot delete; Filecoin and Storj only lapse when unpaid — forgetting destroys the KEY, never a byte of a copy.
    */
-  async forget(slug, { shares, now } = {}) {
+  async forget(slug, { shares } = {}) {
     await this.#ready();
     return this.#run(async () => {
       assertSlug(slug);
@@ -1566,26 +1584,31 @@ export class Reserve {
         if (!entry.shred_key) throw new ReserveError('not_forgettable', 'this agent was not registered forgettable: its capsules are wrapped for the owner\'s recovery key (and passphrase), which the Reserve cannot destroy for one agent alone — a forgettable agent is registered with forgettable: true and gets its own shred key');
         const holders = this.#holdersOf(entry);
         if (!holders) throw new ReserveError('holders_missing', 'forgetting needs the three key-holders: the steward (the owner key) and, registered with the agent, the agent\'s key and a witness\'s key (holders: { agent, witness })');
-        const v = checkForgetShares({ shares, holders, agentRef: entry.agent_ref });
-        if (!v.ok) throw new ReserveError('forget_refused', `the forget is refused (${v.reason}${v.missing ? ': missing ' + v.missing.join(', ') : ''}) — forgetting needs ALL THREE key-holders: steward, agent, witness`, { reason: v.reason, ...(v.missing ? { missing: v.missing } : {}), ...(v.role ? { role: v.role } : {}) });
+        const nowMs = this.#now(); // the cooling clock is the Reserve's — never a caller's (PAʻA TRI-1)
+        const v = checkForgetShares({ shares, holders, agentRef: entry.agent_ref, nowMs });
+        if (!v.ok) throw new ReserveError('forget_refused', `the forget is refused (${v.reason}${v.missing ? ': missing ' + v.missing.join(', ') : ''}) — forgetting needs ALL THREE key-holders: steward, agent, witness, each a different key, each share signed within 300 s of now`, { reason: v.reason, ...(v.missing ? { missing: v.missing } : {}), ...(v.role ? { role: v.role } : {}) });
         if ((entry.forget_seen ?? []).includes(v.request_id)) throw new ReserveError('replayed_request', 'this forget request id has already been used: a cancelled or completed forget cannot be replayed — the holders sign a new request');
-        const nowMs = now === undefined ? this.#now() : toMs(now);
         const until = coolingUntil(nowMs, FORGET_COOLING_DAYS);
         const receipt = await this.#commit(slug, (e) => {
           assertTransition(e.state, 'forgetting');
           e.forget = { request_id: v.request_id, requested_at: isoSecond(nowMs), cooling_until: until, cooling_days: FORGET_COOLING_DAYS, from: e.state, by: v.by, shares: shares.map((x) => ({ role: x.role, signer: x.signer, ts: x.ts, id: sha256Hex(JSON.stringify(x)) })) };
-          e.forget_seen = [...(e.forget_seen ?? []), v.request_id].slice(-50);
+          e.forget_seen = [...(e.forget_seen ?? []), v.request_id].slice(-200);
           e.state = 'forgetting';
           e.state_since = isoSecond(nowMs);
         }, { type: 'forget_pending', capsule_id: entry.head?.capsule_id ?? null, capsule_seq: entry.head?.seq ?? null, detail: { request_id: v.request_id, by: v.by, holders, cooling_days: FORGET_COOLING_DAYS, cooling_until: until, what_happens: 'at cooling_until every wrap of this agent\'s data key is destroyed (the vault file, the registry\'s public half); the sealed bytes stay on the networks as noise; any ONE holder may cancel until then and nothing is lost' } }, { nowMs });
+        this.#shredKeys.delete(slug); // no cached key outlives the decision: the file is the truth from here on
         await this.#log('forget_pending', { slug, request_id: v.request_id, cooling_until: until });
         return receipt;
       } finally { await lock.release(); }
     });
   }
 
-  /** ANY ONE holder cancels a forget during its cooling period with a signed `cancel` share for the same request → `forget_cancelled`; the agent goes back where it was (resting or cold). Nothing was lost. */
-  async cancelForget(slug, { share, now } = {}) {
+  /**
+   * ANY ONE holder cancels a forget during its cooling period with a signed `cancel` share for the same request → `forget_cancelled`; the agent goes back where it was
+   * (resting or cold). Nothing was lost — and that is checked, not assumed: a cancel while the shred key file is already GONE is refused `key_gone` (PAʻA TRI-3: a keyless
+   * agent must never come back as a living one); such an agent can only be completed. The clock is the Reserve's.
+   */
+  async cancelForget(slug, { share } = {}) {
     await this.#ready();
     return this.#run(async () => {
       assertSlug(slug);
@@ -1594,9 +1617,10 @@ export class Reserve {
         const entry = this.#entry(slug);
         if (entry.state !== 'forgetting' || !entry.forget) throw new ReserveError('not_forgetting', `no forget is running for this agent (it is ${entry.state})`, { state: entry.state });
         const holders = this.#holdersOf(entry);
-        const v = checkCancelShare({ share, holders, agentRef: entry.agent_ref, requestId: entry.forget.request_id });
-        if (!v.ok) throw new ReserveError('cancel_refused', `the cancel is refused (${v.reason}) — one signed cancel share by any of the three holders, for this request`, { reason: v.reason });
-        const nowMs = now === undefined ? this.#now() : toMs(now);
+        const nowMs = this.#now();
+        const v = checkCancelShare({ share, holders, agentRef: entry.agent_ref, requestId: entry.forget.request_id, nowMs });
+        if (!v.ok) throw new ReserveError('cancel_refused', `the cancel is refused (${v.reason}) — one signed cancel share by any of the three holders, for this request, signed within 300 s of now`, { reason: v.reason });
+        if (!(await hasAgentShredKey(this.#dir, slug))) throw new ReserveError('key_gone', 'this agent\'s shred key file is already gone: there is nothing to go back to — a keyless agent is never returned to rest; the forget can only complete', { request_id: entry.forget.request_id });
         const back = entry.forget.from;
         const receipt = await this.#commit(slug, (e) => {
           assertTransition(e.state, back);
@@ -1611,53 +1635,92 @@ export class Reserve {
   }
 
   /**
-   * The end of the cooling period (tick() calls this; the owner may too): the agent's shred key is DESTROYED (the 0600 vault file overwritten and unlinked, the registry's
-   * public half removed) — every wrap of every data key of this agent dies with it; the `forgotten` receipt is written and anchored; the agent is `forgotten` (no wake).
-   * The networks are never touched: the receipt lists what each copy still holds — noise now — and names the owner's own mirrors as the owner's to wipe by hand (law L5:
-   * the kit deletes no stored object). Before the cooling period has passed → `cooling`.
+   * The end of the cooling period — the owner's hand (tick() takes the same road with `completed_by: 'tick'`). TWO PHASES (PAʻA TRI-3 + TRI-7):
+   *   1. the `forgotten` receipt is COMMITTED first (state `forgotten`, `shred_key.destruction: 'pending'`) and anchored like every receipt — the anchor is evidence, not a
+   *      gate: a failure is recorded in the entry and retried by tick() until it stands;
+   *   2. THEN the shred key is destroyed (the 0600 vault file overwritten with random bytes and unlinked; the registry keeps only the kid) — idempotently, and again on
+   *      every tick() while the file is still there, so a crash between the phases leaves a forgotten agent with an owed destruction, never a destroyed key with no record.
+   * Every wrap of every data key of this agent dies with the file; the agent is `forgotten` (no wake). The networks are never touched: the receipt lists what each copy
+   * still holds — noise now — and names the owner's own mirrors as the owner's to wipe by hand (law L5: the kit deletes no stored object). Before the cooling period has
+   * passed → `cooling`; the clock is the Reserve's own, no caller names the time (TRI-1).
    */
-  async completeForget(slug, { now } = {}) {
+  async completeForget(slug) {
     await this.#ready();
-    return this.#run(async () => {
-      assertSlug(slug);
-      const lock = await this.#lock(slug);
-      try {
-        const entry = this.#entry(slug);
-        if (entry.state !== 'forgetting' || !entry.forget) throw new ReserveError('not_forgetting', `no forget is running for this agent (it is ${entry.state})`, { state: entry.state });
-        const nowMs = now === undefined ? this.#now() : toMs(now);
-        if (nowMs < Date.parse(entry.forget.cooling_until)) throw new ReserveError('cooling', `the cooling period runs until ${entry.forget.cooling_until}; any holder may still cancel`, { cooling_until: entry.forget.cooling_until });
-        // what every copy still holds (read-only): the triangle's sides stay as they are, the owner's places are named for the owner's hands
-        const prefix = `capsules/${entry.agent_ref}`;
-        const copies = [];
-        for (const a of this.#storage) {
-          if (typeof a.mirrorsHolding === 'function') { copies.push({ adapter: a.name, kind: a.kind, triangle: 'untouched', mirrors: await a.mirrorsHolding(prefix).catch(() => []) }); continue; }
-          let n = null;
-          try { n = (await a.list(prefix)).length; } catch { n = null; }
-          copies.push({ adapter: a.name, kind: a.kind, objects: n, note: 'the owner\'s copy: noise now — wipe it by hand to save space; the kit holds no deletion verb (law L5)' });
-        }
-        const had = await hasAgentShredKey(this.#dir, slug);
-        const key = had ? await destroyAgentShredKey(this.#dir, slug) : { kid: entry.shred_key?.kid ?? null, destroyed: false, already_gone: true };
-        this.#shredKeys.delete(slug);
-        const h = this.#handles.get(slug);
-        if (h) { await this.#runtime(entry.runtime.adapter).stop(h.handle).catch(() => {}); this.#handles.delete(slug); }
-        const receipt = await this.#commit(slug, (e) => {
-          assertTransition(e.state, 'forgotten');
-          e.state = 'forgotten';
-          e.state_since = isoSecond(nowMs);
-          e.shred_key = { kid: key.kid, destroyed_at: isoSecond(nowMs) };
-          e.forgotten = { at: isoSecond(nowMs), request_id: e.forget.request_id, by: e.forget.by };
-          delete e.forget;
-          e.sandbox = null;
-        }, { type: 'forgotten', capsule_id: entry.head?.capsule_id ?? null, capsule_seq: entry.head?.seq ?? null, detail: {
-          request_id: entry.forget.request_id, requested_at: entry.forget.requested_at, completed_at: isoSecond(nowMs), by: entry.forget.by, cooling_days: entry.forget.cooling_days,
-          key: { kid: key.kid, wraps_destroyed: key.destroyed ? 'the vault file was overwritten with random bytes and unlinked; the registry keeps only the kid' : 'the vault file was already gone; the registry keeps only the kid' },
-          networks: 'untouched — forgotten by key destruction: the sealed bytes remain on public networks and are unreadable by anyone, including us',
-          copies,
-        } }, { nowMs });
-        await this.#log('forgotten', { slug, request_id: entry.forget.request_id });
-        return receipt;
-      } finally { await lock.release(); }
+    return this.#run(() => this.#completeForget(slug, 'owner'));
+  }
+
+  async #completeForget(slug, completedBy) {
+    assertSlug(slug);
+    const lock = await this.#lock(slug);
+    try {
+      const entry = this.#entry(slug);
+      if (entry.state !== 'forgetting' || !entry.forget) throw new ReserveError('not_forgetting', `no forget is running for this agent (it is ${entry.state})`, { state: entry.state });
+      const nowMs = this.#now(); // the cooling clock is the Reserve's — never the caller's (PAʻA TRI-1)
+      if (nowMs < Date.parse(entry.forget.cooling_until)) throw new ReserveError('cooling', `the cooling period runs until ${entry.forget.cooling_until}; any holder may still cancel`, { cooling_until: entry.forget.cooling_until });
+      // what every copy still holds (read-only): the triangle's sides stay as they are, the owner's places are named for the owner's hands
+      const prefix = `capsules/${entry.agent_ref}`;
+      const copies = [];
+      for (const a of this.#storage) {
+        if (typeof a.mirrorsHolding === 'function') { copies.push({ adapter: a.name, kind: a.kind, triangle: 'untouched', mirrors: await a.mirrorsHolding(prefix).catch(() => []) }); continue; }
+        let n = null;
+        try { n = (await a.list(prefix)).length; } catch { n = null; }
+        copies.push({ adapter: a.name, kind: a.kind, objects: n, note: 'the owner\'s copy: noise now — wipe it by hand to save space; the kit holds no deletion verb (law L5)' });
+      }
+      const h = this.#handles.get(slug);
+      if (h) { await this.#runtime(entry.runtime.adapter).stop(h.handle).catch(() => {}); this.#handles.delete(slug); }
+      const kid = entry.shred_key?.kid ?? null;
+      const present = await hasAgentShredKey(this.#dir, slug);
+      // PHASE 1 — the record: the receipt is written (and anchored, evidence not gate) while the key still exists; the registry says the destruction is owed
+      const receipt = await this.#commit(slug, (e) => {
+        assertTransition(e.state, 'forgotten');
+        e.state = 'forgotten';
+        e.state_since = isoSecond(nowMs);
+        e.shred_key = { kid, destruction: 'pending' };
+        e.forgotten = { at: isoSecond(nowMs), request_id: e.forget.request_id, by: e.forget.by, completed_by: completedBy, key_destruction: 'pending' };
+        delete e.forget;
+        e.sandbox = null;
+      }, { type: 'forgotten', capsule_id: entry.head?.capsule_id ?? null, capsule_seq: entry.head?.seq ?? null, detail: {
+        request_id: entry.forget.request_id, requested_at: entry.forget.requested_at, completed_at: isoSecond(nowMs), completed_by: completedBy, by: entry.forget.by, cooling_days: entry.forget.cooling_days,
+        key: { kid, destruction: 'pending', wraps_destroyed: present ? 'the vault file is overwritten with random bytes and unlinked right after this receipt (and on every tick until it is gone); the registry keeps only the kid' : 'the vault file was already gone before completion; the registry keeps only the kid' },
+        networks: 'untouched — forgotten by key destruction: the sealed bytes remain on public networks and are unreadable by anyone, including us',
+        copies,
+      } }, { nowMs });
+      await this.#log('forgotten', { slug, request_id: entry.forget.request_id, completed_by: completedBy });
+      await this.#hook('forget:committed');
+      // PHASE 2 — the act: idempotent; a failure here leaves `destruction: 'pending'` for the next tick
+      await this.#destroyShredKey(slug);
+      return receipt;
+    } finally { await lock.release(); }
+  }
+
+  /** the second phase of a forget, idempotent: destroy the vault file if it is still there, drop the cached key, mark the registry; called by completion and by every tick while owed */
+  async #destroyShredKey(slug) {
+    const entry = this.#entry(slug);
+    const had = await hasAgentShredKey(this.#dir, slug);
+    const key = had ? await destroyAgentShredKey(this.#dir, slug) : { kid: entry.shred_key?.kid ?? null, destroyed: false, already_gone: true };
+    this.#shredKeys.delete(slug);
+    const nowMs = this.#now();
+    await this.#reg.updateAgent(slug, (e) => {
+      e.shred_key = { kid: e.shred_key?.kid ?? null, destroyed_at: isoSecond(nowMs) };
+      if (e.forgotten) e.forgotten.key_destruction = 'destroyed';
     });
+    await this.#log('key_destroyed', { slug, kid: key.kid, ...(key.already_gone ? { already_gone: true } : {}) });
+    return key;
+  }
+
+  /** a forgotten agent's owed second phase (tick): the key destroyed if the file is still there; the `forgotten` receipt re-anchored if its anchoring failed */
+  async #finishForgotten(slug) {
+    const entry = this.#entry(slug);
+    if (entry.state !== 'forgotten') return;
+    let lock;
+    try { lock = await this.#lock(slug, 0); } catch { return; }
+    try {
+      if (entry.shred_key?.destruction === 'pending' || await hasAgentShredKey(this.#dir, slug)) await this.#destroyShredKey(slug);
+      if (this.#anchors && entry.anchor?.state === 'failed' && entry.receipt_head && entry.anchor.receipt_id === entry.receipt_head.id) {
+        const receipt = (await this.#readReceiptLines(slug)).receipts.find((r) => r.id === entry.receipt_head.id && r.type === 'forgotten');
+        if (receipt) await this.#anchor(slug, receipt);
+      }
+    } finally { await lock.release(); }
   }
 
   /** Reclaim the sandboxes of a RESTING agent: needs the owner's approval, a fresh passing drill with enough copies, and a path inside the sandbox root. */

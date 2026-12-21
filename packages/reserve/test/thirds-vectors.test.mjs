@@ -38,7 +38,7 @@ describe('spec/vectors/thirds-v2.json — the roles of v0.2: the triangle votes,
   for (const c of roles.cases) {
     test(`${c.id} · ${c.title}`, () => {
       if (c.write) {
-        assert.equal(writeState({ accepted: c.write.accepted, of: c.write.of, ...(c.write.quorum ? { quorum: c.write.quorum } : {}) }), c.expect.state);
+        assert.equal(writeState({ accepted: c.write.accepted, of: c.write.of, ...(c.write.quorum ? { quorum: c.write.quorum } : {}), ...(c.write.design ? { design: c.write.design } : {}) }), c.expect.state);
         return;
       }
       const sides = Object.fromEntries(Object.entries(c.sides).map(([k, v]) => [k, real2(v)]));

@@ -16,8 +16,11 @@ import { HEX64 } from './thirds-verdict.mjs';
 export const ROLES = Object.freeze(['triangle', 'legacy']);
 /** the design's three sides, in read order: the cheap public shelf first, the cold proof-of-storage copy, then the pay-once third; any other side name follows in the order given */
 export const TRIANGLE_ORDER = Object.freeze(['swarm', 'filecoin', 'third']);
-/** what a put ended as: every side accepted · a quorum accepted and the rest is owed (the Reserve tick retries) · fewer than the quorum (refused, nothing hidden) */
-export const WRITE_STATES = Object.freeze(['COMPLETE', 'PENDING_COMPLETE', 'put_failed']);
+/**
+ * what a put ended as: every side of the design's three accepted · every DECLARED side accepted but fewer than three are declared (honest: nothing is owed, and nothing
+ * claims the whole triangle — PAʻA TRI-6) · a quorum accepted and the rest is owed (the Reserve tick retries) · fewer than the quorum (refused, nothing hidden)
+ */
+export const WRITE_STATES = Object.freeze(['COMPLETE', 'COMPLETE_OF_DECLARED', 'PENDING_COMPLETE', 'put_failed']);
 /** the design's three networks: a triangle (or a content class's triangle) that declares fewer never claims the whole-triangle verdict */
 export const DESIGN_SIDES = 3;
 
@@ -35,16 +38,20 @@ export function declaredVerdict(v, declared) {
 }
 
 /**
- * The write state of one put (spec/thirds-0.2.md §2): `accepted` sides out of `of`, against the `quorum`.
- *   every side accepted → COMPLETE · quorum ≤ accepted < of → PENDING_COMPLETE (the sides that refused are owed and named by the caller) · accepted < quorum → put_failed
+ * The write state of one put (spec/thirds-0.2.md §2): `accepted` sides out of `of`, against the `quorum`; `design` (the triangle's three, when given) says how many the design wants.
+ *   every side accepted → COMPLETE — or COMPLETE_OF_DECLARED when `of < design` (every declared side took it, but the triangle declares fewer than the design's three: the put
+ *   is whole for what was declared and never says COMPLETE for the whole triangle — PAʻA TRI-6) · quorum ≤ accepted < of → PENDING_COMPLETE (the sides that refused are owed
+ *   and named by the caller) · accepted < quorum → put_failed
  * A version only one network holds is never canonical, so with the default quorum of 2 one accepting side is `put_failed` — no single gateway "updates" the memory.
  */
-export function writeState({ accepted, of, quorum = 2 } = {}) {
+export function writeState({ accepted, of, quorum = 2, design } = {}) {
   for (const [k, v] of [['accepted', accepted], ['of', of], ['quorum', quorum]]) if (!Number.isInteger(v) || v < 0) throw new ReserveError('bad_verdict_input', `writeState: ${k} must be a non-negative integer`);
   if (quorum < 1) throw new ReserveError('bad_verdict_input', 'writeState: quorum must be at least 1');
   if (accepted > of) throw new ReserveError('bad_verdict_input', 'writeState: more sides accepted than exist');
+  if (design !== undefined && (!Number.isInteger(design) || design < 1)) throw new ReserveError('bad_verdict_input', 'writeState: design must be a positive integer when given');
   if (accepted < quorum) return 'put_failed';
-  return accepted === of ? 'COMPLETE' : 'PENDING_COMPLETE';
+  if (accepted < of) return 'PENDING_COMPLETE';
+  return design !== undefined && of < design ? 'COMPLETE_OF_DECLARED' : 'COMPLETE';
 }
 
 /**

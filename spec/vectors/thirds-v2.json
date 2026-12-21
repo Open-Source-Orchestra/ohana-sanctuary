@@ -1,6 +1,6 @@
 {
   "spec": "ohana-thirds/0.2",
-  "about": "Role vectors for spec/thirds-0.2.md (the permanent triangle and the mirrors). Every hash is a synthetic placeholder (a repeated hex digit), never a real capsule. `sides` is the per-side input of verdictOf (the TRIANGLE: swarm · filecoin · third — the only votes); `mirrors` are the owner's own places and their copies (ZERO votes); `anchoredHash` is present only when the anchor was looked up. `expect.verdict`/`canonical` come from verdictOf over the sides ALONE; `expect.mirrors_repair` is mirrorPlan's list of mirrors rewritten FROM the triangle (never the reverse). `write` cases give the sides that accepted a put and expect writeState. Replayed by packages/reserve/test/thirds-vectors.test.mjs; an implementation must reproduce every `expect`. `declared` cases (c01–c03) give a content class's sides and expect declaredVerdict: a class that declares the design's three networks may reach CANONICAL_3; a class with two declared never does (CANONICAL_2_REPAIRING · fewer_than_three_declared).",
+  "about": "Role vectors for spec/thirds-0.2.md (the permanent triangle and the mirrors). Every hash is a synthetic placeholder (a repeated hex digit), never a real capsule. `sides` is the per-side input of verdictOf (the TRIANGLE: swarm · filecoin · third — the only votes); `mirrors` are the owner's own places and their copies (ZERO votes); `anchoredHash` is present only when the anchor was looked up. `expect.verdict`/`canonical` come from verdictOf over the sides ALONE; `expect.mirrors_repair` is mirrorPlan's list of mirrors rewritten FROM the triangle (never the reverse). `write` cases give the sides that accepted a put (and, since 21 Dec 2026, the `design` count when the triangle form is meant) and expect writeState — a put whole for FEWER declared sides than the design is COMPLETE_OF_DECLARED, never COMPLETE. Replayed by packages/reserve/test/thirds-vectors.test.mjs; an implementation must reproduce every `expect`. `declared` cases (c01–c03) give a content class's sides and expect declaredVerdict: a class that declares the design's three networks may reach CANONICAL_3; a class with two declared never does (CANONICAL_2_REPAIRING · fewer_than_three_declared).",
   "license": "CC BY-SA 4.0 (text) · the replay test is GPL-3.0-or-later",
   "hashes": {
     "A": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -255,6 +255,43 @@
       "write": {
         "of": 4,
         "accepted": 3
+      },
+      "expect": {
+        "state": "PENDING_COMPLETE"
+      }
+    },
+    {
+      "id": "w07",
+      "title": "write: a triangle declaring TWO sides against the design's three, both accepted → COMPLETE_OF_DECLARED (whole for what was declared; never COMPLETE for the triangle — PAʻA review TRI-6, 21 Dec 2026)",
+      "write": {
+        "of": 2,
+        "accepted": 2,
+        "design": 3
+      },
+      "expect": {
+        "state": "COMPLETE_OF_DECLARED"
+      }
+    },
+    {
+      "id": "w08",
+      "title": "write: three sides declared against the design's three, all accepted → COMPLETE (the design is met)",
+      "write": {
+        "of": 3,
+        "accepted": 3,
+        "design": 3
+      },
+      "expect": {
+        "state": "COMPLETE"
+      }
+    },
+    {
+      "id": "w09",
+      "title": "write: two declared, one accepted, quorum 1 → PENDING_COMPLETE (owed first; the declared count is said separately)",
+      "write": {
+        "of": 2,
+        "accepted": 1,
+        "quorum": 1,
+        "design": 3
       },
       "expect": {
         "state": "PENDING_COMPLETE"

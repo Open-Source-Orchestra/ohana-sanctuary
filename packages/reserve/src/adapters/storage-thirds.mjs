@@ -83,7 +83,11 @@ export function thirdAnswer(members) {
   return { hash: ranked[0][0], status: 'ok' };
 }
 
-function normalizeSides(sides, order, what, seen) {
+/** the kit's own LOCAL adapters: a disk under the owner's hand. A 0.2 SIDE is a public network; the owner's disk is a MIRROR (PAʻA TRI-13). `mem` is a test double and stays allowed (every suite votes with it). */
+const LOCAL_ADAPTERS = new Set(['fs']);
+function adapterKindOf(m) { try { const d = m.describe(); return d && typeof d.adapter === 'string' ? d.adapter : null; } catch { return null; } }
+
+function normalizeSides(sides, order, what, seen, { localSides = true } = {}) {
   if (!sides || typeof sides !== 'object' || Array.isArray(sides)) throw new ReserveError('bad_adapter', `thirds storage needs ${what}`);
   const given = Object.keys(sides);
   if (given.length === 0) throw new ReserveError('bad_adapter', 'thirds storage needs at least one third');
@@ -96,6 +100,7 @@ function normalizeSides(sides, order, what, seen) {
     for (const m of members) {
       assertStorageAdapter(m);
       if (seen.has(m)) throw new ReserveError('bad_adapter', `adapter "${m.name}" appears in two thirds or twice in one: one adapter is one failure domain`);
+      if (!localSides && LOCAL_ADAPTERS.has(adapterKindOf(m))) throw new ReserveError('bad_adapter', `adapter "${m.name}" (${adapterKindOf(m)}) is the owner's own disk and cannot be a SIDE of the triangle (${third}): a side is a public network with its own operator; the owner's places are mirrors — put it under mirrors, or pass allowLocalSides: true (tests only)`, { third, member: m.name, reason: 'local_side' });
       seen.add(m);
     }
     return { third, members };
@@ -124,13 +129,16 @@ function normalizeMirrors(mirrors, seen) {
  *             DISPUTED; never a vote (it cannot make an absent hash canonical). The caller wires it to packages/hcs-anchor (or anything); this library makes
  *             no network call itself
  *   pending   optional plain array the owner persists (like an index): the puts that reached a quorum but not every side, finished by completePending()
+ *   allowLocalSides  (triangle roles) false by default: the kit's `fs` adapter — the owner's own disk — is refused as a SIDE (`bad_adapter`, reason `local_side`; it belongs
+ *             under `mirrors`); true only in tests
  */
-export function createThirdsStorage({ thirds, triangle, mirrors = [], quorum = 2, anchored, name = 'thirds', pending = [] } = {}) {
+export function createThirdsStorage({ thirds, triangle, mirrors = [], quorum = 2, anchored, name = 'thirds', pending = [], allowLocalSides = false } = {}) {
   if (thirds !== undefined && triangle !== undefined) throw new ReserveError('bad_adapter', 'thirds storage: give either { triangle, mirrors } (v0.2 roles) or { thirds } (legacy roles), not both');
+  if (typeof allowLocalSides !== 'boolean') throw new ReserveError('bad_adapter', 'thirds storage: allowLocalSides must be true or false');
   const roles = triangle !== undefined ? 'triangle' : 'legacy';
   const seen = new Set();
   const T = roles === 'triangle'
-    ? normalizeSides(triangle, TRIANGLE_ORDER, '{ triangle: { swarm: adapter, filecoin: adapter, third: adapter, … }, mirrors: [adapter, …] }', seen)
+    ? normalizeSides(triangle, TRIANGLE_ORDER, '{ triangle: { swarm: adapter, filecoin: adapter, third: adapter, … }, mirrors: [adapter, …] }', seen, { localSides: allowLocalSides })
     : normalizeSides(thirds, READ_ORDER, '{ thirds: { home: [adapter, …], swarm?: adapter, filecoin?: adapter, … } } or { triangle: { … }, mirrors: [...] }', seen);
   const M = normalizeMirrors(mirrors, seen);
   if (!Number.isInteger(quorum) || quorum < 1) throw new ReserveError('bad_adapter', 'thirds storage: quorum must be a positive integer');
@@ -142,7 +150,11 @@ export function createThirdsStorage({ thirds, triangle, mirrors = [], quorum = 2
   const reachable = T.length >= quorum;
   const byName = new Map(T.map((t) => [t.third, t]));
 
-  /** ONE place per side, across sides: two members of DIFFERENT sides over one place (same id, or one path inside the other) → bad_adapter. Memoized; runs before the first operation. */
+  /**
+   * ONE place per side, across sides: two members of DIFFERENT sides over one place (same id, or one path inside the other) → bad_adapter; and NO MIRROR on a side's place
+   * (PAʻA TRI-5: two adapter objects over one directory passed the object check while the `forgotten` receipt named a side as the owner's to wipe) → bad_adapter.
+   * Memoized; runs before the first operation.
+   */
   let checked = null;
   async function check() {
     const places = [];
@@ -152,6 +164,12 @@ export function createThirdsStorage({ thirds, triangle, mirrors = [], quorum = 2
         if (places[i].third !== places[j].third && sharesPlace(places[i].place, places[j].place)) {
           throw new ReserveError('bad_adapter', `two thirds share one place: "${places[i].name}" (${places[i].third}) and "${places[j].name}" (${places[j].third}) live in the same place or one inside the other — one place is one failure domain and one vote`, { a: { third: places[i].third, member: places[i].name }, b: { third: places[j].third, member: places[j].name } });
         }
+      }
+    }
+    for (const m of M) {
+      const place = await placeOf(m);
+      for (const s of places) {
+        if (sharesPlace(place, s.place)) throw new ReserveError('bad_adapter', `a mirror shares a place with a side: mirror "${m.name}" and "${s.name}" (${s.third}) live in the same place or one inside the other — a mirror is the owner's to wipe, a side is never; one place cannot be both`, { mirror: m.name, side: { third: s.third, member: s.name } });
       }
     }
     return { ok: true, thirds: T.length, members: places.length, ...(M.length ? { mirrors: M.length } : {}) };
@@ -282,9 +300,13 @@ export function createThirdsStorage({ thirds, triangle, mirrors = [], quorum = 2
         if (ok) accepted++;
         report[t.third] = r;
       }
-      const state = writeState({ accepted, of: T.length, quorum });
+      // the write state against the DESIGN (triangle roles): every declared side accepting is COMPLETE only when three are declared — fewer is COMPLETE_OF_DECLARED, said in the result, never COMPLETE (PAʻA TRI-6)
+      const state = writeState({ accepted, of: T.length, quorum, ...(roles === 'triangle' ? { design: DESIGN_SIDES } : {}) });
       const owed = T.filter((t) => !report[t.third].ok).map((t) => t.third);
-      const out = { path: p, bytes: b.length, accepted, quorum, state, thirds: report, ...(M.length ? { mirrors: mirrorsReport } : {}), ...(state === 'PENDING_COMPLETE' ? { pending: owed } : {}) };
+      const out = {
+        path: p, bytes: b.length, accepted, quorum, state, declared: T.length, design_sides: DESIGN_SIDES, thirds: report, ...(M.length ? { mirrors: mirrorsReport } : {}),
+        ...(state === 'PENDING_COMPLETE' ? { pending: owed } : {}), ...(roles === 'triangle' && T.length < DESIGN_SIDES ? { note: 'fewer_than_three_declared' } : {}),
+      };
       if (accepted < quorum) throw new ReserveError('put_failed', `only ${accepted} of ${T.length} thirds accepted the write (quorum ${quorum}${reachable ? '' : ' — unreachable with ' + T.length + ' third' + (T.length === 1 ? '' : 's')})`, out);
       if (state === 'PENDING_COMPLETE') {
         const sha = sha256Hex(b);

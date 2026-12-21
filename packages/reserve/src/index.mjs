@@ -59,7 +59,8 @@ export { createNotionDriver, NOTION_VERSION, NOTION_MAX_BYTES } from './adapters
 export { createFileverseDriver, FILEVERSE_CHAINS, FILEVERSE_MAX_BYTES } from './adapters/drivers/fileverse.mjs';
 export { createThirdsStorage, verdictOf, thirdAnswer, THIRDS_SPEC, LEGACY_SPEC, READ_ORDER, TRIANGLE_ORDER, VERDICTS, ROLES, WRITE_STATES, DESIGN_SIDES, writeState, mirrorPlan, declaredVerdict } from './adapters/storage-thirds.mjs';
 export { createClassedStorage, defaultClassify, CLASSES_SPEC } from './adapters/storage-classes.mjs';
-export { createGitMirrorDriver, GIT_MIRROR_MAX_BYTES } from './adapters/drivers/git-mirror.mjs';
+export { createGitMirrorDriver, checkMirrorKey, GIT_MIRROR_MAX_BYTES, GITHUB_REPO_SOFT_BYTES, GITHUB_REPO_HARD_BYTES } from './adapters/drivers/git-mirror.mjs';
+export { signForgetShare, checkForgetShare, checkForgetShares, checkCancelShare, normalizeHolders, coolingUntil, FORGET_SPEC, FORGET_ROLES, FORGET_COOLING_DAYS, FORGET_SHARE_SKEW_MS } from './forget.mjs';
 export { createLocalRuntime } from './adapters/runtime-local.mjs';
 export { createOpenAIRuntime } from './adapters/runtime-openai.mjs';
 export { createTaurusRuntime, beaconLine, taurusLabel, BEACON_PREFIX } from './runtimes/taurus.mjs';

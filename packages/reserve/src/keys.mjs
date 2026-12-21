@@ -69,16 +69,18 @@ export class OwnerKeys {
   secretStrings() {
     const s = [];
     if (this.#passphrase) s.push(this.#passphrase);
-    for (const k of [this.#secretKey, this.#recovery?.secretKey]) {
-      if (!k) continue;
-      const der = k.export({ format: 'der', type: 'pkcs8' });
-      s.push(b64u.encode(der), der.toString('hex'), b64u.encode(der.subarray(-32)), der.subarray(-32).toString('hex'));
-    }
+    for (const k of [this.#secretKey, this.#recovery?.secretKey]) if (k) s.push(...keySecretStrings(k));
     return s;
   }
   toJSON() { return { publicKey: this.publicKey, recoveryPublicKey: this.recoveryPublicKey, hasPassphrase: this.hasPassphrase }; }
   [inspect.custom]() { return `OwnerKeys { publicKey: '${this.publicKey}', secrets: [hidden] }`; }
   toString() { return `OwnerKeys(${this.publicKey})`; }
+}
+
+/** the forms of one private KeyObject that must never appear in a log or an error: the PKCS#8 DER and its raw 32-byte tail, base64url and hex (the scrubber's list; the shred keys join it when loaded — PAʻA TRI-11) */
+export function keySecretStrings(k) {
+  const der = k.export({ format: 'der', type: 'pkcs8' });
+  return [b64u.encode(der), der.toString('hex'), b64u.encode(der.subarray(-32)), der.subarray(-32).toString('hex')];
 }
 
 /** Accept an OwnerKeys or a plain bundle { publicKey, secretKey, recovery?, passphrase? } (e.g. straight from capsule-core). */
@@ -136,8 +138,10 @@ export async function createAgentShredKey(dir, slug) {
 }
 export async function loadAgentShredKey(dir, slug) {
   if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,47}$/.test(slug)) throw new ReserveError('bad_keys', 'a shred key is loaded for a valid slug');
+  // the honest word FIRST (PAʻA TRI-4): a missing file is `no_shred_key`, never the generic `key_missing` assertPrivate would say on the way to reading it
+  if (!(await hasAgentShredKey(dir, slug))) throw new ReserveError('no_shred_key', 'this agent\'s shred key is gone: its capsules cannot be opened by anyone (forgotten, or never made)');
   let raw;
-  try { raw = await readSecretFile(shredPath(dir, slug)); } catch (e) { if (e?.code === 'ENOENT') throw new ReserveError('no_shred_key', 'this agent\'s shred key is gone: its capsules cannot be opened by anyone (forgotten, or never made)'); throw e; }
+  try { raw = await readSecretFile(shredPath(dir, slug)); } catch (e) { if (e?.code === 'ENOENT' || e?.code === 'key_missing') throw new ReserveError('no_shred_key', 'this agent\'s shred key is gone: its capsules cannot be opened by anyone (forgotten, or never made)'); throw e; }
   return loadX25519SecretKey(raw);
 }
 export async function hasAgentShredKey(dir, slug) {

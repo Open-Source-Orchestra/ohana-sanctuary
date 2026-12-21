@@ -17,7 +17,9 @@
 //   (viii) ONE PLACE PER THIRD (THIRDS-5) — two thirds whose members share one place are refused `bad_adapter` by check() and before the first operation.
 // MUTATION TWINS: (i) members counted as votes at put · a quorum of one at get; (ii) a delete() added; (iii) get returning the first copy · repair taking the first copy
 // as truth; (iv) the anchor not consulted on verify/repair · the lazy stop ignoring the anchor · the anchor not consulted after the read · the anchor made a vote;
-// (v) the member's buffer kept instead of a copy; (vi) listings taken as they come; (vii) LOST thrown as integrity; (viii) the place check disabled.
+// (v) the member's buffer kept instead of a copy; (vi) listings taken as they come; (vii) LOST thrown as integrity; (viii) the place check disabled; (x) two of three
+// accepted · the cooling ignored · the key left in the vault · the caller's clock re-allowed at completion and at request (PAʻA TRI-1) · the owner's key as a holder ·
+// one signer under two roles (PAʻA TRI-2).
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -286,8 +288,31 @@ async function forgetProblems(impl, t) {
     const e = reserve.get('aria');
     const base = objectBase(e.agent_ref, e.head.seq, e.head.capsule_id);
     const before = [swarm, filecoin, third].map(snapshot);
-    const share = (role, requestId, action = 'forget') => signForgetShare({ agentRef: e.agent_ref, role, requestId, action, keys: role === 'steward' ? o : role === 'agent' ? G : W });
+    const keysOf = (role) => (role === 'steward' ? o : role === 'agent' ? G : W);
+    const share = (role, requestId, action = 'forget', atMs = clock()) => signForgetShare({ agentRef: e.agent_ref, role, requestId, action, keys: keysOf(role), now: () => new Date(atMs).toISOString() });
     const id = randomBytes(8).toString('hex');
+    // (x-a) THE CLOCK IS THE RESERVE'S (PAʻA TRI-1): a back-dated request — shares signed 31 days ago and a caller's `now` to match — never completes with zero cooling
+    const idBack = randomBytes(8).toString('hex'); const tBack = clock() - 31 * 86_400_000;
+    const back = await outcome(reserve.forget('aria', { shares: FORGET_ROLES.map((r) => share(r, idBack, 'forget', tBack)), now: tBack }));
+    if (back.ok) {
+      const done0 = await outcome(reserve.completeForget('aria'));
+      if (done0.ok) { problems.push('a BACK-DATED request (shares and the caller\'s now 31 days in the past) COMPLETED a forget with zero cooling'); return problems; }
+      const undo = await outcome(reserve.cancelForget('aria', { share: share('witness', idBack, 'cancel') }));
+      if (!undo.ok) { problems.push(`the back-dated forget could not be cancelled: ${undo.code}`); return problems; }
+    } else if (back.code !== 'forget_refused') problems.push(`a back-dated share set was refused as ${back.code}, not forget_refused`);
+    // (x-b) THREE KEYS, THREE HOLDERS (PAʻA TRI-2): the owner's key is refused as a holder at register, and one signer under two roles is refused by the pure 3-of-3
+    const pipPack = join(dir, 'pack-pip');
+    await writePack(pipPack, { name: 'Pip', slug: 'pip', lineage: ['shaka', 'pip'] });
+    const ownerHolder = await outcome(reserve.register({ slug: 'pip', name: 'Pip', srcDir: pipPack, faces: ['pip'], doors: ['a.example'], probes: [{ id: 'identity', kind: 'file-contains', path: 'core/SOUL.md', needle: 'Pip' }], forgettable: true, holders: { agent: o.publicKey, witness: W.publicKey } }));
+    if (ownerHolder.ok) problems.push('the OWNER KEY was accepted as the agent holder at register: two keys would complete a "3-of-3"');
+    else if (ownerHolder.code !== 'holder_is_owner') problems.push(`the owner key as a holder was refused as ${ownerHolder.code}, not holder_is_owner`);
+    if (typeof impl.checkForgetShares === 'function') {
+      const idDup = randomBytes(8).toString('hex');
+      const byOwnerAsAgent = signForgetShare({ agentRef: e.agent_ref, role: 'agent', requestId: idDup, keys: o, now: () => new Date(clock()).toISOString() });
+      const reused = impl.checkForgetShares({ shares: [share('steward', idDup), byOwnerAsAgent, share('witness', idDup)], holders: { steward: o.publicKey, agent: o.publicKey, witness: W.publicKey }, agentRef: e.agent_ref, nowMs: clock() });
+      if (reused.ok) problems.push('ONE SIGNER under two roles satisfied the 3-of-3 (two keys, not three)');
+      else if (reused.reason !== 'signer_reused') problems.push(`one signer under two roles was refused as ${reused.reason}, not signer_reused`);
+    } else problems.push('the implementation does not export checkForgetShares (the pure 3-of-3 cannot be judged)');
     const two = await outcome(reserve.forget('aria', { shares: [share('steward', id), share('agent', id)] }));
     if (two.ok) problems.push('TWO of three holders forgot an agent (needs all three)');
     else if (two.code !== 'forget_refused') problems.push(`2-of-3 refused as ${two.code}, not forget_refused`);
@@ -298,12 +323,19 @@ async function forgetProblems(impl, t) {
     const early = await outcome(reserve.completeForget('aria'));
     if (early.ok) problems.push('the forget COMPLETED before the cooling period (no time for a holder to cancel)');
     else if (early.code !== 'cooling') problems.push(`an early completion is ${early.code}, not cooling`);
+    // (x-a) the CALLER'S clock fast-forwarded: ignored — the Reserve's clock stands still, so it is still cooling
+    const fastForward = await outcome(reserve.completeForget('aria', { now: clock() + 31 * 86_400_000 }));
+    if (fastForward.ok) problems.push('the CALLER\'S CLOCK completed the forget (now = +31 days while the Reserve clock stood still)');
+    else if (fastForward.code !== 'cooling') problems.push(`a fast-forwarded completion is ${fastForward.code}, not cooling`);
     clock.advance(31 * 86_400_000);
     const done = await outcome(reserve.completeForget('aria'));
     if (!done.ok) { problems.push(`the forget did not complete after the cooling period: ${done.code}`); return problems; }
     if (done.value.type !== 'forgotten') problems.push(`the completing receipt is ${done.value.type}, not forgotten`);
     if (reserve.state('aria') !== 'forgotten') problems.push(`after completion the state is ${reserve.state('aria')}`);
     if (await hasAgentShredKey(dir, 'aria')) problems.push('the shred key file SURVIVED the forget (nothing was destroyed)');
+    const after = reserve.get('aria');
+    if (after.shred_key?.publicKey) problems.push('the registry still carries the shred key\'s public half after the forget');
+    if (after.forgotten?.key_destruction !== 'destroyed') problems.push(`the registry does not record the destruction as done (${after.forgotten?.key_destruction})`);
     if (JSON.stringify([swarm, filecoin, third].map(snapshot)) !== JSON.stringify(before)) problems.push('a byte on a side of the triangle changed during the forget (networks are never touched)');
     const wake = await outcome(reserve.wake(reserve.makeWakeRequest({ agent: 'aria', door: 'a.example', face: 'aria', project: 'project:a.example', hydrate: 'project', session: 'x' })));
     if (wake.ok) problems.push('a forgotten agent WOKE'); else if (wake.code !== 'agent_forgotten') problems.push(`the refused wake is ${wake.code}, not agent_forgotten`);
@@ -403,6 +435,30 @@ describe('laws/memory-in-thirds (L25) — mutation twins (one line broken in a t
   it('L25 · MUTATION (x-key): the shred key left in the vault at completion → "forgotten" while the key survives → red', async (t) => {
     const m = await reserveMutant(t, [[RESERVE_FILE, 'const key = had ? await destroyAgentShredKey(this.#dir, slug) : { kid: entry.shred_key?.kid ?? null, destroyed: false, already_gone: true };', "const key = { kid: entry.shred_key?.kid ?? null, destroyed: true }; void had;"]]);
     red('key survives', await forgetProblems(m, t), /shred key file SURVIVED/);
+  });
+  it('L25 · MUTATION (x-now-complete, PAʻA TRI-1): completeForget re-allowed to take the caller\'s `now` → the steward fast-forwards 31 days and the key is destroyed with zero cooling → red', async (t) => {
+    const m = await reserveMutant(t, [
+      [RESERVE_FILE, 'async completeForget(slug) {', 'async completeForget(slug, opts = {}) {'],
+      [RESERVE_FILE, "return this.#run(() => this.#completeForget(slug, 'owner'));", "return this.#run(() => this.#completeForget(slug, 'owner', opts.now));"],
+      [RESERVE_FILE, 'async #completeForget(slug, completedBy) {', 'async #completeForget(slug, completedBy, now) {'],
+      [RESERVE_FILE, "const nowMs = this.#now(); // the cooling clock is the Reserve's — never the caller's (PAʻA TRI-1)", 'const nowMs = now === undefined ? this.#now() : toMs(now);'],
+    ]);
+    red('caller clock at completion', await forgetProblems(m, t), /CALLER'S CLOCK completed the forget/);
+  });
+  it('L25 · MUTATION (x-now-forget, PAʻA TRI-1): forget re-allowed to take the caller\'s `now` → a back-dated request has an expired cooling period at birth → red', async (t) => {
+    const m = await reserveMutant(t, [
+      [RESERVE_FILE, 'async forget(slug, { shares } = {}) {', 'async forget(slug, { shares, now } = {}) {'],
+      [RESERVE_FILE, "const nowMs = this.#now(); // the cooling clock is the Reserve's — never a caller's (PAʻA TRI-1)", 'const nowMs = now === undefined ? this.#now() : toMs(now);'],
+    ]);
+    red('caller clock at request', await forgetProblems(m, t), /BACK-DATED request .* COMPLETED/);
+  });
+  it('L25 · MUTATION (x-owner-holder, PAʻA TRI-2): the owner\'s key accepted as a holder at register → one human holds two of the three → red', async (t) => {
+    const m = await reserveMutant(t, [[FORGET_FILE, "for (const r of ['agent', 'witness']) if (h[r] === steward) throw new ReserveError('holder_is_owner',", "for (const r of []) if (h[r] === steward) throw new ReserveError('holder_is_owner',"]]);
+    red('owner as holder', await forgetProblems(m, t), /OWNER KEY was accepted as the agent holder/);
+  });
+  it('L25 · MUTATION (x-signer, PAʻA TRI-2): one signer under two roles accepted by the pure 3-of-3 → two keys forget → red', async (t) => {
+    const m = await reserveMutant(t, [[FORGET_FILE, "if (signers.has(r.signer)) return { ok: false, reason: 'signer_reused', role: r.role };", "if (false) return { ok: false, reason: 'signer_reused', role: r.role };"]]);
+    red('signer reused', await forgetProblems(m, t), /ONE SIGNER under two roles/);
   });
   it('L25 · MUTATION (iii-repair): repair() taking the first copy as the truth → red', async (t) => {
     const m = await reserveMutant(t, [[FILE, 'if (!x.canonical) { refused.push', 'if (!x.canonical) { const f = x.reads.find((r) => r.hash); x.canonical = f.hash; x.bytes = f.bytes; x.from = f.third; } if (false) { refused.push']]);

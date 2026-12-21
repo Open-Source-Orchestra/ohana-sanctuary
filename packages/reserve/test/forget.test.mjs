@@ -9,7 +9,7 @@
 // non-forgettable agent is `not_forgettable` · an awake agent is `not_resting` · the pure shares: malformed, another agent, another request, a stranger's signature, a duplicate role.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
+import { chmod, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createThirdsStorage, createMemStorage, createCountingStorage, createReserve, verifyReceiptChain } from '../src/index.mjs';
@@ -29,18 +29,23 @@ const snapshot = (c) => JSON.stringify([...c.inner._files.entries()].map(([k, v]
 const keys = () => { const o = generateOwnerKeys(); return { publicKey: o.publicKey, secretKey: o.secretKey }; };
 const rid = () => randomBytes(16).toString('hex');
 const rejects = async (p) => p.then(() => null, (e) => e);
-/** a Reserve on a triangle (three mem sides + one mirror) with a FORGETTABLE agent whose holders are G (the agent's key) and W (a witness), and a fake anchor */
-async function forgetWorld({ forgettable = true, holders = true } = {}) {
+/**
+ * a Reserve on a triangle (three mem sides + one mirror) with a FORGETTABLE agent whose holders are G (the agent's key) and W (a witness), and a fake anchor that can be
+ * taken down (`anchorCtl.down = true`); `hooks` are the Reserve's failpoints. Shares are signed AT THE WORLD'S CLOCK (the Reserve refuses a share older or younger than 300 s).
+ */
+async function forgetWorld({ forgettable = true, holders = true, hooks } = {}) {
   const swarm = mem('swarm'); const filecoin = mem('filecoin'); const third = mem('storj'); const disk = mem('disk');
   const thirds = createThirdsStorage({ triangle: { swarm, filecoin, third }, mirrors: [disk] });
   const G = keys(); const W = keys();
   const anchored = [];
-  const anchors = { name: 'fake-anchor', network: 'fake', topic: '0.0.1', anchor: async (r) => { anchored.push(r); return { network: 'fake', topic: '0.0.1', sequence: anchored.length, consensus_timestamp: `${anchored.length}.0` }; } };
-  const w = await makeWorld({ plainKeys: true, anchors, storageOverride: () => [thirds, createMemStorage({ id: 'beside-triangle' })], agent: { ...(forgettable ? { forgettable: true } : {}), ...(holders ? { holders: { agent: G.publicKey, witness: W.publicKey } } : {}) } });
+  const anchorCtl = { down: false, calls: 0 };
+  const anchors = { name: 'fake-anchor', network: 'fake', topic: '0.0.1', anchor: async (r) => { anchorCtl.calls++; if (anchorCtl.down) throw Object.assign(new Error('topic unreachable'), { code: 'anchor_down' }); anchored.push(r); return { network: 'fake', topic: '0.0.1', sequence: anchored.length, consensus_timestamp: `${anchored.length}.0` }; } };
+  const w = await makeWorld({ plainKeys: true, anchors, hooks, storageOverride: () => [thirds, createMemStorage({ id: 'beside-triangle' })], agent: { ...(forgettable ? { forgettable: true } : {}), ...(holders ? { holders: { agent: G.publicKey, witness: W.publicKey } } : {}) } });
   worlds.push(w);
   const S = w.bundle.owner; // the steward's key IS the owner key
-  const shares = (requestId, roles = FORGET_ROLES, action = 'forget') => roles.map((role) => signForgetShare({ agentRef: w.ref, role, requestId, action, keys: role === 'steward' ? S : role === 'agent' ? G : W }));
-  return { w, thirds, sides: [swarm, filecoin, third], disk, G, W, S, anchored, shares };
+  const at = (ms) => () => new Date(ms).toISOString();
+  const shares = (requestId, roles = FORGET_ROLES, action = 'forget', ms = undefined) => roles.map((role) => signForgetShare({ agentRef: w.ref, role, requestId, action, keys: role === 'steward' ? S : role === 'agent' ? G : W, now: at(ms ?? w.clock.now()) }));
+  return { w, thirds, sides: [swarm, filecoin, third], disk, G, W, S, anchored, anchorCtl, shares, at };
 }
 const headBase = (w) => { const e = w.reserve.get('aria'); return objectBase(e.agent_ref, e.head.seq, e.head.capsule_id); };
 
@@ -58,6 +63,21 @@ describe('forget.mjs — the pure shares (3-of-3, one-holder cancel, cooling)', 
     assert.deepEqual(checkForgetShares({ shares: [sW], holders, agentRef }), { ok: false, reason: 'needs_all_three', missing: ['steward', 'agent'] });
     assert.deepEqual(checkForgetShares({ shares: [], holders, agentRef }), { ok: false, reason: 'shares_missing', missing: ['steward', 'agent', 'witness'] });
     assert.deepEqual(checkForgetShares({ shares: [sS, sG, sG], holders, agentRef }), { ok: false, reason: 'duplicate_role', role: 'agent' }, 'the agent key cannot sign twice');
+    // PAʻA TRI-2: one signer under two roles is two humans, not three — even when the holders block names the same key twice (a legacy registry)
+    const sGbyS = signForgetShare({ agentRef, role: 'agent', requestId: id, keys: S });
+    assert.deepEqual(checkForgetShares({ shares: [sS, sGbyS, sW], holders: { ...holders, agent: S.publicKey }, agentRef }), { ok: false, reason: 'signer_reused', role: 'agent' });
+    // PAʻA TRI-1/TRI-12: with the Reserve's clock given, a share is fresh for ±300 s — older or future shares are share_stale; without a clock the pure check does not judge time
+    const t = Date.parse('2026-12-21T10:00:00Z');
+    const fresh = (role, keysOf, atMs) => signForgetShare({ agentRef, role, requestId: id, keys: keysOf, now: () => new Date(atMs).toISOString() });
+    const set = (atMs) => [fresh('steward', S, atMs), fresh('agent', G, atMs), fresh('witness', W, atMs)];
+    assert.equal(checkForgetShares({ shares: set(t - 299_000), holders, agentRef, nowMs: t }).ok, true);
+    assert.equal(checkForgetShares({ shares: set(t + 299_000), holders, agentRef, nowMs: t }).ok, true);
+    assert.deepEqual(checkForgetShares({ shares: set(t - 301_000), holders, agentRef, nowMs: t }), { ok: false, reason: 'share_stale', role: 'steward' });
+    assert.deepEqual(checkForgetShares({ shares: set(t + 301_000), holders, agentRef, nowMs: t }), { ok: false, reason: 'share_stale', role: 'steward' });
+    assert.equal(checkForgetShares({ shares: set(Date.parse('2020-01-01T00:00:00Z')), holders, agentRef, nowMs: t }).reason, 'share_stale', 'a share set signed once is not good for ever');
+    assert.equal(checkForgetShares({ shares: set(Date.parse('2020-01-01T00:00:00Z')), holders, agentRef }).ok, true, 'no clock given: the pure check leaves time to the caller');
+    assert.equal(checkCancelShare({ share: fresh('witness', W, t - 400_000), holders, agentRef, requestId: id, nowMs: t }).reason, 'share_for_another_action');
+    assert.equal(checkCancelShare({ share: signForgetShare({ agentRef, role: 'witness', requestId: id, action: 'cancel', keys: W, now: () => new Date(t - 400_000).toISOString() }), holders, agentRef, requestId: id, nowMs: t }).reason, 'share_stale');
     assert.equal(checkForgetShares({ shares: [sS, sG, signForgetShare({ agentRef, role: 'witness', requestId: id, keys: stranger })], holders, agentRef }).reason, 'share_not_by_holder');
     assert.equal(checkForgetShares({ shares: [sS, sG, { ...sW, sig: sS.sig }], holders, agentRef }).reason, 'share_signature_invalid');
     assert.equal(checkForgetShares({ shares: [sS, sG, { ...sW, ts: '2027-01-01T00:00:00Z' }], holders, agentRef }).reason, 'share_signature_invalid', 'the time is signed');
@@ -85,6 +105,12 @@ describe('forget.mjs — the pure shares (3-of-3, one-holder cancel, cooling)', 
     assert.deepEqual(normalizeHolders({ agent: a.publicKey, witness: b.publicKey }), { agent: a.publicKey, witness: b.publicKey });
     assert.equal(normalizeHolders(undefined), null);
     assert.throws(() => normalizeHolders({ agent: a.publicKey, witness: a.publicKey }), { code: 'bad_agent', message: /two different keys/ });
+    // PAʻA TRI-2: neither holder may be the steward's own key (the Reserve always passes the owner public key)
+    const steward = keys().publicKey;
+    assert.deepEqual(normalizeHolders({ agent: a.publicKey, witness: b.publicKey }, { steward }), { agent: a.publicKey, witness: b.publicKey });
+    assert.throws(() => normalizeHolders({ agent: steward, witness: b.publicKey }, { steward }), { code: 'holder_is_owner', message: /one key cannot hold two of the three/ });
+    assert.throws(() => normalizeHolders({ agent: a.publicKey, witness: steward }, { steward }), { code: 'holder_is_owner' });
+    assert.throws(() => normalizeHolders({ agent: a.publicKey, witness: b.publicKey }, { steward: 'not-a-key' }), { code: 'bad_keys' });
     assert.throws(() => normalizeHolders({ agent: a.publicKey, witness: b.publicKey, steward: a.publicKey }), { code: 'bad_agent', message: /always the owner key/ });
     assert.throws(() => normalizeHolders({ agent: 'x', witness: b.publicKey }), { code: 'bad_agent' });
   });
@@ -143,7 +169,7 @@ describe('the Reserve — forgetting an agent on the triangle', () => {
     assert.equal((await rejects(w.reserve.completeForget('aria'))).code, 'cooling', 'ten days is not thirty');
     assert.deepEqual(await w.reserve.tick(), [], 'tick does not complete it early');
     // the agent's own key cancels (one holder is enough)
-    const cancel = signForgetShare({ agentRef: w.ref, role: 'agent', requestId: id, action: 'cancel', keys: (await forgetWorldKeys(w)).G });
+    const cancel = signForgetShare({ agentRef: w.ref, role: 'agent', requestId: id, action: 'cancel', keys: (await forgetWorldKeys(w)).G, now: () => new Date(w.clock.now()).toISOString() });
     assert.equal((await rejects(w.reserve.cancelForget('aria', { share: cancel }))).code, 'cancel_refused', 'a key that is not a holder cannot cancel');
     const c = await w.reserve.cancelForget('aria', { share: shares(id, ['witness'], 'cancel')[0] });
     assert.equal(c.type, 'forget_cancelled'); assert.equal(c.detail.cancelled_by, 'witness'); assert.equal(c.detail.nothing_lost, true); assert.equal(c.detail.back_to, 'resting');
@@ -176,7 +202,11 @@ describe('the Reserve — forgetting an agent on the triangle', () => {
     assert.equal(anchored.at(-1).id, r.id, 'the forgotten receipt was anchored');
     assert.equal(w.reserve.get('aria').anchor.state, 'anchored');
     assert.equal(w.reserve.state('aria'), 'forgotten'); assert.equal(w.reserve.get('aria').shred_key.publicKey, undefined); assert.equal(w.reserve.get('aria').forgotten.request_id, id);
+    // two phases (PAʻA TRI-3/TRI-7): the receipt says the destruction was owed at the moment it was signed; the registry says it was then done, by tick
+    assert.equal(r.detail.key.destruction, 'pending'); assert.equal(r.detail.completed_by, 'tick'); assert.equal(r.detail.key.kid, SHRED_KID);
+    assert.equal(w.reserve.get('aria').forgotten.completed_by, 'tick'); assert.equal(w.reserve.get('aria').forgotten.key_destruction, 'destroyed'); assert.match(w.reserve.get('aria').shred_key.destroyed_at, /^\d{4}-\d\d-\d\dT/);
     assert.equal(await hasAgentShredKey(w.dir, 'aria'), false, 'the vault file is gone');
+    assert.deepEqual(await w.reserve.tick(), [], 'a second tick has nothing left to finish'); assert.equal(await hasAgentShredKey(w.dir, 'aria'), false);
     assert.deepEqual(sides.map(snapshot), before, 'every side of the triangle holds byte-identical ciphertext');
     assert.deepEqual(sides.map((s) => s.puts().length), puts, 'no side was written');
     for (const s of [...sides, disk]) for (const verb of ['delete', 'remove', 'unlink', 'rm']) assert.equal(s.inner[verb], undefined, `${s.name} has no ${verb}`);
@@ -220,12 +250,150 @@ describe('the Reserve — forgetting an agent on the triangle', () => {
     await w.reserve.forget('aria', { shares: shares(id2) });
     w.clock.advance(31 * 86_400_000);
     const done = await w.reserve.completeForget('aria');
-    assert.equal(done.type, 'forgotten'); assert.equal(w.reserve.state('aria'), 'forgotten');
+    assert.equal(done.type, 'forgotten'); assert.equal(w.reserve.state('aria'), 'forgotten'); assert.equal(done.detail.completed_by, 'owner'); assert.equal(w.reserve.get('aria').forgotten.completed_by, 'owner');
+    assert.equal(await hasAgentShredKey(w.dir, 'aria'), false, 'the owner\'s completion destroys the key in the same call (phase 2 right after phase 1)');
     assert.equal((await rejects(w.reserve.completeForget('aria'))).code, 'not_forgetting');
     const a = keys();
     await assert.rejects(() => w.reserve.register({ slug: 'pip', name: 'Pip', srcDir: w.packDir, holders: { agent: a.publicKey, witness: a.publicKey } }), { code: 'bad_agent' });
+    // PAʻA TRI-2: the owner's own key as a holder is refused at register (two keys would complete a "3-of-3")
+    await assert.rejects(() => w.reserve.register({ slug: 'pip', name: 'Pip', srcDir: w.packDir, forgettable: true, holders: { agent: w.bundle.owner.publicKey, witness: a.publicKey } }), { code: 'holder_is_owner' });
+    await assert.rejects(() => w.reserve.register({ slug: 'pip', name: 'Pip', srcDir: w.packDir, forgettable: true, holders: { agent: a.publicKey, witness: w.bundle.owner.publicKey } }), { code: 'holder_is_owner' });
+    assert.throws(() => w.reserve.get('pip'), { code: 'unknown_agent' }, 'nothing was registered'); assert.equal(await hasAgentShredKey(w.dir, 'pip'), false, 'no key was made for it');
     await assert.rejects(() => w.reserve.register({ slug: 'pip', name: 'Pip', srcDir: w.packDir, forgettable: 'yes' }), { code: 'bad_agent' });
     await assert.rejects(() => w.reserve.register({ slug: 'pip', name: 'Pip', state: 'resting', head: { capsule_id: 'a'.repeat(64), seq: 1 }, forgettable: true }), { code: 'bad_agent', message: /adopted/ });
+  });
+});
+
+describe('the Reserve — the PAʻA fixes of 21 Dec 2026 (TRI-1 the clock · TRI-3/TRI-7 two phases · TRI-4 no stuck waking)', () => {
+  test('TRI-1 · the cooling clock is the Reserve\'s: a caller\'s `now` neither fast-forwards completeForget nor back-dates forget; shares older or younger than 300 s are share_stale (replay of an old set impossible); the cancel share is held to the same freshness', async () => {
+    const { w, shares, at, W } = await forgetWorld();
+    await w.reserve.rest('aria');
+    const t0 = w.clock.now(); const DAY = 86_400_000;
+    // stale and future shares at the door
+    const old = await rejects(w.reserve.forget('aria', { shares: shares(rid(), FORGET_ROLES, 'forget', t0 - 301_000) }));
+    assert.equal(old.code, 'forget_refused'); assert.equal(old.details.reason, 'share_stale');
+    const future = await rejects(w.reserve.forget('aria', { shares: shares(rid(), FORGET_ROLES, 'forget', t0 + 301_000) }));
+    assert.equal(future.details.reason, 'share_stale');
+    assert.equal((await rejects(w.reserve.forget('aria', { shares: shares(rid(), FORGET_ROLES, 'forget', Date.parse('2020-01-01T00:00:00Z')) }))).details.reason, 'share_stale', 'PAʻA R1c: 2020 is not now');
+    assert.equal(w.reserve.state('aria'), 'resting');
+    // PAʻA R1b: a back-dated request — the caller's `now` is ignored (it is not part of the signature), the cooling period is 30 days from the Reserve's clock
+    const id = rid();
+    const r = await w.reserve.forget('aria', { shares: shares(id), now: t0 - 31 * DAY });
+    assert.equal(r.type, 'forget_pending'); assert.equal(Date.parse(r.detail.cooling_until), t0 + 30 * DAY, 'the cooling period runs from the Reserve\'s clock, not the caller\'s');
+    assert.equal(w.reserve.get('aria').forget.requested_at, new Date(t0).toISOString().replace(/\.\d{3}Z$/, 'Z'));
+    // PAʻA R1a: a fast-forwarded completion — the caller's `now` is ignored
+    assert.equal((await rejects(w.reserve.completeForget('aria', { now: t0 + 31 * DAY }))).code, 'cooling');
+    assert.equal((await rejects(w.reserve.completeForget('aria', { now: '2099-01-01T00:00:00Z' }))).code, 'cooling');
+    assert.deepEqual(await w.reserve.tick(t0 + 31 * DAY), [], 'tick\'s `now` drives the idle timer only — never the cooling clock');
+    assert.equal(w.reserve.state('aria'), 'forgetting'); assert.equal(await hasAgentShredKey(w.dir, 'aria'), true);
+    // the cancel share is held to the same freshness; a fresh one by the witness cancels
+    const staleCancel = signForgetShare({ agentRef: w.ref, role: 'witness', requestId: id, action: 'cancel', keys: W, now: at(t0 - 400_000) });
+    const sc = await rejects(w.reserve.cancelForget('aria', { share: staleCancel }));
+    assert.equal(sc.code, 'cancel_refused'); assert.equal(sc.details.reason, 'share_stale');
+    w.clock.advance(5 * DAY);
+    const c = await w.reserve.cancelForget('aria', { share: shares(id, ['witness'], 'cancel')[0] });
+    assert.equal(c.type, 'forget_cancelled'); assert.equal(w.reserve.state('aria'), 'resting');
+    // the registry remembers the request id (the belt under the freshness rule): a replay is replayed_request even with fresh-looking shares re-signed now
+    assert.equal((await rejects(w.reserve.forget('aria', { shares: shares(id) }))).code, 'replayed_request');
+  });
+
+  test('TRI-3/TRI-7 · two phases: the `forgotten` receipt is committed (and anchored) BEFORE the key is destroyed; a crash between the phases leaves state forgotten + destruction pending (no wake, no cancel, no half-living agent) and the next tick() destroys the key; nothing is written twice', async () => {
+    let armed = false; let hits = 0;
+    const hooks = { at: async (name) => { if (name === 'forget:committed' && armed) { armed = false; hits++; throw new Error('simulated crash between the phases'); } } };
+    const { w, shares, anchored, sides } = await forgetWorld({ hooks });
+    await w.reserve.rest('aria');
+    const before = sides.map(snapshot);
+    const id = rid();
+    await w.reserve.forget('aria', { shares: shares(id) });
+    w.clock.advance(31 * 86_400_000);
+    armed = true;
+    const crashed = await rejects(w.reserve.completeForget('aria'));
+    assert.match(crashed.message, /simulated crash/); assert.equal(hits, 1);
+    const e1 = w.reserve.get('aria');
+    assert.equal(e1.state, 'forgotten', 'phase 1 stood'); assert.equal(e1.shred_key.destruction, 'pending'); assert.equal(e1.forgotten.key_destruction, 'pending'); assert.equal(e1.shred_key.publicKey, undefined);
+    assert.equal(await hasAgentShredKey(w.dir, 'aria'), true, 'phase 2 did not run: the key file is still in the vault');
+    const receipts1 = await w.reserve.receipts('aria');
+    assert.deepEqual(receipts1.map((x) => x.type), ['rested', 'forget_pending', 'forgotten']); assert.equal(anchored.at(-1).id, receipts1.at(-1).id, 'the forgotten receipt was anchored before the crash');
+    assert.equal(receipts1.at(-1).detail.key.destruction, 'pending');
+    // a forgotten agent with its key still on disk is STILL forgotten: no wake, no cancel, no drill
+    assert.equal((await rejects(w.reserve.wake(wakeA(w, { session: 's-crash' })))).code, 'agent_forgotten');
+    assert.equal((await rejects(w.reserve.cancelForget('aria', { share: shares(id, ['witness'], 'cancel')[0] }))).code, 'not_forgetting');
+    assert.equal((await rejects(w.reserve.drill('aria'))).code, 'not_drillable');
+    // the next tick finishes phase 2: the key is destroyed, the registry says so, no new receipt (the record was already made)
+    assert.deepEqual(await w.reserve.tick(), []);
+    const e2 = w.reserve.get('aria');
+    assert.equal(await hasAgentShredKey(w.dir, 'aria'), false, 'tick destroyed the key'); assert.equal(e2.shred_key.destruction, undefined); assert.match(e2.shred_key.destroyed_at, /^\d{4}-/); assert.equal(e2.forgotten.key_destruction, 'destroyed');
+    assert.equal((await w.reserve.receipts('aria')).length, 3, 'no second receipt: the act completes the record, it does not make a new one');
+    assert.deepEqual(sides.map(snapshot), before, 'no side of the triangle changed');
+    const log = await readFile(join(w.dir, 'sanctuary', 'reserve', 'log', 'reserve.log.jsonl'), 'utf8');
+    assert.match(log, /"event":"key_destroyed"/);
+    assert.deepEqual(await w.reserve.tick(), [], 'and then nothing is left to do');
+    // a fresh Reserve on the directory agrees and has nothing to finish either
+    const r2 = createReserve({ dir: w.dir, ownerKeys: w.ownerKeys, refKey: w.refKey, storage: w.storage, runtimes: w.runtimes, clock: w.clock, tmpDir: w.tmpDir });
+    assert.equal(r2.state('aria'), 'forgotten'); assert.deepEqual(await r2.tick(), []); assert.equal(await hasAgentShredKey(w.dir, 'aria'), false);
+  });
+
+  test('TRI-7 · the anchor is evidence, not a gate: with the anchor DOWN completeForget still commits the receipt (anchor failed, recorded) and destroys the key; when the anchor is back, tick() re-anchors the `forgotten` receipt — the proof is never given up', async () => {
+    const { w, shares, anchored, anchorCtl } = await forgetWorld();
+    await w.reserve.rest('aria');
+    const id = rid();
+    await w.reserve.forget('aria', { shares: shares(id) });
+    w.clock.advance(31 * 86_400_000);
+    anchorCtl.down = true;
+    const r = await w.reserve.completeForget('aria');
+    assert.equal(r.type, 'forgotten'); assert.equal(w.reserve.state('aria'), 'forgotten');
+    const e1 = w.reserve.get('aria');
+    assert.equal(e1.anchor.state, 'failed'); assert.equal(e1.anchor.error, 'anchor_down'); assert.equal(e1.anchor.receipt_id, r.id);
+    assert.equal(await hasAgentShredKey(w.dir, 'aria'), false, 'destruction did not wait for the anchor (the cooling period was the human\'s window; the anchor is retried)');
+    assert.notEqual(anchored.at(-1)?.id, r.id);
+    assert.deepEqual(await w.reserve.tick(), [], 'still down: the retry fails quietly'); assert.equal(w.reserve.get('aria').anchor.state, 'failed');
+    anchorCtl.down = false;
+    assert.deepEqual(await w.reserve.tick(), []);
+    const e2 = w.reserve.get('aria');
+    assert.equal(e2.anchor.state, 'anchored'); assert.equal(e2.anchor.receipt_id, r.id); assert.equal(anchored.at(-1).id, r.id, 'the forgotten receipt reached the anchor on the retry');
+    const calls = anchorCtl.calls;
+    await w.reserve.tick();
+    assert.equal(anchorCtl.calls, calls, 'anchored once: no further retries');
+  });
+
+  test('TRI-3 · a key that is GONE while forgetting cannot be cancelled back to life: cancelForget is key_gone (state stays forgetting, no receipt); the forget can only complete — and the receipt says the file was already gone', async () => {
+    const { w, shares } = await forgetWorld();
+    await w.reserve.rest('aria');
+    const id = rid();
+    await w.reserve.forget('aria', { shares: shares(id) });
+    await unlink(join(agentKeysDir(w.dir), 'aria.x25519.pkcs8')); // the loss: a crash of an older build, a disk, a hand
+    const n = (await w.reserve.receipts('aria')).length;
+    const c = await rejects(w.reserve.cancelForget('aria', { share: shares(id, ['witness'], 'cancel')[0] }));
+    assert.equal(c.code, 'key_gone'); assert.equal(w.reserve.state('aria'), 'forgetting'); assert.equal((await w.reserve.receipts('aria')).length, n);
+    assert.equal((await rejects(w.reserve.wake(wakeA(w, { session: 's-gone' })))).code, 'agent_forgetting');
+    w.clock.advance(31 * 86_400_000);
+    const done = await w.reserve.completeForget('aria');
+    assert.equal(done.type, 'forgotten'); assert.match(done.detail.key.wraps_destroyed, /already gone/); assert.equal(w.reserve.state('aria'), 'forgotten');
+    assert.equal(w.reserve.get('aria').forgotten.key_destruction, 'destroyed');
+  });
+
+  test('TRI-4 · a resting forgettable agent whose shred key file is gone or loose wakes into `no_shred_key` and stays RESTING — never a stuck `waking`; the cached key does not outlive its file; a fresh Reserve says the same', async () => {
+    const { w } = await forgetWorld();
+    await w.reserve.rest('aria');
+    const out = await w.reserve.wake(wakeA(w, { session: 's-1' }));
+    assert.equal(out.receipt.type, 'woke', 'the key was loaded (and cached) by this wake');
+    await w.reserve.rest('aria');
+    const keyFile = join(agentKeysDir(w.dir), 'aria.x25519.pkcs8');
+    const saved = await readFile(keyFile);
+    await unlink(keyFile);
+    const e = await rejects(w.reserve.wake(wakeA(w, { session: 's-2' })));
+    assert.equal(e.code, 'no_shred_key', 'the honest word, not key_missing'); assert.equal(w.reserve.state('aria'), 'resting', 'not stuck in waking'); assert.equal(w.reserve.get('aria').waking, undefined);
+    assert.equal((await rejects(w.reserve.drill('aria'))).code, 'no_shred_key'); assert.equal(w.reserve.state('aria'), 'resting');
+    const r2 = createReserve({ dir: w.dir, ownerKeys: w.ownerKeys, refKey: w.refKey, storage: w.storage, runtimes: w.runtimes, clock: w.clock, tmpDir: w.tmpDir });
+    assert.equal((await rejects(r2.wake(r2.makeWakeRequest({ agent: 'aria', door: 'a.example', face: 'aria', project: 'project:a.example', hydrate: 'project', session: 'x' })))).code, 'no_shred_key');
+    assert.equal(r2.state('aria'), 'resting');
+    // a loose mode is key_perms, and no stuck waking either
+    await writeFile(keyFile, saved, { mode: 0o644 });
+    const loose = await rejects(w.reserve.wake(wakeA(w, { session: 's-3' })));
+    assert.equal(loose.code, 'key_perms'); assert.equal(w.reserve.state('aria'), 'resting');
+    await chmod(keyFile, 0o600);
+    const again = await w.reserve.wake(wakeA(w, { session: 's-4' }));
+    assert.equal(again.receipt.type, 'woke', 'the key back in place: the agent wakes');
   });
 });
 

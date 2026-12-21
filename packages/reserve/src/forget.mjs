@@ -20,6 +20,8 @@ export const FORGET_SPEC = 'ohana-forget/0.1';
 export const FORGET_ROLES = Object.freeze(['steward', 'agent', 'witness']);
 export const FORGET_ACTIONS = Object.freeze(['forget', 'cancel']);
 export const FORGET_COOLING_DAYS = 30;
+/** a share is FRESH for ±300 s around the Reserve's own clock (PAʻA review TRI-1/TRI-12, 21 Dec 2026): an older or a future share is `share_stale` — a set of three signed once is never good for ever */
+export const FORGET_SHARE_SKEW_MS = 300_000;
 const REQUEST_ID_RE = /^[0-9a-f]{16,64}$/;
 const isKey = (k) => typeof k === 'string' && k.length === 43 && B64U_RE.test(k);
 
@@ -47,8 +49,12 @@ export function signForgetShare({ agentRef, role, requestId, action = 'forget', 
   return { ...record, sig: signDetached(keys.secretKey, Buffer.from(forgetCanonical(record), 'utf8')) };
 }
 
-/** validate one share's shape and signature against the holder key its role names → { ok: true, role } | { ok: false, reason } — never throws, never leaks the share */
-export function checkForgetShare({ share, holders, agentRef, requestId, action = 'forget' }) {
+/**
+ * validate one share's shape and signature against the holder key its role names → { ok: true, role, signer } | { ok: false, reason } — never throws, never leaks the share.
+ * With `nowMs` given (the Reserve passes its OWN clock) the share's `ts` must lie within ±`maxSkewMs` (default 300 s) of it, else `share_stale`: shares are signed for the
+ * moment, and the clock they are measured against is the Reserve's — never a caller's (PAʻA TRI-1).
+ */
+export function checkForgetShare({ share, holders, agentRef, requestId, action = 'forget', nowMs, maxSkewMs = FORGET_SHARE_SKEW_MS }) {
   if (!share || typeof share !== 'object' || Array.isArray(share)) return { ok: false, reason: 'share_malformed' };
   if (share.spec !== FORGET_SPEC || share.alg !== 'ed25519' || typeof share.sig !== 'string' || !isIsoSecond(String(share.ts).replace(/\.\d{3}Z$/, 'Z'))) return { ok: false, reason: 'share_malformed' };
   if (!FORGET_ROLES.includes(share.role)) return { ok: false, reason: 'unknown_role' };
@@ -56,40 +62,51 @@ export function checkForgetShare({ share, holders, agentRef, requestId, action =
   if (share.agent_ref !== agentRef) return { ok: false, reason: 'share_for_another_agent' };
   if (requestId !== undefined && share.request_id !== requestId) return { ok: false, reason: 'share_for_another_request' };
   if (typeof share.request_id !== 'string' || !REQUEST_ID_RE.test(share.request_id)) return { ok: false, reason: 'share_malformed' };
+  if (nowMs !== undefined) {
+    if (!Number.isFinite(nowMs)) return { ok: false, reason: 'share_malformed' };
+    const ts = Date.parse(share.ts);
+    if (!Number.isFinite(ts) || Math.abs(nowMs - ts) > maxSkewMs) return { ok: false, reason: 'share_stale' };
+  }
   const holder = holders?.[share.role];
   if (!isKey(holder)) return { ok: false, reason: 'holder_missing' };
   if (share.signer !== holder) return { ok: false, reason: 'share_not_by_holder' };
   let good = false;
   try { good = verifyDetached(holder, Buffer.from(forgetCanonical(share), 'utf8'), share.sig) === true; } catch { good = false; }
   if (!good) return { ok: false, reason: 'share_signature_invalid' };
-  return { ok: true, role: share.role };
+  return { ok: true, role: share.role, signer: share.signer };
 }
 
 /**
- * THE 3-OF-3: every role present exactly once, each share signed by the holder its role names, all for this agent, this request and the action `forget`.
+ * THE 3-OF-3: every role present exactly once, each share signed by the holder its role names, all for this agent, this request and the action `forget`, and THREE
+ * DIFFERENT SIGNERS — one public key under two roles is `signer_reused` (PAʻA TRI-2: with holders.agent = the owner key, two keys used to complete a "3-of-3").
  * → { ok: true, request_id, by: ['steward', 'agent', 'witness'] } | { ok: false, reason, missing?: [role], role?: string }
  * Two of three — however honest — is `needs_all_three` with the missing roles named: forgetting is the one irreversible act (spec/thirds-0.1.md §2).
+ * `nowMs` (the Reserve's clock) bounds every share's `ts` to ±300 s (`share_stale`).
  */
-export function checkForgetShares({ shares, holders, agentRef }) {
+export function checkForgetShares({ shares, holders, agentRef, nowMs }) {
   if (!Array.isArray(shares) || shares.length === 0) return { ok: false, reason: 'shares_missing', missing: [...FORGET_ROLES] };
   if (!holders || typeof holders !== 'object' || !FORGET_ROLES.every((r) => isKey(holders[r]))) return { ok: false, reason: 'holders_missing', missing: FORGET_ROLES.filter((r) => !isKey(holders?.[r])) };
   const requestId = shares[0]?.request_id;
   if (typeof requestId !== 'string' || !REQUEST_ID_RE.test(requestId)) return { ok: false, reason: 'share_malformed' };
   const seen = new Set();
+  const signers = new Set();
   for (const s of shares) {
-    const r = checkForgetShare({ share: s, holders, agentRef, requestId, action: 'forget' });
+    const r = checkForgetShare({ share: s, holders, agentRef, requestId, action: 'forget', nowMs });
     if (!r.ok) return { ok: false, reason: r.reason, role: s?.role };
     if (seen.has(r.role)) return { ok: false, reason: 'duplicate_role', role: r.role };
+    if (signers.has(r.signer)) return { ok: false, reason: 'signer_reused', role: r.role }; // one key under two roles: two humans are not three
     seen.add(r.role);
+    signers.add(r.signer);
   }
   const missing = FORGET_ROLES.filter((r) => !seen.has(r));
   if (missing.length) return { ok: false, reason: 'needs_all_three', missing };
   return { ok: true, request_id: requestId, by: [...FORGET_ROLES] };
 }
 
-/** ANY ONE holder cancels during the cooling period: a `cancel` share for this agent and this request by one of the three → { ok: true, role } | { ok: false, reason } */
-export function checkCancelShare({ share, holders, agentRef, requestId }) {
-  return checkForgetShare({ share, holders, agentRef, requestId, action: 'cancel' });
+/** ANY ONE holder cancels during the cooling period: a `cancel` share for this agent and this request by one of the three → { ok: true, role } | { ok: false, reason }; `nowMs` bounds its `ts` like a forget share's */
+export function checkCancelShare({ share, holders, agentRef, requestId, nowMs }) {
+  const r = checkForgetShare({ share, holders, agentRef, requestId, action: 'cancel', nowMs });
+  return r.ok ? { ok: true, role: r.role } : r;
 }
 
 /** the cooling period's end, as ISO seconds, from the request time (ms) and the days (default 30) */
@@ -99,12 +116,20 @@ export function coolingUntil(requestedMs, days = FORGET_COOLING_DAYS) {
   return new Date(requestedMs + days * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
-/** validate a `holders` block as given at register: { agent, witness } (the steward is always the owner key) → { agent, witness } or throws bad_agent */
-export function normalizeHolders(h) {
+/**
+ * validate a `holders` block as given at register: { agent, witness } (the steward is always the owner key) → { agent, witness } or throws.
+ * THREE KEYS, THREE HOLDERS: agent ≠ witness (`bad_agent`), and neither may be the steward's own key (`holder_is_owner` — PAʻA TRI-2: the owner signing two of the
+ * three shares with one key made two keys a "3-of-3"). `steward` is the owner public key the Reserve trusts; the Reserve always passes it.
+ */
+export function normalizeHolders(h, { steward } = {}) {
   if (h === undefined || h === null) return null;
   if (!h || typeof h !== 'object' || Array.isArray(h)) throw new ReserveError('bad_agent', 'holders must be { agent: <ed25519 public key>, witness: <ed25519 public key> }');
   for (const k of Object.keys(h)) if (!['agent', 'witness'].includes(k)) throw new ReserveError('bad_agent', `holders: unknown key "${k}" (the steward is always the owner key the Reserve trusts)`);
   for (const r of ['agent', 'witness']) if (!isKey(h[r])) throw new ReserveError('bad_agent', `holders.${r} must be a 43-character base64url Ed25519 public key`);
   if (h.agent === h.witness) throw new ReserveError('bad_agent', 'holders: the agent and the witness must be two different keys (one key cannot sign two of the three)');
+  if (steward !== undefined) {
+    if (!isKey(steward)) throw new ReserveError('bad_keys', 'normalizeHolders: steward must be the owner\'s Ed25519 public key');
+    for (const r of ['agent', 'witness']) if (h[r] === steward) throw new ReserveError('holder_is_owner', `holders.${r} is the steward's own key: one key cannot hold two of the three (steward · agent · witness are three different keys)`, { role: r });
+  }
   return { agent: h.agent, witness: h.witness };
 }

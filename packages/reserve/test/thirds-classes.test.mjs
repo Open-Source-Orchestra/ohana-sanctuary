@@ -62,7 +62,9 @@ describe('content classes · the router', () => {
     const { t, memory, media, m, v } = world();
     const rc = await t.put(CORE, BYTES); const rm = await t.put(MEDIA, BYTES);
     assert.equal(rc.class, 'memory'); assert.equal(rc.state, 'COMPLETE'); assert.equal(rc.accepted, 3);
-    assert.equal(rm.class, 'media'); assert.equal(rm.state, 'COMPLETE'); assert.equal(rm.accepted, 2);
+    // PAʻA TRI-6: two declared, both accepted → whole for what was declared, never COMPLETE for the triangle; the result says so
+    assert.equal(rm.class, 'media'); assert.equal(rm.state, 'COMPLETE_OF_DECLARED'); assert.equal(rm.accepted, 2); assert.equal(rm.declared, 2); assert.equal(rm.design_sides, 3); assert.equal(rm.note, 'fewer_than_three_declared');
+    assert.equal(rc.declared, 3); assert.equal(rc.note, undefined);
     assert.deepEqual([m.swarm.puts(), m.filecoin.puts(), m.third.puts(), m.disk.puts()], [[CORE], [CORE], [CORE], [CORE]]);
     assert.deepEqual([v.filecoin.puts(), v.third.puts(), v.disk.puts()], [[MEDIA], [MEDIA], [MEDIA]]);
     const ver = await t.verify('capsules');
