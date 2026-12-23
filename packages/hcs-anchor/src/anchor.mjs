@@ -32,6 +32,7 @@
 //   pubKeyPrefix = toBytesRaw(), https://github.com/hiero-ledger/hiero-sdk-js/blob/main/src/PublicKey.js), which is what lets the network match key and alias.
 // Networks: testnet by DEFAULT. Mainnet is refused unless `--network mainnet --i-mean-mainnet` AND the environment says OHANA_MAINNET=1 (law L19: no spend without a specific bless;
 // law L16: no mainnet spend by default). Nothing here ever holds funds: the operator pays the network's fee for its own message (law L1).
+import { createRequire } from 'node:module';
 import { AnchorError, parseAnchor } from './envelope.mjs';
 import { NETWORKS, assertTopic, hashscanTopicUrl, mirrorGet, mirrorMessageUrl } from './readback.mjs';
 import { MAX_FEE_CEILING_TINYBARS, hbarOf, lookupAccount, parseMaxFee } from './mainnet.mjs';
@@ -58,13 +59,18 @@ export const SDK_MISSING = `the write half needs ${SDK_PACKAGE}: run \`npm insta
  * Load the SDK (or take an injected one — tests pass a fake that records what would be sent). `@hiero-ledger/sdk` first (the name Hedera's docs direct new code to);
  * an installed `@hashgraph/sdk` is the legacy fallback — the same codebase under its pre-transfer name — so a fork that has it keeps working. `loadSdkInfo` says which one answered.
  */
+/** The installed version of an SDK package (its package.json), or null — so a ledger/log line can name what answered (PAʻA L4-9); never throws. */
+export function installedVersion(pkg) {
+  try { return String(createRequire(import.meta.url)(`${pkg}/package.json`).version ?? null); } catch { return null; }
+}
+
 export async function loadSdk(sdk) {
   return (await loadSdkInfo(sdk)).sdk;
 }
 export async function loadSdkInfo(sdk) {
-  if (sdk) return { sdk, package: null, legacy: false, injected: true };
-  try { return { sdk: await import(SDK_PACKAGE), package: SDK_PACKAGE, legacy: false, injected: false }; } catch { /* not installed under the Hiero name */ }
-  try { return { sdk: await import(SDK_LEGACY_PACKAGE), package: SDK_LEGACY_PACKAGE, legacy: true, injected: false }; } catch { /* not installed under the old name either */ }
+  if (sdk) return { sdk, package: null, version: null, legacy: false, injected: true };
+  try { return { sdk: await import(SDK_PACKAGE), package: SDK_PACKAGE, version: installedVersion(SDK_PACKAGE), legacy: false, injected: false }; } catch { /* not installed under the Hiero name */ }
+  try { return { sdk: await import(SDK_LEGACY_PACKAGE), package: SDK_LEGACY_PACKAGE, version: installedVersion(SDK_LEGACY_PACKAGE), legacy: true, injected: false }; } catch { /* not installed under the old name either */ }
   throw new AnchorError('sdk_missing', SDK_MISSING);
 }
 

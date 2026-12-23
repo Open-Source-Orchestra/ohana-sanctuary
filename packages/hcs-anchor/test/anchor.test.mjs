@@ -229,7 +229,8 @@ describe('the real SDK', () => {
     else await assert.rejects(loadSdk(), (e) => e instanceof AnchorError && e.code === 'sdk_missing' && /npm install/.test(e.message) && e.message.includes(SDK_PACKAGE));
     assert.match(SDK_MISSING, /@hiero-ledger\/sdk/);
     const injected = await loadSdkInfo({ fake: true });
-    assert.deepEqual(injected, { sdk: { fake: true }, package: null, legacy: false, injected: true });
+    assert.deepEqual(injected, { sdk: { fake: true }, package: null, version: null, legacy: false, injected: true });
+    if (installed) assert.equal((await loadSdkInfo()).version, pkg.dependencies[SDK_PACKAGE], 'loadSdkInfo names the installed version — the Reserve logs it once as anchor_sdk (PAʻA L4-9)');
   });
 
 });

@@ -9,7 +9,8 @@ import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { VERSION, MAX_ANCHOR_BYTES, KIND_RE, AnchorError, buildAnchor, parseAnchor, receiptAnchor, sha256Hex } from '../src/envelope.mjs';
+import { VERSION, MAX_ANCHOR_BYTES, KIND_RE, TERMINAL_CODES, AnchorError, anchorKindOf, buildAnchor, parseAnchor, receiptAnchor, sha256Hex } from '../src/envelope.mjs';
+import { RECEIPT_TYPES } from '../../reserve/src/receipts.mjs';
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VECTORS = JSON.parse(readFileSync(join(PKG, 'spec', 'vectors', 'ohatag-v1.json'), 'utf8'));
@@ -52,11 +53,31 @@ describe('the receipt envelope', () => {
     assert.equal(raw.toString('ascii'), `ohatag/0.1 rested sha256:${receipt.id}`);
     assert.deepEqual(parseAnchor(raw), { kind: 'rested', sha256: receipt.id });
   });
-  test('a receipt with a bad id or type is refused; a non-object is refused', () => {
-    assert.throws(() => receiptAnchor({ ...receipt, id: 'short' }), (e) => e.code === 'bad_sha256');
-    assert.throws(() => receiptAnchor({ ...receipt, type: 'Rested' }), (e) => e.code === 'bad_kind');
-    assert.throws(() => receiptAnchor(null), (e) => e.code === 'bad_receipt');
-    assert.throws(() => receiptAnchor('ohatag/0.1 rested sha256:' + receipt.id), (e) => e.code === 'bad_receipt');
+  test('a receipt with a bad id or type is refused; a non-object is refused — and every such refusal is PERMANENT (the same bytes fail tomorrow), so a caller may stop retrying', () => {
+    assert.throws(() => receiptAnchor({ ...receipt, id: 'short' }), (e) => e.code === 'bad_sha256' && e.terminal === true);
+    assert.throws(() => receiptAnchor({ ...receipt, type: 'Rested' }), (e) => e.code === 'bad_kind' && e.terminal === true);
+    assert.throws(() => receiptAnchor(null), (e) => e.code === 'bad_receipt' && e.terminal === true);
+    assert.throws(() => receiptAnchor('ohatag/0.1 rested sha256:' + receipt.id), (e) => e.code === 'bad_receipt' && e.terminal === true);
+    assert.throws(() => buildAnchor(receipt.id, 'x'.repeat(24) + 'y'), (e) => e.code === 'bad_kind' && e.terminal === true);
+    assert.deepEqual([...TERMINAL_CODES], ['bad_sha256', 'bad_kind', 'too_long', 'bad_receipt']);
+    assert.equal(new AnchorError('mirror_unreachable', 'x').terminal, false, 'a transport error is not terminal');
+    assert.equal(new AnchorError('bad_kind', 'x').terminal, false, 'terminal is said explicitly at the throw site, never inferred from the code');
+  });
+  test('PAʻA L4-1: EVERY receipt type the Reserve can issue is anchorable — RECEIPT_TYPES is the one source of truth; `_` in a type is written `-` on the wire (the grammar admits no underscore)', () => {
+    assert.ok(RECEIPT_TYPES.length >= 11);
+    for (const t of RECEIPT_TYPES) {
+      const kind = anchorKindOf(t);
+      assert.ok(KIND_RE.test(kind), `${t} → ${kind}`);
+      const raw = receiptAnchor({ type: t, id: receipt.id });
+      assert.equal(raw.toString('ascii'), `${VERSION} ${kind} sha256:${receipt.id}`);
+      assert.deepEqual(parseAnchor(raw), { kind, sha256: receipt.id }, t);
+    }
+    assert.deepEqual(['rest_failed', 'forget_pending', 'forget_cancelled'].map(anchorKindOf), ['rest-failed', 'forget-pending', 'forget-cancelled']);
+    assert.equal(anchorKindOf('rested'), 'rested', 'a type without an underscore is its own kind');
+    assert.equal(anchorKindOf(42), 42, 'a non-string is handed to buildAnchor as is, to be refused there');
+    assert.throws(() => receiptAnchor({ type: 42, id: receipt.id }), (e) => e.code === 'bad_kind');
+    assert.throws(() => buildAnchor(receipt.id, 'forget_pending'), (e) => e.code === 'bad_kind', 'the grammar itself is unchanged: an underscore is still refused at buildAnchor (the vectors say so)');
+    assert.equal(new Set(RECEIPT_TYPES.map(anchorKindOf)).size, RECEIPT_TYPES.length, 'no two types share a kind');
   });
   test('non-ASCII bytes never parse; the input may be a string, a Buffer or a Uint8Array', () => {
     const line = `ohatag/0.1 woke sha256:${'0'.repeat(64)}`;

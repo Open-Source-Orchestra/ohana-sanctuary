@@ -67,6 +67,13 @@ const P = {
     assert.throws(() => m.readOperator({ file: p }), (e) => e.code === 'key_perms');
   },
   async onlyEnvelopesSubmitted(m) { await assert.rejects(m.submitAnchor({ dryRun: true, topic: '0.0.1', bytes: Buffer.from('hello'), env: {} }), (e) => e.code === 'bad_envelope'); },
+  // after PAʻA's review of 23 Dec 2026
+  async everyReceiptTypeAnchors(m) { const { RECEIPT_TYPES } = await import('../../reserve/src/receipts.mjs'); for (const t of RECEIPT_TYPES) m.receiptAnchor({ type: t, id: SHA_A }); },
+  async ambiguousNeverUpgraded(m) {
+    const h = (n) => ({ sequence_number: n, consensus_timestamp: `170000000${n}.000000001` });
+    const v = await m.createHcsAnchors({ topic: '0.0.1', env: {}, submit: async () => ({ sequence: 1 }), verify: async () => ({ verdict: 'AMBIGUOUS', anchors: [h(1), h(2)] }) }).verify({ type: 'rested', id: SHA_A });
+    assert.equal(v.verdict, 'AMBIGUOUS'); assert.equal(v.sequence, null); assert.equal(v.consensus_timestamp, null);
+  },
 };
 
 describe('the properties hold on the real source', () => {
@@ -81,6 +88,8 @@ describe('each mutant makes its property fail', () => {
     ['mainnetRefused', 'anchor.mjs', "if (network === 'mainnet' && (iMeanMainnet !== true || env?.OHANA_MAINNET !== '1'))", 'if (false)'],
     ['looseFileRefused', 'operator.mjs', 'if ((st.mode & 0o077) !== 0) throw', 'if (false) throw'],
     ['onlyEnvelopesSubmitted', 'anchor.mjs', 'parseAnchor(bytes) === null ||', ''],
+    ['everyReceiptTypeAnchors', 'envelope.mjs', 'return buildAnchor(receipt.id, anchorKindOf(receipt.type));', 'return buildAnchor(receipt.id, receipt.type);'],
+    ['ambiguousNeverUpgraded', 'adapter.mjs', "const hit = r.verdict === 'ANCHORED' && Array.isArray(r.anchors) && r.anchors.length === 1 ? r.anchors[0] : null;", 'const hit = Array.isArray(r.anchors) && r.anchors.length >= 1 ? r.anchors[0] : null;'],
   ];
   for (const [prop, file, from, to] of M) {
     test(`${prop} ← ${file}: ${from.slice(0, 60)}…`, async () => {
