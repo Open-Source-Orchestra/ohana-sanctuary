@@ -11,6 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as pristine from '../src/index.mjs';
 import { scanForSecrets, generateX25519, generateOwnerKeys, generateHybridRecipient } from '../src/capsule-bridge.mjs';
 import { makeTmp, cleanupAfterAll } from './helpers/tmp.mjs';
+import { receiptAnchor } from '../../hcs-anchor/src/envelope.mjs';
+import { appendFile } from 'node:fs/promises';
 import { testClock, writePack, standardProbes } from './helpers/world.mjs';
 
 cleanupAfterAll();
@@ -306,6 +308,49 @@ const PROPS = {
     assert.equal((await w.reserve.receipts('aria')).length, 2);
     assert.equal(v.count, 2, 'every line of the receipts file is a receipt');
   },
+  // ── after PAʻA's review of 23 Dec 2026 (L4-1 · L4-2 · L4-4) — the fakes run the REAL envelope builder ──
+  async 'a terminal anchor failure is never retried'(impl) {
+    const a = { name: 'fake', network: 'testnet', topic: '0.0.1', calls: [], n: 0, async anchor(r) { a.calls.push(r.type); receiptAnchor(r); if (r.type === 'woke') throw Object.assign(new Error('refused'), { code: 'bad_kind', terminal: true }); return { network: 'testnet', topic: '0.0.1', sequence: ++a.n, consensus_timestamp: null }; } };
+    const w = await mini(impl, { anchors: a });
+    await w.reserve.rest('aria');
+    await w.reserve.wake(wake(w));
+    assert.equal(w.reserve.get('aria').anchor.state, 'failed');
+    for (let i = 0; i < 3; i++) await w.reserve.tick();
+    assert.equal(a.calls.filter((t) => t === 'woke').length, 1, 'handed over once, never again');
+  },
+  async 'a hung anchorer never hangs a rest'(impl) {
+    const a = { name: 'fake', network: 'testnet', topic: '0.0.1', async anchor(r) { receiptAnchor(r); return new Promise(() => {}); } };
+    const w = await mini(impl, { anchors: a });
+    await w.reserve.setAnchorPolicy({ timeout_ms: 1000 });
+    const guard = new Promise((_, reject) => setTimeout(() => reject(new Error('rest() still pending after 4 s: the hung anchorer hangs the Reserve')), 4000).unref());
+    await Promise.race([w.reserve.rest('aria'), guard]);
+    assert.equal(w.reserve.state('aria'), 'resting');
+    assert.equal(w.reserve.get('aria').anchor.error, 'anchor_timeout');
+  },
+  async 'the tick\'s anchor duty never holds the agent lock across a network wait'(impl) {
+    const a = { name: 'fake', network: 'testnet', topic: '0.0.1', down: true, hang: false, n: 0, async anchor(r) { receiptAnchor(r); if (a.hang) return new Promise(() => {}); if (a.down) throw Object.assign(new Error('down'), { code: 'mirror_unreachable' }); return { network: 'testnet', topic: '0.0.1', sequence: ++a.n, consensus_timestamp: null }; } };
+    const w = await mini(impl, { anchors: a });
+    await w.reserve.setAnchorPolicy({ timeout_ms: 1500 });
+    await w.reserve.rest('aria'); await w.reserve.wake(wake(w)); await w.reserve.rest('aria'); // three failed records owed: the duty will wait 3 × 1500 ms
+    a.down = false; a.hang = true;
+    const ticking = w.reserve.tick();
+    await new Promise((r) => setTimeout(r, 100));
+    const t0 = Date.now();
+    await w.reserve.wake(wake(w)); // its own anchor hangs 1500 ms: the only wait it may have
+    const ms = Date.now() - t0;
+    await ticking;
+    assert.ok(ms < 3000, `a wake behind the tick's network waits took ${ms} ms (allowed: its own deadline, ~1500)`);
+  },
+  async 'a crash-left pending is never resubmitted on a lagging mirror'(impl) {
+    const a = { name: 'fake', network: 'testnet', topic: '0.0.1', calls: 0, n: 0, async anchor(r) { receiptAnchor(r); a.calls++; return { network: 'testnet', topic: '0.0.1', sequence: ++a.n, consensus_timestamp: null }; }, async verify(r) { receiptAnchor(r); return { network: 'testnet', topic: '0.0.1', verdict: 'NOT_FOUND', sequence: null, consensus_timestamp: null }; } };
+    const w = await mini(impl, { anchors: a });
+    await w.reserve.rest('aria');
+    const head = (await w.reserve.receipts('aria')).at(-1);
+    const calls = a.calls;
+    await appendFile(join(w.dir, 'sanctuary', 'reserve', 'anchors', 'aria.jsonl'), JSON.stringify({ ts: new Date(w.clock.now()).toISOString().slice(0, 19) + 'Z', receipt_seq: head.seq, receipt_id: head.id, type: head.type, state: 'pending', network: 'testnet', topic: '0.0.1', by: 'commit' }) + '\n');
+    await w.reserve.tick();
+    assert.equal(a.calls, calls, 'NOT_FOUND a few seconds after the submit is mirror lag, not absence: no second line on the topic');
+  },
 };
 let realCapsule;
 function pristine_capsule() { return realCapsule; }
@@ -343,6 +388,11 @@ const MUTANTS = [
   ['an owed anchor is retried by the tick', [['reserve.mjs', "      await this.#anchor(slug, receipt, { by: 'tick' });", '      /* no retry */']]],
   ['every: rest hands over rest receipts only', [['anchors.mjs', "if (policy.every === 'rest') return REST_ANCHORED_TYPES.includes(receipt.type) ?", "if (policy.every === 'rest') return true ?"]]],
   ['anchor state lives beside the chain, never in it', [['reserve.mjs', '#anchorLedgerPath(slug) { return join(this.#paths.anchors,', '#anchorLedgerPath(slug) { return join(this.#paths.receipts,']]],
+  // after PAʻA's review of 23 Dec 2026
+  ['a terminal anchor failure is never retried', [['anchors.mjs', "(r.state === 'failed' && !r.terminal)", "(r.state === 'failed')"]]],
+  ['a hung anchorer never hangs a rest', [['reserve.mjs', "const r = await this.#withDeadline(this.#anchors.anchor(receipt), anchorTimeoutOf(policy), 'anchor_timeout');", 'const r = await this.#anchors.anchor(receipt);']]],
+  ['the tick\'s anchor duty never holds the agent lock across a network wait', [['reserve.mjs', 'try { alock = await this.#anchorLock(slug); } catch { alock = null; }', 'try { alock = await this.#lock(slug, 0); } catch { alock = null; }']]],
+  ['a crash-left pending is never resubmitted on a lagging mirror', [['reserve.mjs', "if (verdict !== 'NOT_FOUND' || !(ageMs >= PENDING_GRACE_MS))", 'if (false)']]],
 ];
 
 describe('every safety property holds on the real source …', () => {

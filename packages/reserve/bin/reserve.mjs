@@ -14,7 +14,7 @@ import { scanForSecrets } from '../src/capsule-bridge.mjs';
 import { sha256Hex } from '../src/util.mjs';
 
 const SECRET_FLAGS = new Set(['passphrase', 'password', 'key', 'secret', 'token', 'api-key', 'apikey', 'seed', 'mnemonic', 'private-key', 'text']);
-const VALUE_FLAGS = new Set(['dir', 'storage', 'agent', 'passphrase-file', 'approve-reclaim', 'door', 'face', 'project', 'hydrate', 'text-file', 'session', 'now', 'as', 'every', 'network', 'topic', 'anchor-operator-file', 'max-fee']);
+const VALUE_FLAGS = new Set(['dir', 'storage', 'agent', 'passphrase-file', 'approve-reclaim', 'door', 'face', 'project', 'hydrate', 'text-file', 'session', 'now', 'as', 'every', 'network', 'topic', 'timeout-ms', 'anchor-operator-file', 'max-fee']);
 const BOOL_FLAGS = new Set(['json', 'help', 'done', 'reopen', 'enable', 'disable', 'i-mean-mainnet']);
 const COMMANDS = ['keys-init', 'keys-upgrade', 'status', 'rest', 'wake', 'ask', 'tick', 'drill', 'public', 'anchor'];
 const HELP = `usage: reserve <${COMMANDS.join('|')}> [--dir <project dir>] [--storage fs:<abs path>]… [--agent <slug>] [--json]
@@ -29,7 +29,7 @@ const HELP = `usage: reserve <${COMMANDS.join('|')}> [--dir <project dir>] [--st
   ask    --agent a --text-file <path|-> [--as owner] [--door d] [--session s]
   tick   [--now <iso>]           rest idle agents (no model is ever called)
   drill  --agent a               clean-host restore drill of the latest capsule
-  anchor [--enable|--disable] [--every receipt|rest|daily] [--network testnet|previewnet|mainnet] [--topic 0.0.x] [--agent a]
+  anchor [--enable|--disable] [--every receipt|rest|daily] [--network testnet|previewnet|mainnet] [--topic 0.0.x] [--timeout-ms 1000..600000|default] [--agent a]
                                  the Reserve's OWN anchoring policy (stored in the registry; the operator never is): no flag = show it (with --agent: that agent's anchor ledger)
   --anchor-operator-file <0600 path>   on rest/wake/tick/drill/anchor: wire the Hedera anchorer (packages/hcs-anchor) so every eligible receipt is witnessed by the Reserve
                                  itself — network/topic from the policy; mainnet also needs --i-mean-mainnet, OHANA_MAINNET=1 and --max-fee <HBAR> (laws L16/L19)
@@ -88,7 +88,8 @@ async function anchorerFor(dir, opts) {
   const topic = opts.topic ?? pol?.topic ?? null;
   if (!topic) throw new Usage('the anchorer needs a topic: `reserve anchor --topic 0.0.<n>` once (created with `ohana-anchor topic-create`), or --topic here');
   const { createHcsAnchors } = await import('../../hcs-anchor/src/adapter.mjs');
-  return createHcsAnchors({ network, topic, operatorFile: file, iMeanMainnet: opts['i-mean-mainnet'] === true, ...(opts['max-fee'] === undefined ? {} : { maxFee: opts['max-fee'] }) });
+  // readBack attempts: 1 — one immediate mirror look for the consensus timestamp; the tick fills it keyless later, so a rest() is never behind 4 × 2.5 s of mirror lag (PAʻA L4-2)
+  return createHcsAnchors({ network, topic, operatorFile: file, iMeanMainnet: opts['i-mean-mainnet'] === true, readBack: { attempts: 1 }, ...(opts['max-fee'] === undefined ? {} : { maxFee: opts['max-fee'] }) });
 }
 
 const out = (opts, human, data) => process.stdout.write(opts.json ? `${JSON.stringify(data)}\n` : `${human}\n`);
@@ -132,6 +133,7 @@ async function run(argv) {
     if (opts.every !== undefined) patch.every = opts.every;
     if (opts.network !== undefined) patch.network = opts.network;
     if (opts.topic !== undefined) patch.topic = opts.topic;
+    if (opts['timeout-ms'] !== undefined) patch.timeout_ms = opts['timeout-ms'] === 'default' ? null : (/^\d+$/.test(opts['timeout-ms']) ? Number(opts['timeout-ms']) : opts['timeout-ms']); // a non-number is refused by the policy's own rule (bad_options)
     if (Object.keys(patch).length) {
       await reg.update((d) => {
         if (d.owner_pub !== ownerKeys.publicKey) throw new ReserveError('owner_mismatch', 'this registry belongs to a different owner key');
@@ -147,9 +149,9 @@ async function run(argv) {
       const raw = await readFile(ledgerPath, 'utf8').catch((e) => { if (e.code === 'ENOENT') return ''; throw e; });
       const records = reduceAnchorLedger(raw.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }));
       const sum = summarizeAnchors(records);
-      out(opts, [`policy: ${pol ? `${pol.enabled ? 'enabled' : 'disabled'} · every ${pol.every} · ${pol.network ?? '(anchorer\'s network)'} · topic ${pol.topic ?? '(anchorer\'s topic)'}` : '(none stored: every receipt when an anchorer is wired)'}`,
-        `${opts.agent}: ${sum.total} handed to the anchorer · ${sum.anchored} anchored (${sum.verified} verified keyless) · ${sum.failed} failed · ${sum.pending} pending`,
-        ...records.map((r) => `  #${r.receipt_seq} ${r.type} ${r.state}${r.sequence ? ` · seq ${r.sequence}` : ''}${r.consensus_timestamp ? ` · ${r.consensus_timestamp}` : ''}${r.verdict ? ` · ${r.verdict}` : ''}${r.error ? ` · ${r.error}` : ''}`)].join('\n'),
+      out(opts, [`policy: ${pol ? `${pol.enabled ? 'enabled' : 'disabled'} · every ${pol.every} · ${pol.network ?? '(anchorer\'s network)'} · topic ${pol.topic ?? '(anchorer\'s topic)'} · timeout ${pol.timeout_ms ?? 20000} ms` : '(none stored: every receipt when an anchorer is wired)'}`,
+        `${opts.agent}: ${sum.total} handed to the anchorer · ${sum.anchored} anchored (${sum.verified} verified keyless) · ${sum.failed} failed (${sum.failed_terminal} terminal, never retried) · ${sum.pending} pending`,
+        ...records.map((r) => `  #${r.receipt_seq} ${r.type} ${r.state}${r.sequence ? ` · seq ${r.sequence}` : ''}${r.consensus_timestamp ? ` · ${r.consensus_timestamp}` : ''}${r.verdict ? ` · ${r.verdict}` : ''}${r.error ? ` · ${r.error}` : ''}${r.terminal ? ' · terminal' : ''}`)].join('\n'),
       { policy: pol, agent: opts.agent, summary: sum, records });
       return 0;
     }

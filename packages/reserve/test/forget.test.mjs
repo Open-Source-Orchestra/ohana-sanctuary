@@ -19,6 +19,7 @@ import { generateOwnerKeys, realCapsule } from '../src/capsule-bridge.mjs';
 import { objectBase, downloadCopy, classify } from '../src/copies.mjs';
 import { closeWorld, makeWorld, wakeA } from './helpers/world.mjs';
 import { cleanupAfterAll, makeTmp } from './helpers/tmp.mjs';
+import { receiptAnchor } from '../../hcs-anchor/src/envelope.mjs';
 
 cleanupAfterAll();
 const worlds = [];
@@ -39,7 +40,8 @@ async function forgetWorld({ forgettable = true, holders = true, hooks } = {}) {
   const G = keys(); const W = keys();
   const anchored = [];
   const anchorCtl = { down: false, calls: 0 };
-  const anchors = { name: 'fake-anchor', network: 'fake', topic: '0.0.1', anchor: async (r) => { anchorCtl.calls++; if (anchorCtl.down) throw Object.assign(new Error('topic unreachable'), { code: 'anchor_down' }); anchored.push(r); return { network: 'fake', topic: '0.0.1', sequence: anchored.length, consensus_timestamp: `${anchored.length}.0` }; } };
+  // the fake runs the REAL envelope builder on every receipt (PAʻA L4-1: forget_pending · forget_cancelled · forgotten must be anchorable for real — a fake that skips it hides a bad_kind); its result has the real shape (a known network, `<s>.<ns>`)
+  const anchors = { name: 'fake-anchor', network: 'testnet', topic: '0.0.1', anchor: async (r) => { anchorCtl.calls++; receiptAnchor(r); if (anchorCtl.down) throw Object.assign(new Error('topic unreachable'), { code: 'anchor_down' }); anchored.push(r); return { network: 'testnet', topic: '0.0.1', sequence: anchored.length, consensus_timestamp: `${anchored.length}.000000000` }; } };
   const w = await makeWorld({ plainKeys: true, anchors, hooks, storageOverride: () => [thirds, createMemStorage({ id: 'beside-triangle' })], agent: { ...(forgettable ? { forgettable: true } : {}), ...(holders ? { holders: { agent: G.publicKey, witness: W.publicKey } } : {}) } });
   worlds.push(w);
   const S = w.bundle.owner; // the steward's key IS the owner key
