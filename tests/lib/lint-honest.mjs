@@ -3,7 +3,8 @@
 // LAW L6 — HONEST STATUS: the pure checker. "permanent", "guaranteed (deletion)", "zero knowledge", "unhackable", "forever", "first ever", "the first" are claims we cannot prove,
 // so no string we emit says them. A law test hands this function the real text AND a deliberately broken fixture (the mutation twin).
 //   claimHits(text)        the lead's regex, with ONE documented refinement: "the first" followed by a position-in-a-sequence noun ("the first tap", "the first line of …") is an ORDINAL
-//                          and not a priority claim; "the first sanctuary / agent / kit …" stays a claim.
+//                          and not a priority claim; "the first sanctuary / agent / kit …" stays a claim. `time` is NOT an ordinal noun: "the first time X has done Y" is a priority
+//                          claim in disguise (PAʻA 🛡️ L2-4 / LOW-7, 23 Dec 2026); the few honest uses are allow-listed by exact line.
 //   denies(text, index)    is this hit part of a sentence that DENIES the claim ("not claimed: permanence", "never write 'permanent'", "we cannot guarantee …")?  Used for DOCS only
 //                          (md and the rendered spec pages); in code strings, CLI output and generated doors only an explicit allowlist entry excuses a hit.
 import { makeAllow, violation } from './lint-core.mjs';
@@ -15,7 +16,7 @@ export const HONEST_RE = /permanen(?:t|ce|tly)|guarantee[ds]?|zero[-\s]?knowledg
 export const ORDINAL_NOUNS = [
   'tap', 'taps', 'tick', 'step', 'run', 'wake', 'rest', 'drill', 'poll', 'call', 'copy', 'copies', 'chunk', 'chunk-level', 'line', 'lines', 'row', 'rows', 'cell', 'column', 'character', 'characters', 'byte', 'bytes', 'word', 'field', 'key',
   'token', 'entry', 'item', 'element', 'match', 'group', 'section', 'paragraph', 'sentence', 'heading', 'page', 'screen', 'file', 'failure', 'fail', 'problem', 'error', 'mismatch', 'receipt', 'capsule', 'generation', 'version',
-  'save', 'one', 'message', 'session', 'question', 'argument', 'arg', 'visit', 'visits', 'time', 'free', 'request', 'requests', 'link', 'links', 'use', 'uses', 'clear', 'band', 'channel', 'hall', 'track', 'whitespace', 'port', 'route', 'card', 'registry', 'runtime', 'storage',
+  'save', 'one', 'message', 'session', 'question', 'argument', 'arg', 'visit', 'visits', 'free', 'request', 'requests', 'link', 'links', 'use', 'uses', 'clear', 'band', 'channel', 'hall', 'track', 'whitespace', 'port', 'route', 'card', 'registry', 'runtime', 'storage',
   'adapter', 'end', 'test', 'case', 'bell', 'frame', 'chat', 'hub', 'thing', 'place', 'half', 'day', 'hour', 'second', 'minute', 'week', 'commit', 'build', 'check', 'probe', 'state', 'event',
 ];
 const ORDINAL_SET = new Set(ORDINAL_NOUNS);
