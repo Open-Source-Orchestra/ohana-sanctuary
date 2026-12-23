@@ -10,6 +10,7 @@ import { withLock } from './lock.mjs';
 import { isState } from './states.mjs';
 import { agentCapsAreValid } from './policy.mjs';
 import { isOwnerId } from './capsule-bridge.mjs';
+import { anchorPolicyProblems } from './anchors.mjs';
 
 export const REGISTRY_SPEC = 'ohana-reserve/0.1';
 // owner_pub: the owner IDENTITY — an Ed25519 public key (43 b64u chars, a classical set) or an owner_id ("oid1:" + 43, a hybrid set; spec capsule-0.2 §2).
@@ -25,6 +26,8 @@ export function validateRegistry(data) {
   if (data.spec !== REGISTRY_SPEC) bad('unknown spec');
   if (!isOwnerIdentity(data.owner_pub)) bad('owner_pub');
   if (data.accept_legacy !== undefined && typeof data.accept_legacy !== 'boolean') bad('accept_legacy');
+  // anchor (optional): the Reserve's own anchoring policy { enabled, network, topic, every } — anchors.mjs; the operator is NEVER here (injected, law L2)
+  if (data.anchor !== undefined) { const p = anchorPolicyProblems(data.anchor); if (p.length) bad(p[0]); }
   if (!isPlainObject(data.agents)) bad('agents');
   for (const [slug, e] of Object.entries(data.agents)) {
     if (!isSlug(slug) || !isPlainObject(e) || e.slug !== slug) bad(`entry ${slug}`);

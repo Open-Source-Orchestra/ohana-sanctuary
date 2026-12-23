@@ -34,6 +34,7 @@ import { DRILL_KINDS, canaryDrill, ciphertextDrill } from './drills.mjs';
 import { assertEngine, parseCanonical, realCapsule, HybridRecipientKey, HYBRID_WRAP_TYPE } from './capsule-bridge.mjs';
 import { assertStorageAdapter } from './adapters/path.mjs';
 import { assertRuntimeAdapter, honestMarker } from './adapters/runtime-common.mjs';
+import { ANCHOR_LEDGER_SPEC, ANCHOR_RETRIES_PER_TICK, DEFAULT_ANCHOR_POLICY, anchorDayOf, normalizeAnchorPolicy, owedAnchors, reduceAnchorLedger, shouldAnchorOnCommit, summarizeAnchors } from './anchors.mjs';
 import {
   FACE_RE, DOOR_RE, KeyedMutex, PROJECT_RE, ReserveError, SLUG_RE, assertKeys, assertSlug, clone, deepEqual, hexId, isInt, isIsoSecond,
   isPlainObject, isoSecond, makeClock, makeRng, makeScrubber, sha256Hex, sleep, toMs,
@@ -103,7 +104,7 @@ export class Reserve {
     const root = join(dir, 'sanctuary');
     this.#paths = {
       root, reserve: join(root, 'reserve'), registry: join(root, 'reserve', 'registry.json'), registryLock: join(root, 'reserve', 'registry.lock'),
-      receipts: join(root, 'reserve', 'receipts'), log: join(root, 'reserve', 'log', 'reserve.log.jsonl'), locks: join(root, 'reserve', 'locks'),
+      receipts: join(root, 'reserve', 'receipts'), anchors: join(root, 'reserve', 'anchors'), log: join(root, 'reserve', 'log', 'reserve.log.jsonl'), locks: join(root, 'reserve', 'locks'),
       staging: join(root, 'reserve', 'staging'), tmp: join(root, 'reserve', 'tmp'), sandboxes: sandboxRoot ?? join(root, 'sandboxes'),
     };
     this.#keys = ownerKeysFrom(ownerKeys);
@@ -151,7 +152,7 @@ export class Reserve {
     if (this.#closed) throw new ReserveError('closed', 'this Reserve has been closed');
     if (!this.#readyP) {
       this.#readyP = (async () => {
-        for (const d of [this.#paths.reserve, this.#paths.receipts, this.#paths.locks, this.#paths.staging, this.#paths.tmp, this.#paths.sandboxes]) await mkdir(d, { recursive: true, mode: 0o700 });
+        for (const d of [this.#paths.reserve, this.#paths.receipts, this.#paths.anchors, this.#paths.locks, this.#paths.staging, this.#paths.tmp, this.#paths.sandboxes]) await mkdir(d, { recursive: true, mode: 0o700 });
         // RES-4 (law L5): "two copies" must be two PLACES. Two adapters on one directory (a symlink, a bind mount), one root inside another, or a root that overlaps the sandboxes
         // are one failure domain — a reclaim would delete the only plaintext while the receipt counts a second copy that is the same bytes.
         const clash = await findSharedPlace(this.#storage, [{ label: 'the sandbox root', path: await realpath(this.#paths.sandboxes) }]);
@@ -192,6 +193,7 @@ export class Reserve {
   #sandboxDir(slug, gen) { return join(this.#agentRoot(slug), SANDBOX_GEN(gen)); }
   #lockPath(slug) { return join(this.#paths.locks, `${assertSlug(slug)}.lock`); }
   #receiptsPath(slug) { return join(this.#paths.receipts, `${assertSlug(slug)}.jsonl`); }
+  #anchorLedgerPath(slug) { return join(this.#paths.anchors, `${assertSlug(slug)}.jsonl`); }
   #openers() { return this.#keys.openers(); }
   /**
    * PQ-2 (PAʻA): while an upgraded owner still holds pre-upgrade (0.1) capsules, receipts or consents, the Reserve anchors by its BUNDLE and the engine
@@ -268,27 +270,149 @@ export class Reserve {
     return receipt;
   }
 
+  // ═══════════════════════════════════════════════ anchors — the Reserve witnesses its own receipts (lane hiero, 23 Dec 2026) ═══════════════════════════════════════════════
+  /** The stored policy (registry `anchor`), or the default — `every: 'receipt'`, enabled — which is exactly the event-week behaviour when an anchorer is wired and nothing is stored. */
+  #anchorPolicy() { const d = this.#reg.readSync(); return d?.anchor ? { ...d.anchor } : { ...DEFAULT_ANCHOR_POLICY, network: this.#anchors?.network ?? null, topic: this.#anchors?.topic ?? null }; }
+  get anchorPolicy() { return this.#anchorPolicy(); }
+  /** Is an anchorer wired (injected at createReserve)? Its name/network/topic, never its operator. */
+  get anchorer() { return this.#anchors ? { name: this.#anchors.name, network: this.#anchors.network ?? null, topic: this.#anchors.topic ?? null, can_verify: typeof this.#anchors.verify === 'function' } : null; }
+
   /**
-   * Anchoring is evidence, not a gate: once a receipt is committed its hash goes to the `anchors` adapter (a Hedera Consensus Service topic, packages/hcs-anchor) and the outcome is
-   * recorded in the entry — `anchor: { state: pending | anchored | failed, network, topic, sequence, consensus_timestamp, receipt_seq, receipt_id }` (public view: `anchor`, `anchor_ref`).
-   * NOTHING in here may throw into the operation that produced the receipt: a mirror down, a missing key file, a refused network — the receipt stands and the failure is written down.
-   * Only an error CODE is ever recorded (never a message: an adapter's error text could carry what it was given).
+   * Set the anchoring policy — `{ enabled, network, topic, every: 'receipt' | 'rest' | 'daily' }` (partial, merged over the current one; anchors.mjs). Stored in the registry;
+   * the OPERATOR is never stored — it is injected. With an anchorer wired, the policy's network/topic must be its own (`bad_config`), so a mismatch is caught at the owner's
+   * hand and never at the next receipt. Changing the policy issues no receipt and touches no chain.
    */
-  async #anchor(slug, receipt) {
-    if (!this.#anchors) return;
-    const ref = { receipt_seq: receipt.seq, receipt_id: receipt.id, network: typeof this.#anchors.network === 'string' ? this.#anchors.network : null, topic: typeof this.#anchors.topic === 'string' ? this.#anchors.topic : null };
+  async setAnchorPolicy(patch) {
+    await this.#ready();
+    const next = normalizeAnchorPolicy(patch, this.#anchorPolicy());
+    if (this.#anchors && next.enabled) {
+      if (next.network !== null && typeof this.#anchors.network === 'string' && next.network !== this.#anchors.network) throw new ReserveError('bad_config', `the policy says network ${next.network}; the wired anchorer writes on ${this.#anchors.network}`);
+      if (next.topic !== null && typeof this.#anchors.topic === 'string' && next.topic !== this.#anchors.topic) throw new ReserveError('bad_config', `the policy says topic ${next.topic}; the wired anchorer writes into ${this.#anchors.topic}`);
+    }
+    await this.#reg.update((d) => { d.anchor = next; });
+    await this.#log('anchor_policy', { ...next });
+    return next;
+  }
+
+  /** The anchor ledger of one agent, reduced: one current record per receipt ever handed to the anchorer, plus the summary. Private (the public view shows the head's state only). */
+  async anchorStatus(slug) {
+    await this.#ready();
+    this.#entry(slug);
+    const records = await this.#readAnchorLedger(slug);
+    return { spec: ANCHOR_LEDGER_SPEC, policy: this.#anchorPolicy(), anchorer: this.anchorer, summary: summarizeAnchors(records), records };
+  }
+
+  async #readAnchorLedger(slug) {
+    let raw = '';
+    try { raw = await readFile(this.#anchorLedgerPath(slug), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    const lines = [];
+    for (const l of raw.split('\n')) { if (!l.trim()) continue; try { lines.push(JSON.parse(l)); } catch { /* a torn last line after a crash: the next line supersedes it */ } }
+    return reduceAnchorLedger(lines);
+  }
+
+  /** one ledger line, beside the chain — the receipts file is never touched by anything in the anchor path */
+  async #anchorLine(slug, receipt, state, fields) {
+    const line = { ts: isoSecond(this.#now()), receipt_seq: receipt.seq, receipt_id: receipt.id, type: receipt.type, state, ...fields };
+    await appendLine(this.#anchorLedgerPath(slug), this.#scrub(JSON.stringify(line)));
+    return line;
+  }
+
+  /** the entry's `anchor` (public view: anchor + anchor_ref) mirrors the HEAD receipt's record only; an older receipt's retry never rewrites what the head says */
+  async #setEntryAnchor(slug, receipt, value) {
+    try { await this.#reg.updateAgent(slug, (e) => { if (e.receipt_head && e.receipt_head.id === receipt.id) e.anchor = value; }); } catch { /* the registry refused; the ledger and the log still say so */ }
+  }
+
+  /**
+   * Anchoring is evidence, not a gate: once a receipt is committed its hash goes to the `anchors` adapter (a Hedera Consensus Service topic, packages/hcs-anchor); every attempt is a
+   * line in the agent's anchor ledger (sanctuary/reserve/anchors/<slug>.jsonl — BESIDE the chain: a receipt's bytes and hash never change) and the head's outcome is mirrored in the
+   * entry — `anchor: { state: pending | anchored | failed, network, topic, sequence, consensus_timestamp, receipt_seq, receipt_id }` (public view: `anchor`, `anchor_ref`).
+   * NOTHING in here may throw into the operation that produced the receipt: a mirror down, a missing key file, a refused network — the receipt stands and the failure is written down.
+   * Only an error CODE is ever recorded (never a message: an adapter's error text could carry what it was given). `by` says who asked: 'commit' or 'tick' (a retry).
+   * The policy decides at commit (`every`); the tick retries what is owed. Enabled with no anchorer wired → `failed · no_anchorer` (honest), retried by the tick once one is.
+   */
+  async #anchor(slug, receipt, { by = 'commit' } = {}) {
+    const policy = this.#anchorPolicy();
+    if (by === 'commit') {
+      if (!this.#anchors && !(this.#reg.readSync()?.anchor?.enabled === true)) return; // nothing wired, nothing asked: the baseline (anchor none)
+      const decision = shouldAnchorOnCommit({ policy, receipt, records: await this.#readAnchorLedger(slug), nowMs: this.#now() });
+      if (!decision.anchor) return;
+    }
+    const ref = { receipt_seq: receipt.seq, receipt_id: receipt.id, network: policy.network ?? (typeof this.#anchors?.network === 'string' ? this.#anchors.network : null), topic: policy.topic ?? (typeof this.#anchors?.topic === 'string' ? this.#anchors.topic : null) };
     try {
-      await this.#reg.updateAgent(slug, (e) => { e.anchor = { state: 'pending', ...ref, sequence: null, consensus_timestamp: null }; });
+      await this.#anchorLine(slug, receipt, 'pending', { network: ref.network, topic: ref.topic, by });
+      await this.#setEntryAnchor(slug, receipt, { state: 'pending', ...ref, sequence: null, consensus_timestamp: null });
+      if (!this.#anchors) throw new ReserveError('no_anchorer', 'the policy asks for anchors and no anchorer is wired');
+      if (policy.network !== null && typeof this.#anchors.network === 'string' && policy.network !== this.#anchors.network) throw new ReserveError('anchor_network_mismatch', 'the policy and the anchorer name different networks');
+      if (policy.topic !== null && typeof this.#anchors.topic === 'string' && policy.topic !== this.#anchors.topic) throw new ReserveError('anchor_topic_mismatch', 'the policy and the anchorer name different topics');
       const r = await this.#anchors.anchor(receipt);
       if (!ANCHOR_RESULT_OK(r)) throw new ReserveError('bad_anchor', 'the anchors adapter returned a malformed result');
-      await this.#reg.updateAgent(slug, (e) => { e.anchor = { state: 'anchored', ...ref, network: r.network, topic: r.topic, sequence: r.sequence, consensus_timestamp: r.consensus_timestamp ?? null }; });
-      await this.#log('anchored', { slug, seq: receipt.seq, network: r.network, topic: r.topic, sequence: r.sequence });
+      await this.#anchorLine(slug, receipt, 'anchored', { network: r.network, topic: r.topic, sequence: r.sequence, consensus_timestamp: r.consensus_timestamp ?? null, verdict: null, by });
+      await this.#setEntryAnchor(slug, receipt, { state: 'anchored', ...ref, network: r.network, topic: r.topic, sequence: r.sequence, consensus_timestamp: r.consensus_timestamp ?? null });
+      await this.#log('anchored', { slug, seq: receipt.seq, network: r.network, topic: r.topic, sequence: r.sequence, by });
+      return true;
     } catch (err) {
       /* anchoring is evidence, not a gate: the receipt stands, the failure is recorded */
       const code = typeof err?.code === 'string' && err.code ? err.code.slice(0, 64) : 'anchor_error';
-      try { await this.#reg.updateAgent(slug, (e) => { e.anchor = { state: 'failed', ...ref, sequence: null, consensus_timestamp: null, error: code }; }); } catch { /* the registry refused as well; the log line below still says so */ }
-      await this.#log('anchor_failed', { slug, seq: receipt.seq, error: code });
+      try { await this.#anchorLine(slug, receipt, 'failed', { network: ref.network, topic: ref.topic, error: code, by }); } catch { /* the ledger refused as well; the log line below still says so */ }
+      await this.#setEntryAnchor(slug, receipt, { state: 'failed', ...ref, sequence: null, consensus_timestamp: null, error: code });
+      await this.#log('anchor_failed', { slug, seq: receipt.seq, error: code, by });
+      return false;
     }
+  }
+
+  /**
+   * Keyless read-back of one anchored receipt through the anchorer's `verify` (a bounded read of the public mirror; no operator, no spend): the verdict is written to the ledger;
+   * ANCHORED also carries the network's sequence and consensus timestamp (and fills them into the entry when the head's were still null). Never throws.
+   * → 'ANCHORED' | 'AMBIGUOUS' | 'NOT_FOUND' | 'NOT_FOUND_IN_WINDOW' | 'MIRRORS_DISAGREE' | null (no verify on the anchorer, or an honest failure — logged, not a verdict)
+   */
+  async #verifyAnchor(slug, receipt, record) {
+    if (!this.#anchors || typeof this.#anchors.verify !== 'function') return null;
+    try {
+      const v = await this.#anchors.verify(receipt);
+      const verdict = typeof v?.verdict === 'string' ? v.verdict.slice(0, 32) : null;
+      if (verdict === null) throw new ReserveError('bad_verdict', 'the anchorer returned no verdict');
+      const seq = isInt(v.sequence, 1) ? v.sequence : record?.sequence ?? null;
+      const ts = typeof v.consensus_timestamp === 'string' ? v.consensus_timestamp : record?.consensus_timestamp ?? null;
+      if (verdict === 'ANCHORED') {
+        await this.#anchorLine(slug, receipt, 'anchored', { network: v.network ?? record?.network ?? null, topic: v.topic ?? record?.topic ?? null, sequence: seq, consensus_timestamp: ts, verdict, by: 'tick' });
+        await this.#setEntryAnchor(slug, receipt, { state: 'anchored', receipt_seq: receipt.seq, receipt_id: receipt.id, network: v.network ?? record?.network ?? null, topic: v.topic ?? record?.topic ?? null, sequence: seq, consensus_timestamp: ts });
+      } else if (record?.state === 'anchored') {
+        await this.#anchorLine(slug, receipt, 'anchored', { network: record.network, topic: record.topic, sequence: record.sequence, consensus_timestamp: record.consensus_timestamp, verdict, by: 'tick' }); // the submit said yes, the mirror does not (yet): recorded as what it is
+      }
+      await this.#log('anchor_verified', { slug, seq: receipt.seq, verdict });
+      return verdict;
+    } catch (err) {
+      await this.#log('anchor_verify_failed', { slug, seq: receipt.seq, error: typeof err?.code === 'string' && err.code ? err.code.slice(0, 64) : 'verify_error' });
+      return null;
+    }
+  }
+
+  /**
+   * The tick's anchor duty for one agent (under its lock, never blocking the tick): the owed records, oldest first, at most ANCHOR_RETRIES_PER_TICK —
+   *   failed      → resubmit (by: 'tick')
+   *   pending     → a crash leftover: keyless verify FIRST (the bytes may have landed); ANCHORED settles it without a second submit, anything else → resubmit
+   *   anchored, no verdict yet → keyless verify (the mirror's word beside the submit's)
+   * then, under `every: 'daily'`, the head is anchored when nothing landed today. No receipt is ever issued here; the receipts file is never opened for writing.
+   */
+  async #retryAnchors(slug, entry) {
+    const policy = this.#anchorPolicy();
+    if (!policy.enabled) return;
+    const records = await this.#readAnchorLedger(slug);
+    if (!records.length && !this.#anchors) return;
+    const owed = owedAnchors(records, { verifyAnchored: Boolean(this.#anchors && typeof this.#anchors.verify === 'function') }).slice(0, ANCHOR_RETRIES_PER_TICK);
+    const dailyOwed = policy.every === 'daily' && this.#anchors && entry.receipt_head && !records.some((r) => r.receipt_id === entry.receipt_head.id && r.state === 'anchored')
+      && !records.some((r) => r.state === 'anchored' && anchorDayOf(Date.parse(r.ts)) === anchorDayOf(this.#now()));
+    if (!owed.length && !dailyOwed) return;
+    const { receipts } = await this.#readReceiptLines(slug);
+    const byId = new Map(receipts.map((r) => [r.id, r]));
+    for (const rec of owed) {
+      const receipt = byId.get(rec.receipt_id);
+      if (!receipt) { await this.#log('anchor_orphan', { slug, seq: rec.receipt_seq }); continue; } // a ledger line for a receipt the chain does not hold: said, never "fixed"
+      if (rec.state === 'anchored') { await this.#verifyAnchor(slug, receipt, rec); continue; }
+      if (rec.state === 'pending' && (await this.#verifyAnchor(slug, receipt, rec)) === 'ANCHORED') continue;
+      await this.#anchor(slug, receipt, { by: 'tick' });
+    }
+    if (dailyOwed) { const head = byId.get(entry.receipt_head.id); if (head && !owed.some((r) => r.receipt_id === head.id)) await this.#anchor(slug, head, { by: 'tick' }); }
   }
 
   async #finishReceipt(slug, receipt) {
@@ -1371,6 +1495,12 @@ export class Reserve {
       const data = this.#reg.readSync();
       for (const slug of Object.keys(data?.agents ?? {}).sort()) {
         const e = data.agents[slug];
+        // the anchor duty (lane hiero): owed anchors of ANY agent in ANY state are retried / verified here, under the agent's lock, never blocking the rest of the tick and never issuing a receipt
+        if (this.#anchors || e.anchor) {
+          let alock = null;
+          try { alock = await this.#lock(slug, 0); } catch { alock = null; }
+          if (alock) { try { await this.#retryAnchors(slug, e); } catch (err) { await this.#log('anchor_retry_skip', { slug, code: err?.code ?? 'error' }); } finally { await alock.release(); } }
+        }
         if (e.state === 'resting' && e.policy.rest.cold_after_s !== null && nowMs - Date.parse(e.state_since) > e.policy.rest.cold_after_s * 1000) {
           try { await this.cool(slug); } catch (err) { await this.#log('tick_skip', { slug, code: err?.code ?? 'error' }); }
           continue;
@@ -1745,10 +1875,7 @@ export class Reserve {
     try { lock = await this.#lock(slug, 0); } catch { return; }
     try {
       if (entry.shred_key?.destruction === 'pending' || await hasAgentShredKey(this.#dir, slug)) await this.#destroyShredKey(slug);
-      if (this.#anchors && entry.anchor?.state === 'failed' && entry.receipt_head && entry.anchor.receipt_id === entry.receipt_head.id) {
-        const receipt = (await this.#readReceiptLines(slug)).receipts.find((r) => r.id === entry.receipt_head.id && r.type === 'forgotten');
-        if (receipt) await this.#anchor(slug, receipt);
-      }
+      // the `forgotten` receipt's anchor, when it failed, is retried by the tick's general anchor duty (#retryAnchors, every agent, every state — lane hiero); nothing anchor-specific is left here
     } finally { await lock.release(); }
   }
 

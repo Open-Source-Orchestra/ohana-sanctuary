@@ -32,7 +32,7 @@ async function makeMutant(patches) {
 }
 
 /** a minimal world built from whichever implementation is under test */
-async function mini(impl, { policy, probes, breakSecondCopy = false, capsule } = {}) {
+async function mini(impl, { policy, probes, breakSecondCopy = false, capsule, anchors } = {}) {
   const dir = await makeTmp('mut-world-');
   const clock = testClock();
   const { ownerKeys, refKey } = await impl.initKeys(dir);
@@ -43,7 +43,7 @@ async function mini(impl, { policy, probes, breakSecondCopy = false, capsule } =
   const rt = impl.createLocalRuntime({ sandboxRoot, scan: scanForSecrets, clock });
   const tmpDir = join(dir, 'tmp');
   await mkdir(tmpDir, { recursive: true });
-  const reserve = impl.createReserve({ dir, ownerKeys, refKey, runtimes: { local: rt }, storage, clock, tmpDir, capsule });
+  const reserve = impl.createReserve({ dir, ownerKeys, refKey, runtimes: { local: rt }, storage, clock, tmpDir, capsule, anchors });
   const pack = join(dir, 'pack');
   await writePack(pack);
   await reserve.register({ slug: 'aria', name: 'Aria', emoji: '🌺', role: 'door steward', srcDir: pack, faces: ['aria'], doors: ['a.example', 'b.example'], probes: probes ?? await standardProbes(pack), policy });
@@ -267,6 +267,45 @@ const PROPS = {
     for (let i = 1; i <= 2; i++) chain.push(impl.buildReceipt({ type: 'rested', agent_ref: 'A'.repeat(22), seq: i, ts: '2026-11-28T04:00:00Z', prev: chain[i - 2]?.id ?? null }, { secretKey: o.secretKey, signer: o.publicKey }));
     for (const junk of [null, '', 0, {}, []]) assert.throws(() => impl.verifyReceiptChain(chain, { ownerPub: junk }), { code: 'bad_trust_anchor' }, JSON.stringify(junk));
   },
+  // ── the Reserve anchors its own receipts (lane hiero, 23 Dec 2026) ──
+  async 'an anchor failure never blocks a wake'(impl) {
+    const down = { name: 'fake', network: 'testnet', topic: '0.0.1', async anchor() { throw Object.assign(new Error('down'), { code: 'mirror_unreachable' }); } };
+    const w = await mini(impl, { anchors: down });
+    await w.reserve.rest('aria');
+    const r = await w.reserve.wake(wake(w));
+    assert.equal(r.receipt.type, 'woke');
+    assert.equal(w.reserve.state('aria'), 'active');
+    assert.equal(w.reserve.get('aria').anchor.state, 'failed');
+  },
+  async 'an owed anchor is retried by the tick'(impl) {
+    const a = { name: 'fake', network: 'testnet', topic: '0.0.1', down: true, n: 0, async anchor() { if (a.down) throw Object.assign(new Error('down'), { code: 'mirror_unreachable' }); return { network: 'testnet', topic: '0.0.1', sequence: ++a.n, consensus_timestamp: null }; } };
+    const w = await mini(impl, { anchors: a });
+    await w.reserve.rest('aria');
+    assert.equal(w.reserve.get('aria').anchor.state, 'failed');
+    a.down = false;
+    const n = (await w.reserve.receipts('aria')).length;
+    await w.reserve.tick();
+    assert.equal(w.reserve.get('aria').anchor.state, 'anchored', 'the tick paid the debt');
+    assert.equal((await w.reserve.receipts('aria')).length, n, 'and issued no receipt');
+  },
+  async 'every: rest hands over rest receipts only'(impl) {
+    const a = { name: 'fake', network: 'testnet', topic: '0.0.1', calls: [], async anchor(r) { a.calls.push(r.type); return { network: 'testnet', topic: '0.0.1', sequence: a.calls.length, consensus_timestamp: null }; } };
+    const w = await mini(impl, { anchors: a });
+    await w.reserve.setAnchorPolicy({ every: 'rest' });
+    await w.reserve.rest('aria');
+    await w.reserve.wake(wake(w));
+    assert.deepEqual(a.calls, ['rested'], 'the woke receipt rides along');
+  },
+  async 'anchor state lives beside the chain, never in it'(impl) {
+    const a = { name: 'fake', network: 'testnet', topic: '0.0.1', n: 0, async anchor() { return { network: 'testnet', topic: '0.0.1', sequence: ++a.n, consensus_timestamp: null }; } };
+    const w = await mini(impl, { anchors: a });
+    await w.reserve.rest('aria');
+    await w.reserve.wake(wake(w));
+    const v = await w.reserve.verifyChain('aria');
+    assert.equal(v.ok, true, JSON.stringify(v.errors));
+    assert.equal((await w.reserve.receipts('aria')).length, 2);
+    assert.equal(v.count, 2, 'every line of the receipts file is a receipt');
+  },
 };
 let realCapsule;
 function pristine_capsule() { return realCapsule; }
@@ -299,6 +338,11 @@ const MUTANTS = [
   ['a receipt line that is not canonical is not a receipt', [['receipts.mjs', "try { receipts.push(parseCanonical(l, 'receipt line')); } catch {", "try { receipts.push(JSON.parse(l)); } catch {"]]],
   ['a receipt is verified against the key you trust', [['receipts.mjs', 'const anchor = anchorOf(ownerPub, allowSelfSigned === true);', 'const anchor = ownerPub ?? null;']]],
   ['a key that is not a key is refused, never "trust the first signer"', [['receipts.mjs', "  throw noAnchor('bad_trust_anchor', BAD_ANCHOR);", '  return { id: String(ownerPub), ed25519_pub: String(ownerPub), bundle: false };']]],
+  // the Reserve anchors its own receipts (lane hiero)
+  ['an anchor failure never blocks a wake', [['reserve.mjs', '/* anchoring is evidence, not a gate: the receipt stands, the failure is recorded */', 'throw err;']]],
+  ['an owed anchor is retried by the tick', [['reserve.mjs', "      await this.#anchor(slug, receipt, { by: 'tick' });", '      /* no retry */']]],
+  ['every: rest hands over rest receipts only', [['anchors.mjs', "if (policy.every === 'rest') return REST_ANCHORED_TYPES.includes(receipt.type) ?", "if (policy.every === 'rest') return true ?"]]],
+  ['anchor state lives beside the chain, never in it', [['reserve.mjs', '#anchorLedgerPath(slug) { return join(this.#paths.anchors,', '#anchorLedgerPath(slug) { return join(this.#paths.receipts,']]],
 ];
 
 describe('every safety property holds on the real source …', () => {

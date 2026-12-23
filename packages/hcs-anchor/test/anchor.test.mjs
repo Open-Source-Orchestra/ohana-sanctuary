@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // The write half without a network: the mainnet gate (laws L16/L19), dry runs, and a FAKE SDK that records exactly what would be sent — so the calls are proven
-// against the documented API shape (TopicCreateTransaction / TopicMessageSubmitTransaction / getReceipt) while nothing is paid. The real @hashgraph/sdk is only
+// against the documented API shape (TopicCreateTransaction / TopicMessageSubmitTransaction / getReceipt) while nothing is paid. The real @hiero-ledger/sdk is only
 // imported to prove it loads when installed (declared as skipped when it is not). Keys here are synthetic hex, generated in code.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { buildAnchor, sha256Hex, AnchorError } from '../src/envelope.mjs';
-import { DEFAULT_NETWORK, DEFAULT_MEMO, MAX_MEMO_BYTES, assertWriteAllowed, createTopic, submitAnchor, loadSdk, makeClient } from '../src/anchor.mjs';
+import { DEFAULT_NETWORK, DEFAULT_MEMO, MAX_MEMO_BYTES, SDK_PACKAGE, SDK_LEGACY_PACKAGE, SDK_MISSING, assertWriteAllowed, createTopic, submitAnchor, loadSdk, loadSdkInfo, makeClient } from '../src/anchor.mjs';
 import { createHcsAnchors } from '../src/adapter.mjs';
 import { startMirror } from './helpers/mirror.mjs';
 
@@ -193,11 +193,26 @@ describe('the Reserve adapter', () => {
 });
 
 describe('the real SDK', () => {
-  const installed = existsSync(join(PKG, 'node_modules', '@hashgraph', 'sdk'));
-  test('@hashgraph/sdk loads and has the documented surface', { skip: installed ? false : 'node_modules/@hashgraph/sdk is not installed (run npm install inside packages/hcs-anchor)' }, async () => {
-    const S = await loadSdk();
-    for (const k of ['Client', 'AccountId', 'TopicId', 'PrivateKey', 'TopicCreateTransaction', 'TopicMessageSubmitTransaction']) assert.equal(typeof S[k], 'function', k);
+  const pkg = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8'));
+  const installed = existsSync(join(PKG, 'node_modules', '@hiero-ledger', 'sdk'));
+  const legacyInstalled = existsSync(join(PKG, 'node_modules', '@hashgraph', 'sdk'));
+  test('the package pins @hiero-ledger/sdk (the name Hedera\'s docs direct new code to) at an exact version, and names no other runtime dependency', () => {
+    assert.deepEqual(Object.keys(pkg.dependencies), [SDK_PACKAGE]);
+    assert.equal(SDK_PACKAGE, '@hiero-ledger/sdk');
+    assert.equal(SDK_LEGACY_PACKAGE, '@hashgraph/sdk');
+    assert.match(pkg.dependencies[SDK_PACKAGE], /^\d+\.\d+\.\d+$/, 'pinned exactly, no range');
+    assert.equal(pkg.devDependencies, undefined);
+    assert.match(pkg.description, /@hiero-ledger\/sdk/);
+  });
+  test('@hiero-ledger/sdk loads, is the pinned version, and has the documented surface', { skip: installed ? false : 'node_modules/@hiero-ledger/sdk is not installed (run npm install inside packages/hcs-anchor)' }, async () => {
+    const info = await loadSdkInfo();
+    assert.equal(info.package, SDK_PACKAGE);
+    assert.equal(info.legacy, false);
+    assert.equal(JSON.parse(readFileSync(join(PKG, 'node_modules', '@hiero-ledger', 'sdk', 'package.json'), 'utf8')).version, pkg.dependencies[SDK_PACKAGE], 'the installed version is the pinned one');
+    const S = info.sdk;
+    for (const k of ['Client', 'AccountId', 'TopicId', 'PrivateKey', 'Hbar', 'TopicCreateTransaction', 'TopicMessageSubmitTransaction']) assert.equal(typeof S[k], 'function', k);
     for (const k of ['fromStringECDSA', 'fromStringED25519', 'fromStringDer']) assert.equal(typeof S.PrivateKey[k], 'function', k);
+    assert.equal(typeof S.Hbar.fromTinybars, 'function');
     const c = S.Client.forName('testnet');
     assert.equal(String(c.ledgerId), 'testnet');
     c.close();
@@ -205,10 +220,16 @@ describe('the real SDK', () => {
     const k = S.PrivateKey.generateECDSA();
     const again = S.PrivateKey.fromStringECDSA(k.toStringRaw());
     assert.equal(again.publicKey.toStringRaw(), k.publicKey.toStringRaw());
+    assert.equal(String(k.type).toLowerCase(), 'secp256k1', 'resolvePayer tells ECDSA from Ed25519 by key.type');
+    assert.match(String(k.publicKey.toEvmAddress()).replace(/^0x/, ''), /^[0-9a-f]{40}$/i);
   });
-  test('loadSdk: resolves to the SDK when it is installed, otherwise refuses with sdk_missing and says what to do', async () => {
-    if (installed) assert.equal(typeof (await loadSdk()).TopicMessageSubmitTransaction, 'function');
-    else await assert.rejects(loadSdk(), (e) => e instanceof AnchorError && e.code === 'sdk_missing' && /npm install/.test(e.message));
+  test('loadSdk: resolves to the SDK when it is installed (hiero first; @hashgraph/sdk only as the legacy fallback), otherwise refuses with sdk_missing and says what to do', async () => {
+    if (installed) { assert.equal(typeof (await loadSdk()).TopicMessageSubmitTransaction, 'function'); assert.equal((await loadSdkInfo()).legacy, false); }
+    else if (legacyInstalled) { assert.equal((await loadSdkInfo()).package, SDK_LEGACY_PACKAGE); assert.equal((await loadSdkInfo()).legacy, true); }
+    else await assert.rejects(loadSdk(), (e) => e instanceof AnchorError && e.code === 'sdk_missing' && /npm install/.test(e.message) && e.message.includes(SDK_PACKAGE));
+    assert.match(SDK_MISSING, /@hiero-ledger\/sdk/);
+    const injected = await loadSdkInfo({ fake: true });
+    assert.deepEqual(injected, { sdk: { fake: true }, package: null, legacy: false, injected: true });
   });
 
 });

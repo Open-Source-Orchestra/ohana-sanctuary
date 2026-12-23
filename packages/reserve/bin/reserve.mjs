@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// reserve — a tiny CLI for scripts and demos: keys-init · status · rest · wake · ask · tick · drill · public
+// reserve — a tiny CLI for scripts and demos: keys-init · status · rest · wake · ask · tick · drill · public · anchor
+// `anchor` (lane hiero, 23 Dec 2026): the Reserve's OWN anchoring policy (registry `anchor`), and `--anchor-operator-file <0600 path>` on any command wires the hcs-anchor adapter
+// (packages/hcs-anchor, loaded only then — the Reserve core stays zero-dependency) so the Reserve witnesses its receipts by itself; the operator key never enters argv or the registry.
 // Exit codes: 0 ok · 1 the operation failed or was refused · 2 usage · 3 refused by a law (a secret in argv, loose key permissions, an unapproved reclaim).
 // Secrets never travel in argv: key material comes from files under <dir>/sanctuary/keys/ (0600) and an optional --passphrase-file;
 // visitor/owner text comes from --text-file (or stdin with "-"), never from a flag.
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
-import { createReserve, createFsStorage, createLocalRuntime, initKeys, loadKeys, ReserveError, buildPublicView, readRegistrySync, Registry } from '../src/index.mjs';
+import { createReserve, createFsStorage, createLocalRuntime, initKeys, loadKeys, ReserveError, buildPublicView, readRegistrySync, Registry, DEFAULT_ANCHOR_POLICY, normalizeAnchorPolicy, reduceAnchorLedger, summarizeAnchors } from '../src/index.mjs';
 import { scanForSecrets } from '../src/capsule-bridge.mjs';
 import { sha256Hex } from '../src/util.mjs';
 
 const SECRET_FLAGS = new Set(['passphrase', 'password', 'key', 'secret', 'token', 'api-key', 'apikey', 'seed', 'mnemonic', 'private-key', 'text']);
-const VALUE_FLAGS = new Set(['dir', 'storage', 'agent', 'passphrase-file', 'approve-reclaim', 'door', 'face', 'project', 'hydrate', 'text-file', 'session', 'now', 'as']);
-const BOOL_FLAGS = new Set(['json', 'help', 'done', 'reopen']);
-const COMMANDS = ['keys-init', 'keys-upgrade', 'status', 'rest', 'wake', 'ask', 'tick', 'drill', 'public'];
+const VALUE_FLAGS = new Set(['dir', 'storage', 'agent', 'passphrase-file', 'approve-reclaim', 'door', 'face', 'project', 'hydrate', 'text-file', 'session', 'now', 'as', 'every', 'network', 'topic', 'anchor-operator-file', 'max-fee']);
+const BOOL_FLAGS = new Set(['json', 'help', 'done', 'reopen', 'enable', 'disable', 'i-mean-mainnet']);
+const COMMANDS = ['keys-init', 'keys-upgrade', 'status', 'rest', 'wake', 'ask', 'tick', 'drill', 'public', 'anchor'];
 const HELP = `usage: reserve <${COMMANDS.join('|')}> [--dir <project dir>] [--storage fs:<abs path>]… [--agent <slug>] [--json]
   keys-init                      create the owner key bundle under <dir>/sanctuary/keys/ (never overwrites; hybrid Ed25519+ML-DSA-65 / X25519+ML-KEM-768 by default)
   keys-upgrade [--done|--reopen] post-quantum upgrade state of a hybrid vault: --done closes the classical door (every 0.1 capsule, receipt and consent of
@@ -27,6 +29,10 @@ const HELP = `usage: reserve <${COMMANDS.join('|')}> [--dir <project dir>] [--st
   ask    --agent a --text-file <path|-> [--as owner] [--door d] [--session s]
   tick   [--now <iso>]           rest idle agents (no model is ever called)
   drill  --agent a               clean-host restore drill of the latest capsule
+  anchor [--enable|--disable] [--every receipt|rest|daily] [--network testnet|previewnet|mainnet] [--topic 0.0.x] [--agent a]
+                                 the Reserve's OWN anchoring policy (stored in the registry; the operator never is): no flag = show it (with --agent: that agent's anchor ledger)
+  --anchor-operator-file <0600 path>   on rest/wake/tick/drill/anchor: wire the Hedera anchorer (packages/hcs-anchor) so every eligible receipt is witnessed by the Reserve
+                                 itself — network/topic from the policy; mainnet also needs --i-mean-mainnet, OHANA_MAINNET=1 and --max-fee <HBAR> (laws L16/L19)
 Secrets are never accepted in argv; use files (0600) and --passphrase-file.`;
 
 class Usage extends Error {}
@@ -64,8 +70,25 @@ async function open(opts) {
   });
   if (roots.length === 0) throw new Usage('at least one --storage fs:<path> is needed (a capsule is written to every copy)');
   const sandboxRoot = `${dir}/sanctuary/sandboxes`;
-  const reserve = createReserve({ dir, ownerKeys, refKey, runtimes: { local: createLocalRuntime({ sandboxRoot, scan: scanForSecrets }) }, storage: roots.map((root, i) => createFsStorage({ root, name: `fs-${i + 1}` })) });
+  const anchors = await anchorerFor(dir, opts);
+  const reserve = createReserve({ dir, ownerKeys, refKey, runtimes: { local: createLocalRuntime({ sandboxRoot, scan: scanForSecrets }) }, storage: roots.map((root, i) => createFsStorage({ root, name: `fs-${i + 1}` })), anchors });
   return { reserve, dir };
+}
+
+/**
+ * The anchorer (lane hiero): built only when --anchor-operator-file is given, from the registry's anchor policy (network, topic) — the hcs-anchor package is imported here and
+ * nowhere else in the Reserve, so the core stays zero-dependency. The operator file is read by hcs-anchor's readOperator (0600, no symlink, never argv — law L2), lazily.
+ */
+async function anchorerFor(dir, opts) {
+  const file = opts['anchor-operator-file'];
+  if (file === undefined) return undefined;
+  if (!isAbsolute(file)) throw new Usage('--anchor-operator-file must be an absolute path to a 0600 file');
+  const pol = readRegistrySync(`${dir}/sanctuary/reserve/registry.json`)?.anchor ?? null;
+  const network = opts.network ?? pol?.network ?? 'testnet';
+  const topic = opts.topic ?? pol?.topic ?? null;
+  if (!topic) throw new Usage('the anchorer needs a topic: `reserve anchor --topic 0.0.<n>` once (created with `ohana-anchor topic-create`), or --topic here');
+  const { createHcsAnchors } = await import('../../hcs-anchor/src/adapter.mjs');
+  return createHcsAnchors({ network, topic, operatorFile: file, iMeanMainnet: opts['i-mean-mainnet'] === true, ...(opts['max-fee'] === undefined ? {} : { maxFee: opts['max-fee'] }) });
 }
 
 const out = (opts, human, data) => process.stdout.write(opts.json ? `${JSON.stringify(data)}\n` : `${human}\n`);
@@ -96,6 +119,41 @@ async function run(argv) {
     }
     accept = (await reg.read())?.accept_legacy !== false;
     out(opts, accept ? 'legacy ACCEPTED: pre-upgrade (0.1, Ed25519-only) capsules, receipts and consents of this owner still verify as legacy — run `keys-upgrade --done` once every agent is re-sealed' : 'legacy CLOSED: only post-quantum (0.2, hybrid) capsules, receipts and consents of this owner are trusted', { owner_id: ownerKeys.publicKey, accept_legacy: accept });
+    return 0;
+  }
+  if (cmd === 'anchor') {
+    if (opts.enable && opts.disable) throw new Usage('--enable or --disable, not both');
+    const dir = resolve(opts.dir ?? process.cwd());
+    const { ownerKeys } = await loadKeys(dir, { passphraseFile: opts['passphrase-file'] });
+    const reg = new Registry({ path: `${dir}/sanctuary/reserve/registry.json`, lockPath: `${dir}/sanctuary/reserve/registry.lock` });
+    const patch = {};
+    if (opts.enable) patch.enabled = true;
+    if (opts.disable) patch.enabled = false;
+    if (opts.every !== undefined) patch.every = opts.every;
+    if (opts.network !== undefined) patch.network = opts.network;
+    if (opts.topic !== undefined) patch.topic = opts.topic;
+    if (Object.keys(patch).length) {
+      await reg.update((d) => {
+        if (d.owner_pub !== ownerKeys.publicKey) throw new ReserveError('owner_mismatch', 'this registry belongs to a different owner key');
+        d.anchor = normalizeAnchorPolicy(patch, d.anchor ?? { ...DEFAULT_ANCHOR_POLICY, enabled: false });
+      });
+    }
+    const data = await reg.read();
+    const pol = data?.anchor ?? null;
+    if (opts.agent) {
+      // the agent's ledger: read-only, from the file beside its chain
+      const ledgerPath = `${dir}/sanctuary/reserve/anchors/${opts.agent}.jsonl`;
+      if (!data?.agents?.[opts.agent]) throw new ReserveError('unknown_agent', `no agent "${opts.agent}" in this Reserve`);
+      const raw = await readFile(ledgerPath, 'utf8').catch((e) => { if (e.code === 'ENOENT') return ''; throw e; });
+      const records = reduceAnchorLedger(raw.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }));
+      const sum = summarizeAnchors(records);
+      out(opts, [`policy: ${pol ? `${pol.enabled ? 'enabled' : 'disabled'} · every ${pol.every} · ${pol.network ?? '(anchorer\'s network)'} · topic ${pol.topic ?? '(anchorer\'s topic)'}` : '(none stored: every receipt when an anchorer is wired)'}`,
+        `${opts.agent}: ${sum.total} handed to the anchorer · ${sum.anchored} anchored (${sum.verified} verified keyless) · ${sum.failed} failed · ${sum.pending} pending`,
+        ...records.map((r) => `  #${r.receipt_seq} ${r.type} ${r.state}${r.sequence ? ` · seq ${r.sequence}` : ''}${r.consensus_timestamp ? ` · ${r.consensus_timestamp}` : ''}${r.verdict ? ` · ${r.verdict}` : ''}${r.error ? ` · ${r.error}` : ''}`)].join('\n'),
+      { policy: pol, agent: opts.agent, summary: sum, records });
+      return 0;
+    }
+    out(opts, pol ? `anchoring ${pol.enabled ? 'ENABLED' : 'DISABLED'} · every ${pol.every} · network ${pol.network ?? '(the anchorer\'s)'} · topic ${pol.topic ?? '(the anchorer\'s)'} — the operator is never stored; wire it with --anchor-operator-file` : 'no anchoring policy stored: with an anchorer wired every receipt is anchored (the default); `reserve anchor --enable --every receipt|rest|daily --network testnet --topic 0.0.<n>` stores one', { policy: pol });
     return 0;
   }
   const agent = opts.agent;
@@ -148,8 +206,10 @@ async function run(argv) {
 run(process.argv.slice(2)).then((code) => process.exit(code), (e) => {
   if (e instanceof Refused) { process.stderr.write(`reserve: refused: ${e.message}\n`); process.exit(3); }
   if (e instanceof Usage) { process.stderr.write(`reserve: ${e.message}\n\n${HELP}\n`); process.exit(2); }
-  const code = e instanceof ReserveError ? e.code : 'error';
-  const law = ['key_perms', 'keys_exist', 'keys_incomplete', 'reclaim_not_approved', 'reclaim_not_allowed', 'bad_approval', 'reclaim_refused', 'path_escape', 'owner_mismatch', 'not_hybrid'].includes(code);
-  process.stderr.write(`reserve: ${code}: ${e instanceof ReserveError ? e.message : 'unexpected failure'}\n`);
+  const coded = e instanceof ReserveError || e?.name === 'AnchorError'; // hcs-anchor's errors (the anchorer built by --anchor-operator-file) carry a code and a message that never holds a key
+  const code = coded ? e.code : 'error';
+  const law = ['key_perms', 'keys_exist', 'keys_incomplete', 'reclaim_not_approved', 'reclaim_not_allowed', 'bad_approval', 'reclaim_refused', 'path_escape', 'owner_mismatch', 'not_hybrid'].includes(code) || e?.name === 'AnchorError';
+  process.stderr.write(`reserve: ${code}: ${coded ? e.message : 'unexpected failure'}\n`);
+  if (process.env.OHANA_DEBUG === '1' && e?.stack) process.stderr.write(`${e.stack}\n`); // a stack only when asked (it may name host paths)
   process.exit(law ? 3 : 1);
 });

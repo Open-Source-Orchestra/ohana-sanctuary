@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
 // Mainnet day, offline: the keyless preflight (account by EVM address → not created / hollow / ECDSA / other key; the network's exchange rate; HIP-1261 fee math),
 // the required --max-fee of every mainnet write, and the payer resolved + checked on the mirror BEFORE anything is signed — against a loopback mirror that fails
-// closed (helpers/mirror-accounts.mjs). Then the REAL @hashgraph/sdk builds and signs (never sends) the exact TopicCreate our code sends, so the bytes prove:
+// closed (helpers/mirror-accounts.mjs). Then the REAL @hiero-ledger/sdk builds and signs (never sends) the exact TopicCreate our code sends, so the bytes prove:
 // the payer is the resolved account number, the signature map carries the FULL 33-byte compressed key (what completes a hollow account), the fee cap is ours,
 // the submit key is the operator's and there is no admin key. Keys here are synthetic (randomBytes, generated in this process, never written, never a real account's).
 import { test, describe, after } from 'node:test';
@@ -197,11 +197,11 @@ describe('the Reserve hook on mainnet', () => {
 });
 
 let REAL = null;
-try { REAL = await import('@hashgraph/sdk'); } catch { /* not installed: declared below */ }
+try { REAL = await import('@hiero-ledger/sdk'); } catch { try { REAL = await import('@hashgraph/sdk'); } catch { /* not installed: declared below */ } }
 let PROTO = null;
 try { PROTO = (await import('@hiero-ledger/proto')).proto; } catch { /* comes with the SDK */ }
-describe('the REAL @hashgraph/sdk builds + signs (never sends) the TopicCreate a hollow account pays', () => {
-  test('payer = the resolved number · the signature carries the FULL compressed key · fee cap = ours · submit key = the operator · no admin key · our memo', { skip: REAL && PROTO ? false : '@hashgraph/sdk not installed here (npm install inside packages/hcs-anchor)' }, async () => {
+describe('the REAL @hiero-ledger/sdk builds + signs (never sends) the TopicCreate a hollow account pays', () => {
+  test('payer = the resolved number · the signature carries the FULL compressed key · fee cap = ours · submit key = the operator · no admin key · our memo', { skip: REAL && PROTO ? false : '@hiero-ledger/sdk not installed here (npm install inside packages/hcs-anchor)' }, async () => {
     const k = synthKey();
     const m = await mirror([accountBody({ account: '0.0.8301', evm: k.evm, key: null, balance: 150_000_000 })]);
     const sent = [];
