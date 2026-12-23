@@ -6,7 +6,7 @@ You need Node.js ≥ 22.18 and a shell. **Nothing here installs a package, opens
 prints what it wrote. The commands below are not an illustration: `tests/e2e/quickstart.test.mjs` executes exactly this block (see the end of this page for the four things the test substitutes).
 
 ```bash quickstart
-# 1 · get the kit (the repository is not public yet: until it is, `cd` into your checkout instead)
+# 1 · get the kit (public since 6 Dec 2026; pin a release with `git checkout v1.0.0` once it is tagged — or `cd` into your own checkout)
 git clone https://github.com/Open-Source-Orchestra/ohana-sanctuary.git && cd ohana-sanctuary
 
 # 2 · a name for the command (a shell function: nothing is installed)
