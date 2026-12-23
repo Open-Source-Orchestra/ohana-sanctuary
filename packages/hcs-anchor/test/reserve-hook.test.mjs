@@ -11,7 +11,8 @@ import { cleanupAfterAll } from '../../reserve/test/helpers/tmp.mjs';
 import { createReserve, createMemStorage, createLocalRuntime, initKeys } from '../../reserve/src/index.mjs';
 import { scanForSecrets } from '../../reserve/src/capsule-bridge.mjs';
 import { createHcsAnchors } from '../src/adapter.mjs';
-import { sha256Hex } from '../src/envelope.mjs';
+import { sha256Hex, anchorKindOf } from '../src/envelope.mjs';
+import { RECEIPT_TYPES } from '../../reserve/src/receipts.mjs';
 
 cleanupAfterAll();
 const worlds = [];
@@ -102,6 +103,10 @@ describe('a failure never blocks a receipt (anchoring is evidence, not a gate)',
       ['malformed', { result: { ok: true } }, 'bad_anchor'],
       ['sequence 0', { result: { network: 'testnet', topic: '0.0.1', sequence: 0, consensus_timestamp: null } }, 'bad_anchor'],
       ['timestamp not a string', { result: { network: 'testnet', topic: '0.0.1', sequence: 1, consensus_timestamp: 5 } }, 'bad_anchor'],
+      // PAʻA L4-7: the result is checked field by field — no free text from an adapter or a mirror ever reaches the entry or the public view
+      ['network not ours', { result: { network: 'devnet', topic: '0.0.1', sequence: 1, consensus_timestamp: null } }, 'bad_anchor'],
+      ['topic free text', { result: { network: 'testnet', topic: 'topic 0.0.1 (see evil.example)', sequence: 1, consensus_timestamp: null } }, 'bad_anchor'],
+      ['timestamp free text', { result: { network: 'testnet', topic: '0.0.1', sequence: 1, consensus_timestamp: '2026-12-23T04:00:00Z' } }, 'bad_anchor'],
     ]) {
       const w = await makeWorld({ anchors: fakeAdapter(opts) }); worlds.push(w);
       await w.reserve.rest('aria');
@@ -143,5 +148,90 @@ describe('configuration', () => {
     assert.equal(pub.anchor_ref.topic, '0.0.4321');
     assert.equal(pub.anchor_ref.receipt_id, last.id);
     assert.equal(sha256Hex, sha256Hex); // the digest a judge compares is the receipt id itself (see envelope.mjs)
+  });
+});
+
+describe('the keyless half of the adapter: verify(receipt) — a bounded mirror read, no operator, no SDK, no spend (lane hiero)', () => {
+  test('ANCHORED carries the one hit\'s sequence and consensus timestamp; NOT_FOUND / NOT_FOUND_IN_WINDOW carry nulls; a non-ohatag receipt is refused before any read', async () => {
+    const { startMirror, page, mirrorMessage } = await import('./helpers/mirror.mjs');
+    const { buildAnchor } = await import('../src/envelope.mjs');
+    const id = 'c'.repeat(64);
+    const s = await startMirror([page([mirrorMessage(buildAnchor(id, 'rested'), 5, '1700000005.000000001'), mirrorMessage(buildAnchor('d'.repeat(64), 'woke'), 6, '1700000006.000000001')])]);
+    try {
+      const a = createHcsAnchors({ topic: '0.0.4321', env: {}, mirrorBase: s.base, submit: async () => ({ sequence: 1 }) });
+      assert.equal(typeof a.verify, 'function');
+      assert.deepEqual(await a.verify({ type: 'rested', id }), { network: 'testnet', topic: '0.0.4321', verdict: 'ANCHORED', sequence: 5, consensus_timestamp: '1700000005.000000001' });
+      assert.deepEqual(await a.verify({ type: 'woke', id }), { network: 'testnet', topic: '0.0.4321', verdict: 'NOT_FOUND', sequence: null, consensus_timestamp: null }, 'the kind is part of the match');
+      await assert.rejects(a.verify({ type: 'not a kind', id }), (e) => e.code === 'bad_kind' || e.code === 'bad_sha256' || /kind/i.test(e.message));
+      const tiny = createHcsAnchors({ topic: '0.0.4321', env: {}, mirrorBase: s.base, verifyMaxPages: 1, submit: async () => ({ sequence: 1 }) });
+      assert.equal((await tiny.verify({ type: 'rested', id })).verdict, 'ANCHORED');
+    } finally { await s.close(); }
+  });
+  test('PAʻA L4-6: an AMBIGUOUS answer is never upgraded — sequence and consensus timestamp are null unless the verdict is ANCHORED with exactly ONE hit; an unknown verdict shape stays what the seam said', async () => {
+    const id = 'c'.repeat(64);
+    const h = (n) => ({ sequence_number: n, consensus_timestamp: `170000000${n}.000000001`, payer_account_id: '0.0.999' });
+    const seam = (answer) => createHcsAnchors({ topic: '0.0.4321', env: {}, submit: async () => ({ sequence: 1 }), verify: async () => answer });
+    assert.deepEqual(await seam({ verdict: 'AMBIGUOUS', anchors: [h(1), h(2)] }).verify({ type: 'rested', id }), { network: 'testnet', topic: '0.0.4321', verdict: 'AMBIGUOUS', sequence: null, consensus_timestamp: null });
+    assert.deepEqual(await seam({ verdict: 'ANCHORED', anchors: [h(1), h(2)] }).verify({ type: 'rested', id }), { network: 'testnet', topic: '0.0.4321', verdict: 'ANCHORED', sequence: null, consensus_timestamp: null }, 'ANCHORED with two hits is a contradiction: no sequence is picked');
+    assert.deepEqual(await seam({ verdict: 'ANCHORED', anchors: [h(7)] }).verify({ type: 'rested', id }), { network: 'testnet', topic: '0.0.4321', verdict: 'ANCHORED', sequence: 7, consensus_timestamp: '1700000007.000000001' });
+    assert.deepEqual(await seam({ verdict: 'NOT_FOUND_IN_WINDOW', anchors: [] }).verify({ type: 'rested', id }), { network: 'testnet', topic: '0.0.4321', verdict: 'NOT_FOUND_IN_WINDOW', sequence: null, consensus_timestamp: null });
+    assert.deepEqual(await seam({ verdict: 'MIRRORS_DISAGREE', anchors: [h(7)] }).verify({ type: 'rested', id }), { network: 'testnet', topic: '0.0.4321', verdict: 'MIRRORS_DISAGREE', sequence: null, consensus_timestamp: null });
+  });
+  test('PAʻA L4-1: every receipt type the Reserve can issue goes through the REAL adapter — submit AND verify use the same kind (`_` → `-`); forget_pending lands as `ohatag/0.1 forget-pending …` and is found again keyless', async () => {
+    const { startMirror, page, mirrorMessage } = await import('./helpers/mirror.mjs');
+    const sent = [];
+    const listed = page([]);
+    const s = await startMirror([listed]);
+    try {
+      const adapter = createHcsAnchors({ topic: '0.0.4321', env: {}, mirrorBase: s.base, submit: async (x) => { sent.push(x.bytes.toString('ascii')); listed.messages.push(mirrorMessage(x.bytes, sent.length, `17334000${sent.length}.000000001`)); return { sequence: sent.length }; } });
+      let i = 0;
+      for (const t of RECEIPT_TYPES) {
+        const id = sha256Hex(`synthetic ${t}`);
+        const r = await adapter.anchor({ type: t, id, seq: ++i });
+        assert.equal(r.bytes_ascii, `ohatag/0.1 ${anchorKindOf(t)} sha256:${id}`, t);
+        const v = await adapter.verify({ type: t, id });
+        assert.equal(v.verdict, 'ANCHORED', `${t} is found again keyless under the same kind`); assert.equal(v.sequence, i);
+      }
+      assert.ok(sent.some((l) => l.startsWith('ohatag/0.1 forget-pending ')) && sent.some((l) => l.startsWith('ohatag/0.1 rest-failed ')) && sent.some((l) => l.startsWith('ohatag/0.1 forget-cancelled ')));
+      assert.equal(sent.length, RECEIPT_TYPES.length);
+    } finally { await s.close(); }
+  });
+  test('PAʻA L4-8: a second mirror makes MIRRORS_DISAGREE reachable from the Reserve path (`secondMirrorBase`); two agreeing mirrors stay ANCHORED', async () => {
+    const { startMirror, page, mirrorMessage } = await import('./helpers/mirror.mjs');
+    const { buildAnchor } = await import('../src/envelope.mjs');
+    const id = 'c'.repeat(64);
+    const one = await startMirror([page([mirrorMessage(buildAnchor(id, 'rested'), 5, '1700000005.000000001')])]);
+    const same = await startMirror([page([mirrorMessage(buildAnchor(id, 'rested'), 5, '1700000005.000000001')])]);
+    const liar = await startMirror([page([mirrorMessage(buildAnchor(id, 'rested'), 5, '1700000099.000000001')])]);
+    try {
+      assert.equal((await createHcsAnchors({ topic: '0.0.4321', env: {}, mirrorBase: one.base, secondMirrorBase: same.base, submit: async () => ({ sequence: 1 }) }).verify({ type: 'rested', id })).verdict, 'ANCHORED');
+      const v = await createHcsAnchors({ topic: '0.0.4321', env: {}, mirrorBase: one.base, secondMirrorBase: liar.base, submit: async () => ({ sequence: 1 }) }).verify({ type: 'rested', id });
+      assert.equal(v.verdict, 'MIRRORS_DISAGREE'); assert.equal(v.sequence, null); assert.equal(v.consensus_timestamp, null);
+    } finally { await one.close(); await same.close(); await liar.close(); }
+  });
+  test('a Reserve wired with the real adapter (submit seam + loopback mirror): the tick reads the verdict back keyless and writes it beside the chain', async () => {
+    const { startMirror, page, mirrorMessage } = await import('./helpers/mirror.mjs');
+    const { buildAnchor } = await import('../src/envelope.mjs');
+    const sent = [];
+    // the mirror answers whatever was "submitted" through the seam — the page body is read at request time, so pushing into it is how the network "lists" the message
+    const listed = page([]);
+    const s = await startMirror([listed]);
+    try {
+      const adapter = createHcsAnchors({ topic: '0.0.4321', env: {}, mirrorBase: s.base, submit: async (x) => { sent.push(x); listed.messages.push(mirrorMessage(x.bytes, sent.length, `17334000${sent.length}.000000001`)); return { sequence: sent.length, consensus_timestamp: null }; } });
+      const w = await makeWorld({ anchors: adapter }); worlds.push(w);
+      await w.reserve.rest('aria');
+      const last = (await w.reserve.receipts('aria')).at(-1);
+      assert.equal(sent[0].bytes.toString('ascii'), buildAnchor(last.id, 'rested').toString('ascii'));
+      let st = await w.reserve.anchorStatus('aria');
+      assert.equal(st.records.at(-1).state, 'anchored'); assert.equal(st.records.at(-1).verdict, null); assert.equal(st.records.at(-1).consensus_timestamp, null, 'the submit seam gave no timestamp');
+      await w.reserve.tick();
+      st = await w.reserve.anchorStatus('aria');
+      const r = st.records.at(-1);
+      assert.equal(r.verdict, 'ANCHORED');
+      assert.equal(r.consensus_timestamp, '173340001.000000001', 'the network\'s clock, read back keyless, fills what the submit left null');
+      assert.equal((await registryOf(w)).agents.aria.anchor.consensus_timestamp, '173340001.000000001', '…and reaches the entry (the public view) for the head');
+      assert.equal(st.summary.anchored, 1); assert.equal(st.summary.verified, 1);
+      assert.ok(s.requests.some((u) => u.includes('/api/v1/topics/0.0.4321/messages')), 'the verdict came from a mirror read');
+    } finally { await s.close(); }
   });
 });

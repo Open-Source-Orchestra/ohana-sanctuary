@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Shaka Lei Kaumaka & the Open Source Orchestra ʻohana
-// The WRITE half: create a topic once, then submit one ohatag/0.1 line per signed receipt. The only file of this package that touches @hashgraph/sdk
+// The WRITE half: create a topic once, then submit one ohatag/0.1 line per signed receipt. The only file of this package that touches the Hedera SDK
 // (Apache-2.0, the one allowed dependency; loaded lazily so everything else — envelope, read-back, dry-run, the Reserve adapter's tests — works without it).
+//
+// THE SDK PACKAGE (lane `hiero`, 23 Dec 2026): `@hiero-ledger/sdk`, pinned in package.json. Hedera's own documentation (https://docs.hedera.com/llms.txt, "Agent
+// Instructions", read 2026-12-23 04:40Z) says, word for word: "For JavaScript, import from `@hiero-ledger/sdk`, not `@hashgraph/sdk`; new SDK releases ship as
+// `@hiero-ledger/sdk`. The Java SDK keeps the `com.hedera.hashgraph:sdk` Maven coordinates. Verify the exact import against the docs." The npm registry agrees
+// (read the same minute): `@hashgraph/sdk` stopped at 2.81.0 on 2026-03-13 and carries no npm `deprecated` flag; `@hiero-ledger/sdk` is at 2.91.0 (published
+// 2026-11-09). Both names are the same codebase — github.com/hiero-ledger/hiero-sdk-js, whose README says "The project has been transferred from the
+// https://github.com/hashgraph org … We are working actively on migrating the namespace fully to hiero." — so the call shape below is unchanged; the surface this
+// file uses (`Client.forName` · `setOperator` · `PrivateKey.fromString{Der,ECDSA,ED25519}` · `TopicCreateTransaction` · `TopicMessageSubmitTransaction` ·
+// `getReceipt` · `Hbar.fromTinybars` · `AccountId`/`TopicId.fromString`) was probed on 2.91.0 before this line was written. An installed `@hashgraph/sdk` is still
+// accepted as a LEGACY fallback (a fork that already has it keeps working); the owner's script may also inject the module (`sdk:`), as before.
 //
 // SDK calls, verified against the Hedera docs on disk and the hedera-skills `hedera-consensus-service` skill (never from memory):
 //   Client.forName(network).setOperator(AccountId.fromString(id), PrivateKey.fromString…(key))     https://docs.hedera.com/hedera/sdks-and-apis/sdks/client
@@ -12,7 +22,7 @@
 //   the consensus timestamp is NOT in the receipt: it is read back from the public mirror node (the network's clock, never ours)
 //                                                                                                     https://docs.hedera.com/api-reference/topics/get-topic-message-by-id-and-sequence-number
 //   the fee cap: tx.setMaxTransactionFee(Hbar.fromTinybars(n)) — "set `maxTransactionFee` to cap your costs" https://docs.hedera.com/networks/fees ; the SDK's own default
-//   caps are 25 HBAR for TopicCreateTransaction and 2 HBAR otherwise (@hashgraph/sdk 2.81.0 lib/topic/TopicCreateTransaction.js, lib/transaction/Transaction.js), so a
+//   caps are 25 HBAR for TopicCreateTransaction and 2 HBAR otherwise (@hiero-ledger/sdk 2.91.0 lib/topic/TopicCreateTransaction.js, lib/transaction/Transaction.js — the same lines as @hashgraph/sdk 2.81.0), so a
 //   mainnet write here REQUIRES an explicit --max-fee, refused above 10 HBAR (src/mainnet.mjs parseMaxFee).
 //   the payer: an operator account must be the account NUMBER (the 0.0.<evm> alias form is valid only in transfers and account queries,
 //   https://docs.hedera.com/learn/core-concepts/accounts/auto-account-creation); on mainnet (and whenever ACCOUNT_ID is left out) it is resolved and CHECKED on the public
@@ -22,6 +32,7 @@
 //   pubKeyPrefix = toBytesRaw(), https://github.com/hiero-ledger/hiero-sdk-js/blob/main/src/PublicKey.js), which is what lets the network match key and alias.
 // Networks: testnet by DEFAULT. Mainnet is refused unless `--network mainnet --i-mean-mainnet` AND the environment says OHANA_MAINNET=1 (law L19: no spend without a specific bless;
 // law L16: no mainnet spend by default). Nothing here ever holds funds: the operator pays the network's fee for its own message (law L1).
+import { createRequire } from 'node:module';
 import { AnchorError, parseAnchor } from './envelope.mjs';
 import { NETWORKS, assertTopic, hashscanTopicUrl, mirrorGet, mirrorMessageUrl } from './readback.mjs';
 import { MAX_FEE_CEILING_TINYBARS, hbarOf, lookupAccount, parseMaxFee } from './mainnet.mjs';
@@ -39,12 +50,28 @@ export function assertWriteAllowed({ network, iMeanMainnet = false, env = proces
   return true;
 }
 
-/** Load the SDK (or take an injected one — tests pass a fake that records what would be sent). */
+/** The SDK this package pins (package.json) and the name it shipped under before the Hiero transfer, accepted as a fallback when it is what a fork has installed. */
+export const SDK_PACKAGE = '@hiero-ledger/sdk';
+export const SDK_LEGACY_PACKAGE = '@hashgraph/sdk';
+export const SDK_MISSING = `the write half needs ${SDK_PACKAGE}: run \`npm install\` inside packages/hcs-anchor (the envelope, the read-back, dry-run and every test work without it)`;
+
+/**
+ * Load the SDK (or take an injected one — tests pass a fake that records what would be sent). `@hiero-ledger/sdk` first (the name Hedera's docs direct new code to);
+ * an installed `@hashgraph/sdk` is the legacy fallback — the same codebase under its pre-transfer name — so a fork that has it keeps working. `loadSdkInfo` says which one answered.
+ */
+/** The installed version of an SDK package (its package.json), or null — so a ledger/log line can name what answered (PAʻA L4-9); never throws. */
+export function installedVersion(pkg) {
+  try { return String(createRequire(import.meta.url)(`${pkg}/package.json`).version ?? null); } catch { return null; }
+}
+
 export async function loadSdk(sdk) {
-  if (sdk) return sdk;
-  try { return await import('@hashgraph/sdk'); } catch {
-    throw new AnchorError('sdk_missing', 'the write half needs @hashgraph/sdk: run `npm install` inside packages/hcs-anchor (the envelope, the read-back, dry-run and every test work without it)');
-  }
+  return (await loadSdkInfo(sdk)).sdk;
+}
+export async function loadSdkInfo(sdk) {
+  if (sdk) return { sdk, package: null, version: null, legacy: false, injected: true };
+  try { return { sdk: await import(SDK_PACKAGE), package: SDK_PACKAGE, version: installedVersion(SDK_PACKAGE), legacy: false, injected: false }; } catch { /* not installed under the Hiero name */ }
+  try { return { sdk: await import(SDK_LEGACY_PACKAGE), package: SDK_LEGACY_PACKAGE, version: installedVersion(SDK_LEGACY_PACKAGE), legacy: true, injected: false }; } catch { /* not installed under the old name either */ }
+  throw new AnchorError('sdk_missing', SDK_MISSING);
 }
 
 function privateKeyOf(S, operator) {

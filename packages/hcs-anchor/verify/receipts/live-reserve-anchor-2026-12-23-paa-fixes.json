@@ -1,0 +1,88 @@
+{
+ "recorded_at": "2026-12-23T06:04:46.967Z",
+ "what": "a receipt anchored by a running Reserve BY ITSELF (not the CLI; every anchor on this topic before 23 Dec 2026 was made by the CLI): a synthetic agent (Aria) rested; the Reserve submitted the ohatag line through the hcs adapter on @hiero-ledger/sdk, then its tick read the verdict back keyless from the public mirror",
+ "network": "testnet",
+ "topic": "0.0.11738114",
+ "hashscan": "https://hashscan.io/testnet/topic/0.0.11738114",
+ "sdk": {
+  "package": "@hiero-ledger/sdk",
+  "version": "2.91.0",
+  "legacy": false
+ },
+ "anchor_sdk_log_line": {
+  "package": "@hiero-ledger/sdk",
+  "version": "2.91.0",
+  "legacy": false
+ },
+ "path": {
+  "policy_timeout_ms": 60000,
+  "read_back_attempts": 1,
+  "rest_ms": 1330,
+  "note": "the fixed path of PAʻA L4-1/L4-2 (23 Dec 2026): deadline on the anchorer call, the kind on the wire = anchorKindOf(type), the tick's duty under the anchor lock, readBack 1 so the tick fills the consensus time keyless"
+ },
+ "receipt": {
+  "type": "rested",
+  "seq": 1,
+  "id": "e113886c99986899b04dcd52011112027f8881f6c7da62b2a1c317ca75df173c",
+  "spec": "ohana-receipt/0.2",
+  "ts": "2026-12-23T06:04:40Z",
+  "synthetic": true
+ },
+ "anchor_bytes_ascii": "ohatag/0.1 rested sha256:e113886c99986899b04dcd52011112027f8881f6c7da62b2a1c317ca75df173c",
+ "entry_anchor": {
+  "state": "anchored",
+  "receipt_seq": 1,
+  "receipt_id": "e113886c99986899b04dcd52011112027f8881f6c7da62b2a1c317ca75df173c",
+  "network": "testnet",
+  "topic": "0.0.11738114",
+  "sequence": 7,
+  "consensus_timestamp": null
+ },
+ "ledger_record": {
+  "receipt_seq": 1,
+  "receipt_id": "e113886c99986899b04dcd52011112027f8881f6c7da62b2a1c317ca75df173c",
+  "type": "rested",
+  "state": "anchored",
+  "network": "testnet",
+  "topic": "0.0.11738114",
+  "sequence": 7,
+  "consensus_timestamp": "1798005881.189508104",
+  "verdict": "ANCHORED",
+  "error": null,
+  "terminal": false,
+  "attempts": 1,
+  "verifies": 2,
+  "anchored_at": "2026-12-23T06:04:41Z",
+  "ts": "2026-12-23T06:04:46Z",
+  "by": "tick"
+ },
+ "mirror_url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11738114/messages/7",
+ "independent_keyless_verify": {
+  "verdict": "ANCHORED",
+  "scanned_messages": 7,
+  "scan_window": {
+   "truncated": false,
+   "newest_seq": 7,
+   "oldest_seq": 1
+  },
+  "anchors": [
+   {
+    "sequence_number": 7,
+    "consensus_timestamp": "1798005881.189508104",
+    "payer_account_id": "0.0.11345896",
+    "running_hash": "eRh/X1BmdusbAUuJC0oi9PXwMu388pL+3O/YyoZVfpATPcHNFEXoclv9Jl2ohXQ8",
+    "kind": "rested"
+   }
+  ]
+ },
+ "times": {
+  "started": "2026-12-23T06:04:40.100Z",
+  "anchored": "2026-12-23T06:04:41.819Z",
+  "verified": "2026-12-23T06:04:46.967Z"
+ },
+ "re_reads": {
+  "verifies": 2,
+  "note": "how many keyless verdict lines the ledger holds for this receipt (a NOT_FOUND from a lagging mirror is re-read, never final)"
+ },
+ "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+}

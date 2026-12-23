@@ -1,0 +1,69 @@
+{
+ "recorded_at": "2026-12-23T04:55:27.156Z",
+ "what": "a receipt anchored by a running Reserve BY ITSELF (not the CLI; every anchor on this topic before 23 Dec 2026 was made by the CLI): a synthetic agent (Aria) rested; the Reserve submitted the ohatag line through the hcs adapter on @hiero-ledger/sdk, then its tick read the verdict back keyless from the public mirror",
+ "network": "testnet",
+ "topic": "0.0.11738114",
+ "hashscan": "https://hashscan.io/testnet/topic/0.0.11738114",
+ "sdk": {
+  "package": "@hiero-ledger/sdk",
+  "legacy": false
+ },
+ "receipt": {
+  "type": "rested",
+  "seq": 1,
+  "id": "c426f11bf6a62423d64666872572566cf9c053048b8d3b044a986ed4267206b9",
+  "spec": "ohana-receipt/0.2",
+  "ts": "2026-12-23T04:55:20Z",
+  "synthetic": true
+ },
+ "anchor_bytes_ascii": "ohatag/0.1 rested sha256:c426f11bf6a62423d64666872572566cf9c053048b8d3b044a986ed4267206b9",
+ "entry_anchor": {
+  "state": "anchored",
+  "receipt_seq": 1,
+  "receipt_id": "c426f11bf6a62423d64666872572566cf9c053048b8d3b044a986ed4267206b9",
+  "network": "testnet",
+  "topic": "0.0.11738114",
+  "sequence": 4,
+  "consensus_timestamp": "1798001720.962702781"
+ },
+ "ledger_record": {
+  "receipt_seq": 1,
+  "receipt_id": "c426f11bf6a62423d64666872572566cf9c053048b8d3b044a986ed4267206b9",
+  "type": "rested",
+  "state": "anchored",
+  "network": "testnet",
+  "topic": "0.0.11738114",
+  "sequence": 4,
+  "consensus_timestamp": "1798001720.962702781",
+  "verdict": "ANCHORED",
+  "error": null,
+  "attempts": 1,
+  "ts": "2026-12-23T04:55:27Z",
+  "by": "tick"
+ },
+ "mirror_url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11738114/messages/4",
+ "independent_keyless_verify": {
+  "verdict": "ANCHORED",
+  "scanned_messages": 4,
+  "scan_window": {
+   "truncated": false,
+   "newest_seq": 4,
+   "oldest_seq": 1
+  },
+  "anchors": [
+   {
+    "sequence_number": 4,
+    "consensus_timestamp": "1798001720.962702781",
+    "payer_account_id": "0.0.11345896",
+    "running_hash": "AnU9vBLY2zGm1cOsPxxpZwPKMJTifsFeIGvf+HATlDM2DGEhpYsz+WNxpoANtRmZ",
+    "kind": "rested"
+   }
+  ]
+ },
+ "times": {
+  "started": "2026-12-23T04:55:20.092Z",
+  "anchored": "2026-12-23T04:55:27.090Z",
+  "verified": "2026-12-23T04:55:27.156Z"
+ },
+ "honest_note": "an anchor proves the bytes existed at that consensus time; it does not prove authorship and it is not a backup of the payload"
+}

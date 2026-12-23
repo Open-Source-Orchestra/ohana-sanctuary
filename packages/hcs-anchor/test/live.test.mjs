@@ -19,7 +19,7 @@ import { mirrorGet, topicMessages, verifyAnchor } from '../src/readback.mjs';
 import { lookupAccount, preflight, readExchangeRate } from '../src/mainnet.mjs';
 import { USER_AGENT } from '../src/readback.mjs';
 let SDK = null;
-try { SDK = await import('@hashgraph/sdk'); } catch { /* not installed: declared */ }
+try { SDK = await import('@hiero-ledger/sdk'); } catch { try { SDK = await import('@hashgraph/sdk'); } catch { /* not installed: declared */ } }
 
 const LIVE = process.env.OHANA_LIVE === '1';
 const skip = LIVE ? false : 'set OHANA_LIVE=1 for the live keyless reads';
@@ -69,7 +69,7 @@ describe('live keyless reads (OHANA_LIVE=1)', () => {
     assert.ok(['NOT_CREATED', 'READY', 'UNDERFUNDED'].includes(r.verdict), r.why);
     record('mainnet-preflight.json', r);
   });
-  test('mainnet: the mirror\'s fee estimator prices OUR unsigned TopicCreate (submit key) and a 128-byte ohatag submit; recent charged fees agree', { skip: skip || (SDK ? false : '@hashgraph/sdk not installed') }, async () => {
+  test('mainnet: the mirror\'s fee estimator prices OUR unsigned TopicCreate (submit key) and a 128-byte ohatag submit; recent charged fees agree', { skip: skip || (SDK ? false : '@hiero-ledger/sdk not installed') }, async () => {
     // POST /api/v1/network/fees?mode=intrinsic with a single Transaction protobuf — https://docs.hedera.com/learn/core-concepts/fee-model ("Fee Estimation"); UNSIGNED, no key
     // exists here, nothing reaches the ledger. The payer id and the public key are any (the estimate counts keys and bytes, it does not execute).
     const P = (await import('@hiero-ledger/proto')).proto;

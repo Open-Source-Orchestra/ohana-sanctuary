@@ -62,6 +62,7 @@ export { createThirdsStorage, verdictOf, thirdAnswer, THIRDS_SPEC, LEGACY_SPEC, 
 export { createClassedStorage, defaultClassify, CLASSES_SPEC } from './adapters/storage-classes.mjs';
 export { createGitMirrorDriver, checkMirrorKey, GIT_MIRROR_MAX_BYTES, GITHUB_REPO_SOFT_BYTES, GITHUB_REPO_HARD_BYTES } from './adapters/drivers/git-mirror.mjs';
 export { signForgetShare, checkForgetShare, checkForgetShares, checkCancelShare, normalizeHolders, coolingUntil, FORGET_SPEC, FORGET_ROLES, FORGET_COOLING_DAYS, FORGET_SHARE_SKEW_MS } from './forget.mjs';
+export { ANCHOR_EVERY, ANCHOR_NETWORKS, ANCHOR_STATES, ANCHOR_LEDGER_SPEC, ANCHOR_RETRIES_PER_TICK, REST_ANCHORED_TYPES, DEFAULT_ANCHOR_POLICY, anchorPolicyProblems, normalizeAnchorPolicy, anchorDayOf, shouldAnchorOnCommit, reduceAnchorLedger, owedAnchors, summarizeAnchors } from './anchors.mjs';
 export { createLocalRuntime } from './adapters/runtime-local.mjs';
 export { createOpenAIRuntime } from './adapters/runtime-openai.mjs';
 export { createTaurusRuntime, beaconLine, taurusLabel, BEACON_PREFIX } from './runtimes/taurus.mjs';
