@@ -85,15 +85,32 @@ describe('bundle: only a marked PUBLIC folder, deterministic, re-scanned, fail c
     assert.deepEqual(f(`open https://${capHost}/`), ['capability-url']);
     assert.deepEqual(f('nothing to see'), []);
   });
-  test('secret PATHS under any root (23 Dec 2026, the desk-key leak): a dot-segment ending in key/token/secret/pass, any dotfile under [private], the watchdog state, a vault → refused', async () => {
+  test('secret PATHS by shape (23 Dec 2026, the desk-key leak; re-shaped after PAʻA L1-1/2/3): a dot-key segment under any root or relative, in every spelling; any dotfile under a non-system root; the key homes; a vault; hashed private folders → refused', async () => {
     const f = (t) => publicFindings(Buffer.from(t), 'x').map((x) => x.why);
-    for (const p of ['[private]', '/mnt/x[private]', '[private]', '/home/u[private]', '/root/.hub-pass', '/srv/app/.api-token.json',
-      '[private]', '[private]', '[private]', '[private]', '[private]', '/mnt/c[private]']) {
-      for (const wrap of ['read `%s` first', 'key at %s (never share)', '%s', 'cat "%s"']) assert.deepEqual(f(wrap.replace('%s', p)), ['secret-path'], `${wrap} ← ${p}`);
-      assert.equal(secretPathHit(p), true);
+    // synthetic roots only — the rule is a shape, so the real private roots are never typed here (the public-export gate scans this file)
+    for (const p of ['/srv/desk/.desk-key', '/mnt/x/srv/desk/.desk-key', '/home/u/.hub-tg-token', '/home/u/agent/.x-secret', '/root/.hub-pass', '/srv/app/.api-token.json', '/opt/x/.hub-pass',
+      'desk/.desk-key', '$HOME/.desk-key', '~/.desk-key', 'file:///srv/desk/.desk-key', '%2Fsrv%2Fdesk%2F.desk-key', '&#47;srv&#47;desk&#47;.desk-key', '\\srv\\desk\\.desk-key', 'x//srv/desk/.desk-key', '/srv/desk/.desk​-key',
+      '/srv/anything/.hidden', '/srv/.env', '/home/u/.shell-init.sh', '/home/u/.ssh/deploy_key', '/home/u/.netrc', '/root/.config/gh/hosts.yml', '/data/hub/.quiet-file', '/mnt/root/srv/kb/x/.quiet-file',
+      '~/.aws/credentials', '~/.env', 'app/.env.local', '.ssh/id_ed25519', 'x/.netrc', '.git-credentials', '.config/gh/hosts.yml',
+      '/home/u/vault/x/y.key', '/mnt/c/home/vault', '/srv/vault']) {
+      for (const wrap of ['read `%s` first', 'key at %s (never share)', '%s', 'cat "%s"', 'see %s.', 'x=%s']) assert.deepEqual(f(wrap.replace('%s', p)), ['secret-path'], `${wrap} ← ${p}`);
+      assert.equal(secretPathHit(p), true, p);
     }
-    for (const ok of ['[private]', '[private]', '[private]', '/etc/hostname', 'https://example.org/.well-known/x']) assert.deepEqual(f(`read ${ok} first`), [], ok);
-    const e = await buildBundle(await publicDir({ 'ok.md': 'fine\n', 'soul.md': '# soul\nthe key sits at [private]' })).then(() => null, (x) => x);
+    for (const ok of ['/srv/kb/public/facts.md', '/home/u/MEMORY.md', '/srv/skills/ohana/desk-gifts/SKILL.md', '/etc/hostname', '/usr/share/.hidden', '/var/www/.htaccess', '/srv/desk/desk-key',
+      'https://example.org/.well-known/x', 'https://github.com/o/r/blob/main/.github/workflows/x.yml', 'process.env.PORT', 'import.meta.env.MODE', 'the .env file', 'node_modules/.bin/x', 'version 2.8.4 of bee']) assert.deepEqual(f(`read ${ok} first`), [], ok);
+    // a private folder known only by its hash: under any mount, with any suffix, in any spelling — the parent alone and a glued name are not it
+    const hashes = new Set([sha('/srv/hub/state')]);
+    for (const p of ['/srv/hub/state', '/srv/hub/state/deskwork.pause', '/mnt/x/srv/hub/state', 'file:///srv/hub/state', '\\srv\\hub\\state', '/SRV/HUB/STATE', '%2Fsrv%2Fhub%2Fstate']) {
+      for (const wrap of ['read `%s` first', '%s', 'see %s.', 'cat "%s"']) assert.equal(secretPathHit(wrap.replace('%s', p), { rootHashes: hashes }), true, `${wrap} ← ${p}`);
+    }
+    for (const ok of ['/srv/hub', '/srv/hubstate', '/srv/hub/other']) assert.equal(secretPathHit(`see ${ok} now`, { rootHashes: hashes }), false, ok);
+    // the REAL private folders, through an optional 0600 probe outside every repository (set OHANA_PATH_PROBE; skipped in CI)
+    if (process.env.OHANA_PATH_PROBE) {
+      const roots = (await readFile(process.env.OHANA_PATH_PROBE, 'utf8')).split('\n').map((s) => s.trim()).filter(Boolean);
+      assert.ok(roots.length, 'an empty probe proves nothing');
+      for (const root of roots) for (const p of [root, root + '/some.file', '/mnt/x' + root, 'file://' + root]) assert.deepEqual(f(`read ${p} first`), ['secret-path'], `probe ${p.length}`);
+    }
+    const e = await buildBundle(await publicDir({ 'ok.md': 'fine\n', 'soul.md': '# soul\nthe key sits at /srv/desk/.desk-key\n' })).then(() => null, (x) => x);
     assert.ok(e && e.exit === 3); assert.deepEqual(e.findings, ['soul.md:2 secret-path']);
   });
   test('symlinks and empty folders refuse; swarmChunks counts leaves + intermediate chunks', async () => {
@@ -263,9 +280,22 @@ describe('mutation twins — break one line in a throw-away copy, the same check
     assert.ok(out.proof.retrievable && up.requests.some((r) => r.method === 'POST'), 'the twin uploads to the old node');
     await assert.rejects(bundleToSwarm({ tar, bee: up.url, gateway: gw.url, batch: BATCH, consent: consentFor(tar, k), ownerPub: k.publicKey, confirm: FAST }), (e) => e.code === 'bee_version');
   });
-  test('twin 6: drop the secret-path rule → a soul naming [private] gets bundled (red)', async () => {
-    const m = await twin("if (SECRET_PATH.test(raw)) out.push({ line: i + 1, why: 'secret-path' });", '');
-    const r = await m.buildBundle(await publicDir({ 'soul.md': 'the key sits at [private]' })); assert.ok(r.tar.length > 0);
+  test('twin 6: drop the secret-path rule → a soul naming a desk\'s dot-key file gets bundled (red); twin 6b: judge the RAW line instead of the path view → the %2F spelling gets bundled (red)', async () => {
+    const m = await twin("if (secretPathHit(raw)) out.push({ line: i + 1, why: 'secret-path' });", '');
+    const r = await m.buildBundle(await publicDir({ 'soul.md': 'the key sits at /srv/desk/.desk-key\n' })); assert.ok(r.tar.length > 0);
+    const m2 = await twin('  const v = pathView(line);\n  return PATH_RULES.some', '  const v = line;\n  return PATH_RULES.some');
+    const r2 = await m2.buildBundle(await publicDir({ 'soul.md': 'the key sits at %2Fsrv%2Fdesk%2F.desk-key\n' })); assert.ok(r2.tar.length > 0, 'the raw-line twin bundles the encoded path');
+    await assert.rejects(buildBundle(await publicDir({ 'soul.md': 'the key sits at %2Fsrv%2Fdesk%2F.desk-key\n' })), (e) => e.exit === 3);
+  });
+  test('twin 7: drop the canonical-form check → a tar with a secret smuggled into a header field (checksum fixed) would be accepted (red); PAʻA MED-5', async () => {
+    const m = await twin("if (sha256(makeTar(entries)) !== sha256(tar)) throw new Refusal('refused: the tar is not in the deterministic form this tool writes');", '');
+    const { tar } = await bundleOf({ 'a.txt': 'a\n' });
+    const smug = Buffer.from(tar); Buffer.from('SECRET=zzq-smuggled').copy(smug, 265);                     // the uname field of header 0
+    smug.fill(0x20, 148, 156); let sum = 0; for (let i = 0; i < 512; i++) sum += smug[i];
+    Buffer.from(sum.toString(8).padStart(6, '0') + '\0 ', 'ascii').copy(smug, 148);                      // re-sum so only the canonical-form line can refuse it
+    assert.deepEqual(parseTar(smug).map((e) => e.name), ['a.txt'], 'the parser alone reads it fine');
+    assert.throws(() => verifyBundleTar(smug), /deterministic form/, 'main refuses: the bytes are not what this tool writes');
+    assert.ok(m.verifyBundleTar(smug).manifest_sha256, 'the twin accepts the smuggling tar');
   });
   test('twin 4: drop the layer-marker check → the stage ROOT (with private/) would be bundled (red)', async () => {
     const m = await twin("if (marker !== LAYER_PUBLIC) throw new Refusal(", "if (false) throw new Refusal(");

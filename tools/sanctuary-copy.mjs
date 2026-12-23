@@ -210,16 +210,55 @@ const ESCAPES = /\\(?:[bBsSwWdDnrtfv.]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\{[0-9a-
 export const LONG_SHIELD = Object.freeze({ 9: ['00370b08124d5c44679e54180a47f33bae6e1cb35988f5037f63f009d6204e9a'], 8: ['db04653ecbd55eee6045d45f23b31d0c2b9300170678cab84d33e94a82282116'] });
 const CLIENT_LANE = /spector/i;
 const CAPABILITY = /taur\.link|\/dashboards\/[0-9a-f-]{36}/i;
-// 23 Dec 2026 (ALL-204 audit, the two new gate leaks): a SOUL or a kb file may NAME a secret's path without holding the secret — every Zodiac/desk SOUL names
-// `[private]`; the old desk gate matched only `[private]` and `[private]>…`. Under ANY root: a dot-segment
-// that ends in key/token/secret/pass(word) · ANY dotfile under [private] · the watchdog's state folder · a vault folder. A path is a map to a secret; the public layer holds.
-const SECRET_PATH = new RegExp([
-  String.raw`(?:^|[^\w/])(?:/[\w.@~-]+)*/\.[\w.-]*(?:key|token|secret|pass(?:word|wd)?)\b[^\s\`'")\]]*`,
-  String.raw`(?:^|[^\w/])/shared(?:/[\w.@~-]+)*/\.[\w][\w.-]*`,
-  String.raw`(?:^|[^\w/])(?:/[\w.@~-]+)*[private])`,
-  String.raw`(?:^|[^\w/])(?:/[\w.@~-]+)*/vault(?:/|\b)`,
-].join('|'), 'i');
-export function secretPathHit(line) { return SECRET_PATH.test(line); }
+// 23 Dec 2026 (ALL-204 audit, the two new gate leaks; re-shaped the same day after PAʻA's re-review L1-1/L1-2/L1-3): a SOUL or a kb file may NAME a secret's
+// path without holding the secret — a desk's dot-key file under the shared volume was named by every desk SOUL and the old desk gate let it through. No private
+// root, folder or desk is written here: the rule works by SHAPE on a PATH VIEW of the line (escapes decoded, `\` a separator, `file://` stripped, `//` collapsed,
+// `~`/`$HOME` a home root): (1) a dot-segment ending in key/token/secret/pass(word)/cred — absolute, relative or after a home spelling; (2) ANY dotfile under an
+// absolute root that is not a system root (a home, a workspace, a shared volume, a mount); (3) the well-known key homes anywhere (.ssh .aws .netrc .config/gh …;
+// .env with a folder before it); (4) a `vault` folder; (5) the few private folders that must be recognised exactly, as sha-256 of their normalised path — every
+// window of segments is tried, so the folder is found under any mount and with any suffix. A path is a map to a secret; the public layer HOLDS, it never masks.
+// The live desk gate (ohana-agents tools/publish-scan.py v0.3 secret_path_hit) keeps the same rule.
+export function pathView(line) {
+  const cp = (n) => (n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
+  const s = line
+    .replace(/\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})/g, (_, a, b, c) => cp(parseInt(a || b || c, 16)))
+    .replace(/%([0-9a-fA-F]{2})/g, (_, h) => (parseInt(h, 16) < 0x80 ? String.fromCharCode(parseInt(h, 16)) : ' '))
+    .replace(/&#x([0-9a-fA-F]{1,6});|&#([0-9]{1,7});/g, (_, h, d) => cp(h ? parseInt(h, 16) : Number(d)))
+    .replace(/[\u200b-\u200f\u2060\ufeff\u00ad\u034f\u180e]/g, '')
+    .replace(/file:\/{2}/gi, '')
+    .replace(/\$\{HOME\}|\$HOME|%USERPROFILE%|(?<![\w])~(?=[/\\])/g, '/home/~')
+    .replace(/\\/g, '/')
+    .normalize('NFKD').replace(/\p{M}/gu, '');
+  return s.replace(/(?<!:)\/{2,}/g, '/');             // a run of slashes that is not a URL's `://` is one slash (`x//srv/…` is a path)
+}
+const SEG = String.raw`[\w.@~$-]+`;
+const ABS = String.raw`(?:^|(?<=[^\w:/]))/`;          // an absolute path starts at a boundary that is not a URL's `://` nor a word
+const SYSTEM_ROOTS = 'usr|etc|bin|sbin|lib|lib32|lib64|libx32|dev|proc|sys|run|boot|tmp|var|snap|nix|System|Library|Applications|Windows|Program Files';
+const KEY_HOMES = String.raw`ssh|netrc|npmrc|pypirc|aws|azure|gnupg|gpg|kube|docker|boto|s3cfg|pgpass|git-credentials|shell-init[\w.-]*|passwords?|secrets?|credentials?|config/(?:gh|gcloud|op|hub|1password|rclone)|ohana-[\w-]*`;
+const ENV_HOME = String.raw`env(?:rc|\.[\w-]+)?`;
+const PATH_RULES = [
+  new RegExp(String.raw`(?:^|(?<=[^\w]))(?:/(?:${SEG}/)*|(?:${SEG}/)+)\.[\w.-]*(?:key|token|secret|pass(?:word|wd)?|cred(?:ential)?)s?\b`),
+  new RegExp(String.raw`${ABS}(?!(?:${SYSTEM_ROOTS})/)(?:${SEG}/)+\.[\w][\w.-]*`),
+  new RegExp(String.raw`(?:^|(?<=[^\w]))(?:/|(?:${SEG}/)*)\.(?:${KEY_HOMES})(?=/|\b)`),
+  new RegExp(String.raw`(?:^|(?<=[^\w]))(?:/|(?:${SEG}/)+)\.(?:${ENV_HOME})(?=/|\b)`),
+  new RegExp(String.raw`${ABS}(?:${SEG}/)*vault(?=/|\b)`),
+];
+/** private folders kept as sha-256 of their normalised path (lower-case, single slashes, no trailing slash); the paths are written in no file of ours */
+export const PRIVATE_PATH_HASHES = new Set(['056176e9c011be155134abe9afb5a8ff059f26be15c7190b53c0a802aa00b79c', '800d7346a0762ddf461969297f05a0ce2e73d77e17eb274f6726443ba8142331']);
+const PATH_RUN = new RegExp(String.raw`${ABS}(?:${SEG}/)*${SEG}`, 'g');
+function hashedRootHit(view, hashes) {
+  for (const m of view.matchAll(PATH_RUN)) {
+    const segs = m[0].split('/').filter(Boolean);
+    if (!segs.length) continue;
+    segs[segs.length - 1] = segs[segs.length - 1].replace(/[.,;:]+$/, '') || segs[segs.length - 1];     // `see /x/y.` — the full stop is the sentence's
+    for (let i = 0; i < segs.length; i++) for (let j = i; j < segs.length; j++) if (hashes.has(sha256('/' + segs.slice(i, j + 1).join('/').toLowerCase()))) return true;
+  }
+  return false;
+}
+export function secretPathHit(line, { rootHashes = PRIVATE_PATH_HASHES } = {}) {
+  const v = pathView(line);
+  return PATH_RULES.some((re) => re.test(v)) || hashedRootHit(v, rootHashes);
+}
 function gluedLongHit(line, longShield) {
   for (const tok of line.toLowerCase().split(/[^\p{L}]+/u)) {
     for (const [len, hashes] of Object.entries(longShield)) {
@@ -238,7 +277,7 @@ export function publicFindings(bytes, path, shieldHashes = undefined, longShield
     if (shieldHits(l, shieldHashes, memo) || gluedLongHit(l, longShield)) out.push({ line: i + 1, why: 'family-shield' });
     if (CLIENT_LANE.test(l)) out.push({ line: i + 1, why: 'client-lane' });
     if (CAPABILITY.test(l)) out.push({ line: i + 1, why: 'capability-url' });
-    if (SECRET_PATH.test(raw)) out.push({ line: i + 1, why: 'secret-path' });
+    if (secretPathHit(raw)) out.push({ line: i + 1, why: 'secret-path' });
   });
   return out;
 }
