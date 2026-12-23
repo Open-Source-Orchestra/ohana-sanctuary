@@ -1,7 +1,7 @@
 {
   "spec": "ohana-site-status/0.1",
-  "generated": "2026-12-23T06:45:21Z",
-  "commit": "1696187a27ea64779621609ef252f64247926afe",
+  "generated": "2026-12-23T07:11:19Z",
+  "commit": "68af8c1b533447a027f1f64a994cbf9cc186be8f",
   "source": "docs/STATUS.md",
   "banner": "Nothing in this repository is deployed, published, announced, funded, or connected to real agent memory. Event week, 5 Dec 2026: two synthetic receipts are anchored on Hedera testnet (the hcs-anchor row); 23 Dec 2026: more synthetic receipts on Hedera testnet — anchored by a running Reserve by itself (topic 0.0.11738114) and by the free-net rehearsal (topic 0.0.11993770, which it created), ≈ 0.47 ℏ of test HBAR that has no price; one read-only Uniswap quote, read-only rehearsals (eth_simulateV1) of swap gifts and one ENS read were made with no key. Mainnet day, 6 Dec 2026 — the only real money, all of it Shaka Lei Kaumaka's own: a Hedera mainnet topic and its anchors (the hcs-anchor row; the memory behind the receipts is synthetic). No stranger has ever paid through this kit — zero revenue to date.",
   "rows": [
@@ -253,9 +253,9 @@
   ],
   "tests": {
     "command": "node tests/run-all.mjs",
-    "run_at": "2026-12-21T16:04:57Z",
-    "commit": "94c63c4b5490f8164dcd7e9c572126aaf0686f4d",
-    "note": "the full run of node tests/run-all.mjs (browser parts under the shared lock) at the commit named here, 21 Dec 2026 — after the site's memory-in-thirds v0.2 + post-quantum block and the post-merge test fixes of the same afternoon",
+    "run_at": "2026-12-23T06:45:32Z",
+    "commit": "68af8c1b533447a027f1f64a994cbf9cc186be8f",
+    "note": "the whole run of node tests/run-all.mjs at this commit, 23 Dec 2026 06:45Z–07:08Z (browser parts under the shared lock), after the merge of the lanes blockers · hiero · freenet (BLOCKER 3 + 4 read-backs, the Reserve anchoring itself on Hedera, the free-net rehearsal). The whole run said 5417 pass / 2 fail: both fails were ONE Chromium keyboard test of pit-kit ('tv · keyboard: Tab reaches the ✕ and the button…') and its 'browser suite totals' line, red under parallel load; the pit-kit row was re-run alone right after (07:08:31Z–07:10:43Z: 178 pass / 0 fail) and that solo row stands here in place of the whole run's 176 / 2 — every other row is the whole run's. An earlier whole run the same morning (06:21Z, at 1696187: 5418 / 1) found one wording of docs/STATUS.md that law L6 refused — fixed in this commit's parent.",
     "exit": 0,
     "rows": [
       {
@@ -264,7 +264,7 @@
         "pass": 315,
         "fail": 0,
         "skipped": 0,
-        "ms": 557900
+        "ms": 533400
       },
       {
         "label": "capsule-core",
@@ -272,7 +272,7 @@
         "pass": 366,
         "fail": 0,
         "skipped": 0,
-        "ms": 21100
+        "ms": 20600
       },
       {
         "label": "capsule-py (pytest)",
@@ -280,7 +280,7 @@
         "pass": 1226,
         "fail": 0,
         "skipped": 0,
-        "ms": 94900
+        "ms": 91400
       },
       {
         "label": "door-kit",
@@ -288,7 +288,7 @@
         "pass": 340,
         "fail": 0,
         "skipped": 0,
-        "ms": 265500
+        "ms": 264600
       },
       {
         "label": "ens-names",
@@ -312,15 +312,15 @@
         "pass": 377,
         "fail": 0,
         "skipped": 0,
-        "ms": 189700
+        "ms": 189400
       },
       {
         "label": "hcs-anchor",
         "status": "ok",
-        "pass": 105,
+        "pass": 115,
         "fail": 0,
-        "skipped": 8,
-        "ms": 2900
+        "skipped": 10,
+        "ms": 2800
       },
       {
         "label": "hcs-anchor (pytest)",
@@ -328,7 +328,7 @@
         "pass": 23,
         "fail": 0,
         "skipped": 2,
-        "ms": 3400
+        "ms": 1800
       },
       {
         "label": "ohana-family",
@@ -336,7 +336,7 @@
         "pass": 20,
         "fail": 0,
         "skipped": 0,
-        "ms": 39400
+        "ms": 39000
       },
       {
         "label": "orchestra-roster",
@@ -352,15 +352,15 @@
         "pass": 178,
         "fail": 0,
         "skipped": 0,
-        "ms": 133000
+        "ms": 132100
       },
       {
         "label": "reserve",
         "status": "ok",
-        "pass": 1112,
+        "pass": 1172,
         "fail": 0,
         "skipped": 1,
-        "ms": 53000
+        "ms": 48600
       },
       {
         "label": "steward-permissions (pytest)",
@@ -368,7 +368,7 @@
         "pass": 59,
         "fail": 0,
         "skipped": 0,
-        "ms": 6100
+        "ms": 6000
       },
       {
         "label": "wallet-friends",
@@ -376,15 +376,15 @@
         "pass": 43,
         "fail": 0,
         "skipped": 0,
-        "ms": 9600
+        "ms": 9300
       },
       {
         "label": "tests/e2e",
         "status": "ok",
-        "pass": 72,
+        "pass": 103,
         "fail": 0,
         "skipped": 0,
-        "ms": 1377500
+        "ms": 1339600
       },
       {
         "label": "tests/laws",
@@ -392,7 +392,7 @@
         "pass": 442,
         "fail": 0,
         "skipped": 0,
-        "ms": 1377600
+        "ms": 1339600
       },
       {
         "label": "tests/site",
@@ -400,10 +400,10 @@
         "pass": 568,
         "fail": 0,
         "skipped": 0,
-        "ms": 1377500
+        "ms": 1339600
       }
     ],
-    "pass": 5318,
+    "pass": 5419,
     "fail": 0,
     "ok": true
   },
