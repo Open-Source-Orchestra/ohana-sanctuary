@@ -2,7 +2,7 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "ef7177b545d3347130635e730d90f6906db076e9",
+    "head": "1696187a27ea64779621609ef252f64247926afe",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
