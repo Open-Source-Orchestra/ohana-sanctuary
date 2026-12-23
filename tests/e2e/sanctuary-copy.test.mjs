@@ -16,7 +16,7 @@ import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildBundle, makeTar, parseTar, verifyBundleTar, signBundleConsent, checkBundleConsent, bundleToSwarm, capsuleToSwarm, confirmRetrievable, swarmChunks, publicFindings, publicPathProblem, LAYER_MARKER } from '../../tools/sanctuary-copy.mjs';
+import { buildBundle, makeTar, parseTar, verifyBundleTar, signBundleConsent, checkBundleConsent, bundleToSwarm, capsuleToSwarm, confirmRetrievable, swarmChunks, publicFindings, publicPathProblem, secretPathHit, LAYER_MARKER } from '../../tools/sanctuary-copy.mjs';
 import { createCapsule, generateOwnerKeys, generateX25519 } from '../../packages/capsule-core/src/index.mjs';
 import { signConsent } from '../../packages/reserve/src/adapters/storage-swarm.mjs';
 import { startFakeBee } from '../../packages/reserve/test/helpers/fake-bee.mjs';
@@ -85,6 +85,34 @@ describe('bundle: only a marked PUBLIC folder, deterministic, re-scanned, fail c
     assert.deepEqual(f(`open https://${capHost}/`), ['capability-url']);
     assert.deepEqual(f('nothing to see'), []);
   });
+  test('secret PATHS by shape (23 Dec 2026, the desk-key leak; re-shaped after PAʻA L1-1/2/3): a dot-key segment under any root or relative, in every spelling; any dotfile under a non-system root; the key homes; a vault; hashed private folders → refused', async () => {
+    const f = (t) => publicFindings(Buffer.from(t), 'x').map((x) => x.why);
+    // synthetic roots only — the rule is a shape, so the real private roots are never typed here (the public-export gate scans this file)
+    for (const p of ['/srv/desk/.desk-key', '/mnt/x/srv/desk/.desk-key', '/home/u/.hub-tg-token', '/home/u/agent/.x-secret', '/root/.hub-pass', '/srv/app/.api-token.json', '/opt/x/.hub-pass',
+      'desk/.desk-key', '$HOME/.desk-key', '~/.desk-key', 'file:///srv/desk/.desk-key', '%2Fsrv%2Fdesk%2F.desk-key', '&#47;srv&#47;desk&#47;.desk-key', '\\srv\\desk\\.desk-key', 'x//srv/desk/.desk-key', '/srv/desk/.desk​-key',
+      '/srv/anything/.hidden', '/srv/.env', '/home/u/.shell-init.sh', '/home/u/.ssh/deploy_key', '/home/u/.netrc', '/root/.config/gh/hosts.yml', '/data/hub/.quiet-file', '/mnt/root/srv/kb/x/.quiet-file',
+      '~/.aws/credentials', '~/.env', 'app/.env.local', '.ssh/id_ed25519', 'x/.netrc', '.git-credentials', '.config/gh/hosts.yml',
+      '/home/u/vault/x/y.key', '/mnt/c/home/vault', '/srv/vault']) {
+      for (const wrap of ['read `%s` first', 'key at %s (never share)', '%s', 'cat "%s"', 'see %s.', 'x=%s']) assert.deepEqual(f(wrap.replace('%s', p)), ['secret-path'], `${wrap} ← ${p}`);
+      assert.equal(secretPathHit(p), true, p);
+    }
+    for (const ok of ['/srv/kb/public/facts.md', '/home/u/MEMORY.md', '/srv/skills/ohana/desk-gifts/SKILL.md', '/etc/hostname', '/usr/share/.hidden', '/var/www/.htaccess', '/srv/desk/desk-key',
+      'https://example.org/.well-known/x', 'https://github.com/o/r/blob/main/.github/workflows/x.yml', 'process.env.PORT', 'import.meta.env.MODE', 'the .env file', 'node_modules/.bin/x', 'version 2.8.4 of bee']) assert.deepEqual(f(`read ${ok} first`), [], ok);
+    // a private folder known only by its hash: under any mount, with any suffix, in any spelling — the parent alone and a glued name are not it
+    const hashes = new Set([sha('/srv/hub/state')]);
+    for (const p of ['/srv/hub/state', '/srv/hub/state/deskwork.pause', '/mnt/x/srv/hub/state', 'file:///srv/hub/state', '\\srv\\hub\\state', '/SRV/HUB/STATE', '%2Fsrv%2Fhub%2Fstate']) {
+      for (const wrap of ['read `%s` first', '%s', 'see %s.', 'cat "%s"']) assert.equal(secretPathHit(wrap.replace('%s', p), { rootHashes: hashes }), true, `${wrap} ← ${p}`);
+    }
+    for (const ok of ['/srv/hub', '/srv/hubstate', '/srv/hub/other']) assert.equal(secretPathHit(`see ${ok} now`, { rootHashes: hashes }), false, ok);
+    // the REAL private folders, through an optional 0600 probe outside every repository (set OHANA_PATH_PROBE; skipped in CI)
+    if (process.env.OHANA_PATH_PROBE) {
+      const roots = (await readFile(process.env.OHANA_PATH_PROBE, 'utf8')).split('\n').map((s) => s.trim()).filter(Boolean);
+      assert.ok(roots.length, 'an empty probe proves nothing');
+      for (const root of roots) for (const p of [root, root + '/some.file', '/mnt/x' + root, 'file://' + root]) assert.deepEqual(f(`read ${p} first`), ['secret-path'], `probe ${p.length}`);
+    }
+    const e = await buildBundle(await publicDir({ 'ok.md': 'fine\n', 'soul.md': '# soul\nthe key sits at /srv/desk/.desk-key\n' })).then(() => null, (x) => x);
+    assert.ok(e && e.exit === 3); assert.deepEqual(e.findings, ['soul.md:2 secret-path']);
+  });
   test('symlinks and empty folders refuse; swarmChunks counts leaves + intermediate chunks', async () => {
     await assert.rejects(buildBundle(await publicDir({})), /empty/);
     const d = await publicDir({ 'a.md': 'x\n' }); execFileSync('ln', ['-s', '/etc/hostname', join(d, 'link')]); await assert.rejects(buildBundle(d), /symbolic link/);
@@ -131,6 +159,20 @@ describe('to Swarm (fakes): success needs stewardship AND an independent node se
     const out = await bundleToSwarm({ tar, bee: healed.up.url, gateway: healed.gw.url, batch: BATCH, consent: consentFor(tar, k), ownerPub: k.publicKey, confirm: FAST });
     assert.ok(out.proof.repushed >= 1); assert.ok(healed.up.requests.some((r) => r.method === 'PUT' && r.path.startsWith('/stewardship/') && r.headers['swarm-postage-batch-id'] === BATCH));
   });
+  test('PAʻA BLOCKER 4 (a): the uploading node must say Bee ≥ 2.8.4 on GET /health BEFORE any byte goes up — 2.8.3, no /health → refused with no POST; the result names the version', async () => {
+    const k = owner(); const { tar } = await bundleOf({ 'a.txt': 'aloha\n' });
+    for (const opts of [{ version: '2.8.3' }, { version: '2.8.1' }, { health: false }]) {
+      const network = new Map(); const up = await bee({ network, ...opts }); const gw = await bee({ network, batches: [] });
+      const e = await bundleToSwarm({ tar, bee: up.url, gateway: gw.url, batch: BATCH, consent: consentFor(tar, k), ownerPub: k.publicKey, confirm: FAST }).then(() => null, (x) => x);
+      assert.ok(e && e.code === 'bee_version', `refused as bee_version: ${e?.message}`);
+      if (opts.version) assert.ok(e.message.includes(`Bee ${opts.version} is below 2.8.4`), e.message);
+      assert.deepEqual(up.requests.map((r) => `${r.method} ${r.path}`), ['GET /health'], 'nothing but the health question reached the node');
+      assert.equal(gw.requests.length, 0);
+    }
+    const { up, gw } = await swarmPair();
+    const out = await bundleToSwarm({ tar, bee: up.url, gateway: gw.url, batch: BATCH, consent: consentFor(tar, k), ownerPub: k.publicKey, confirm: FAST });
+    assert.equal(out.bee_version, '2.8.4'); assert.equal(up.requests[0].path, '/health', 'the version is read first');
+  });
   test('the gateway must be another node; a gateway serving other bytes is a failure', async () => {
     const { up } = await swarmPair(); const k = owner(); const { tar } = await bundleOf({ 'a.txt': 'x\n' });
     await assert.rejects(bundleToSwarm({ tar, bee: up.url, gateway: up.url, batch: BATCH, consent: consentFor(tar, k), ownerPub: k.publicKey, confirm: FAST }), /different node/);
@@ -155,6 +197,10 @@ describe('to Swarm (fakes): success needs stewardship AND an independent node se
     assert.ok(up.requests.filter((r) => r.method === 'POST').every((r) => r.headers['swarm-deferred-upload'] === 'false'));
     const bad = await swarmPair({ publish: false });
     await assert.rejects(capsuleToSwarm({ dir, bee: bad.up.url, gateway: bad.gw.url, batch: BATCH, consent, ownerPub: k.publicKey, confirm: FAST }), /NOT RETRIEVABLE/);
+    assert.equal(out.bee_version, '2.8.4');
+    const old = await swarmPair(); const oldUp = await bee({ network: old.network, version: '2.8.3' });
+    const e = await capsuleToSwarm({ dir, bee: oldUp.url, gateway: old.gw.url, batch: BATCH, consent, ownerPub: k.publicKey, confirm: FAST }).then(() => null, (x) => x);
+    assert.ok(e && e.code === 'bee_version'); assert.deepEqual(oldUp.requests.map((r) => r.path), ['/health'], 'a 2.8.3 node gets no object (capsule path)');
   });
 });
 
@@ -225,6 +271,31 @@ describe('mutation twins — break one line in a throw-away copy, the same check
     const out = await m.bundleToSwarm({ tar, bee: up.url, gateway: gw.url, batch: BATCH, consent: m.signBundleConsent({ tarSha256: sha(tar), tarBytes: tar.length, manifestSha256: m.verifyBundleTar(tar).manifest_sha256, files: 1, network: 'swarm', ownerKeys: k }), ownerPub: k.publicKey, fetchImpl, confirm: FAST });
     assert.ok(out.proof.retrievable, 'the twin reports success');
     await assert.rejects(bundleToSwarm({ tar, bee: up.url, gateway: gw.url, batch: BATCH, consent: consentFor(tar, k), ownerPub: k.publicKey, fetchImpl, confirm: FAST }), /NOT RETRIEVABLE/);
+  });
+  test('twin 5: skip the Bee version question → a 2.8.3 node (bee#5734) gets the upload (red)', async () => {
+    const m = await twin('const node = await requireBeeVersion({ bee: b, fetchImpl });', "const node = { version: 'unchecked' };");
+    const k = owner(); const { tar } = await bundleOf({ 'a.txt': 'v\n' });
+    const network = new Map(); const up = await bee({ network, version: '2.8.3' }); const gw = await bee({ network, batches: [] });
+    const out = await m.bundleToSwarm({ tar, bee: up.url, gateway: gw.url, batch: BATCH, consent: m.signBundleConsent({ tarSha256: sha(tar), tarBytes: tar.length, manifestSha256: m.verifyBundleTar(tar).manifest_sha256, files: 1, network: 'swarm', ownerKeys: k }), ownerPub: k.publicKey, confirm: FAST });
+    assert.ok(out.proof.retrievable && up.requests.some((r) => r.method === 'POST'), 'the twin uploads to the old node');
+    await assert.rejects(bundleToSwarm({ tar, bee: up.url, gateway: gw.url, batch: BATCH, consent: consentFor(tar, k), ownerPub: k.publicKey, confirm: FAST }), (e) => e.code === 'bee_version');
+  });
+  test('twin 6: drop the secret-path rule → a soul naming a desk\'s dot-key file gets bundled (red); twin 6b: judge the RAW line instead of the path view → the %2F spelling gets bundled (red)', async () => {
+    const m = await twin("if (secretPathHit(raw)) out.push({ line: i + 1, why: 'secret-path' });", '');
+    const r = await m.buildBundle(await publicDir({ 'soul.md': 'the key sits at /srv/desk/.desk-key\n' })); assert.ok(r.tar.length > 0);
+    const m2 = await twin('  const v = pathView(line);\n  return PATH_RULES.some', '  const v = line;\n  return PATH_RULES.some');
+    const r2 = await m2.buildBundle(await publicDir({ 'soul.md': 'the key sits at %2Fsrv%2Fdesk%2F.desk-key\n' })); assert.ok(r2.tar.length > 0, 'the raw-line twin bundles the encoded path');
+    await assert.rejects(buildBundle(await publicDir({ 'soul.md': 'the key sits at %2Fsrv%2Fdesk%2F.desk-key\n' })), (e) => e.exit === 3);
+  });
+  test('twin 7: drop the canonical-form check → a tar with a secret smuggled into a header field (checksum fixed) would be accepted (red); PAʻA MED-5', async () => {
+    const m = await twin("if (sha256(makeTar(entries)) !== sha256(tar)) throw new Refusal('refused: the tar is not in the deterministic form this tool writes');", '');
+    const { tar } = await bundleOf({ 'a.txt': 'a\n' });
+    const smug = Buffer.from(tar); Buffer.from('SECRET=zzq-smuggled').copy(smug, 265);                     // the uname field of header 0
+    smug.fill(0x20, 148, 156); let sum = 0; for (let i = 0; i < 512; i++) sum += smug[i];
+    Buffer.from(sum.toString(8).padStart(6, '0') + '\0 ', 'ascii').copy(smug, 148);                      // re-sum so only the canonical-form line can refuse it
+    assert.deepEqual(parseTar(smug).map((e) => e.name), ['a.txt'], 'the parser alone reads it fine');
+    assert.throws(() => verifyBundleTar(smug), /deterministic form/, 'main refuses: the bytes are not what this tool writes');
+    assert.ok(m.verifyBundleTar(smug).manifest_sha256, 'the twin accepts the smuggling tar');
   });
   test('twin 4: drop the layer-marker check → the stage ROOT (with private/) would be bundled (red)', async () => {
     const m = await twin("if (marker !== LAYER_PUBLIC) throw new Refusal(", "if (false) throw new Refusal(");

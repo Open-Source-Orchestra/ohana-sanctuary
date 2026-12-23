@@ -100,8 +100,8 @@ describe('restored files are data, never code (law L11)', () => {
     const http = strip(await read(join(ROOT, 'src/adapters/drivers/http.mjs')));
     assert.equal((http.match(/fetchImpl\(/g) ?? []).length, 1, 'drivers/http.mjs makes exactly one kind of request'); assert.match(http, /redirect: 'manual'/); assert.match(http, /sameOrigin\(url, origin\)/);
     const swarm = strip(await read(join(ROOT, 'src/adapters/storage-swarm.mjs')));
-    assert.equal((swarm.match(/fetchImpl\(/g) ?? []).length, 2, 'the swarm adapter makes exactly two kinds of request');
-    assert.match(swarm, /\$\{base\}\/bytes`/); assert.match(swarm, /\$\{base\}\/bytes\/\$\{e\.reference\}`/);
+    assert.equal((swarm.match(/fetchImpl\(/g) ?? []).length, 3, 'the swarm adapter makes exactly three kinds of request: POST /bytes, GET /bytes/{ref}, GET /health (the version gate, PAʻA BLOCKER 4)');
+    assert.match(swarm, /\$\{base\}\/bytes`/); assert.match(swarm, /\$\{base\}\/bytes\/\$\{e\.reference\}`/); assert.match(swarm, /\$\{base\}\/health`/);
     assert.ok(!/fetchImpl\((?!`\$\{base\})/.test(swarm), 'every request goes to the configured Bee origin, never to a URL from data');
     assert.ok(!/process\.env/.test(strip(await read(join(ROOT, 'src/adapters/brain-local.mjs')))));
     const envUsers = [];

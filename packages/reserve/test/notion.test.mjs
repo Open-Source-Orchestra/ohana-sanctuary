@@ -106,7 +106,7 @@ describe('the driver on the fake Notion: round trip, pagination, auth, 404, limi
     const { st: elsewhere } = storageFor(f, keys, { parentPageId: 'f'.repeat(32) });
     e = await rejectsCode(elsewhere.put(P('chunks/a.chunk'), Buffer.from('x')), 'put_failed'); assert.match(e.message, /404 object_not_found/); assert.match(e.message, /shared with the connection/);
     const noVersion = await (await fetch(`${f.url}/v1/pages`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}` } })).json(); assert.equal(noVersion.code, 'missing_version');
-    const limited = await fake({ budgetPerMinute: 1 }); const { st: busy } = storageFor(limited, keys);
+    const limited = await fake({ budgetPerMinute: 3 }); const { st: busy } = storageFor(limited, keys); // 3 = one put with its read-back HEAD + GET; the next put meets the 429
     await busy.put(P('chunks/a.chunk'), Buffer.from('x'));
     e = await rejectsCode(busy.put(P('chunks/b.chunk'), Buffer.from('x')), 'put_failed'); assert.match(e.message, /429 rate_limited: Retry-After 30 s/);
     const n = f.requests.length;
@@ -162,8 +162,8 @@ describe('the driver on the fake Notion: round trip, pagination, auth, 404, limi
     const f = await fake(); const keys = owner();
     let calls = 0;
     const { st, gate } = storageFor(f, keys, { tokenProvider: async () => { calls++; return TOKEN; } });
-    await st.put(P('chunks/a.chunk'), Buffer.from('x')); assert.equal(calls, 1);
-    await st.get(P('chunks/a.chunk')); assert.equal(calls, 2);
+    await st.put(P('chunks/a.chunk'), Buffer.from('x')); assert.equal(calls, 3, 'create + the read-back HEAD + GET (PAʻA BLOCKER 4): the token is asked for each');
+    await st.get(P('chunks/a.chunk')); assert.equal(calls, 4);
     const everything = JSON.stringify({ d: st.describe(), i: st.index, u: st.uri(P('chunks/a.chunk')), p: await st.place() });
     assert.ok(!everything.includes(TOKEN));
     for (const q of f.requests) assert.ok(!q.path.includes(TOKEN) && !JSON.stringify(q.query).includes(TOKEN));

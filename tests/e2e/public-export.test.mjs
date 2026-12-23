@@ -34,10 +34,14 @@ describe('public export (the gate that stands between the private repository and
   before(() => { S.base = tmp(null, 'ohana-export-'); });
   after(() => { rmSync(S.base, { recursive: true, force: true }); });
 
-  // E1 reads the PRIVATE original (the left-out files are present, there is no git remote). Inside a public export — or a clone of it — the export's own
+  // E1 reads the PRIVATE original (the left-out files are present; the only remote it may carry is the one PUBLIC origin, or none — PAʻA 23 Dec 2026: no law
+  // says "no remote"; L19 says "never pushes", and line 70 proves HEAD/remotes/branches unchanged). Inside a public export — or a clone of it — the export's own
   // PUBLIC-EXPORT-MANIFEST.json sits at the root and the left-out files are gone by design, so E1 is skipped there and says why; E2–E7 still run.
   const IN_PUBLIC_EXPORT = existsSync(join(REPO, 'PUBLIC-EXPORT-MANIFEST.json'));
-  it('E1 · the REAL repository exports clean: no finding; the briefs, the integration table and the denylist are left out; the manifest hashes the file list; no private origin survives', { skip: IN_PUBLIC_EXPORT && 'inside a public export: E1 checks the private original (left-out files present, no remote) — see PUBLIC-EXPORT-MANIFEST.json' }, () => {
+  const PUBLIC_ORIGIN = 'https://github.com/Open-Source-Orchestra/ohana-sanctuary.git';
+  /** every `git remote -v` line must be `origin <the one public URL>` (fetch or push); an empty list is fine too → null, else the offending line's name */
+  const remoteProblem = (text) => { for (const l of text.trim().split('\n').filter(Boolean)) { const [name, url] = l.split(/\s+/); if (name !== 'origin' || url !== PUBLIC_ORIGIN) return name || '?'; } return null; };
+  it('E1 · the REAL repository exports clean: no finding; the briefs, the integration table and the denylist are left out; the manifest hashes the file list; no private origin survives', { skip: IN_PUBLIC_EXPORT && 'inside a public export: E1 checks the private original (left-out files present, no remote but the public origin) — see PUBLIC-EXPORT-MANIFEST.json' }, () => {
     const out = join(S.base, 'real');
     const before = { head: gitIn(REPO, 'rev-parse', 'HEAD').trim(), remotes: gitIn(REPO, 'remote', '-v'), branches: gitIn(REPO, 'branch', '-a') };
     const r = buildExport({ root: REPO, out });
@@ -68,7 +72,12 @@ describe('public export (the gate that stands between the private repository and
     assert.ok(existsSync(join(out, 'site', 'frames', 'doors', PLACEHOLDER_HOST + '.json')));
     // nothing was published: the repository is exactly as it was
     assert.deepEqual({ head: gitIn(REPO, 'rev-parse', 'HEAD').trim(), remotes: gitIn(REPO, 'remote', '-v'), branches: gitIn(REPO, 'branch', '-a') }, before, 'no commit, remote or branch was made');
-    assert.equal(gitIn(REPO, 'remote', '-v').trim(), '', 'this repository has no remote at all');
+    assert.equal(remoteProblem(gitIn(REPO, 'remote', '-v')), null, 'the only remote this repository may carry is the one PUBLIC origin (a private origin would be a path the export could leak)');
+    // the law line's own twin: a private origin, a second remote and a wrong URL are refused by the same check; none and the public origin pass
+    assert.equal(remoteProblem(''), null); assert.equal(remoteProblem(`origin\t${PUBLIC_ORIGIN} (fetch)\norigin\t${PUBLIC_ORIGIN} (push)\n`), null);
+    assert.equal(remoteProblem(`origin\t${P.ws}/repo.git (fetch)\n`), 'origin', 'a private path as the origin');
+    assert.equal(remoteProblem(`origin\t${PUBLIC_ORIGIN} (fetch)\nprivate\tgit@example.invalid:x/y.git (fetch)\n`), 'private', 'a second remote');
+    assert.equal(remoteProblem(`origin\thttps://github.com/someone-else/fork.git (fetch)\n`), 'origin', 'another URL under the public name');
   });
 
   it('E2 · the CLI: exit 0 on the real repository with the manifest summary, exit 2 for a folder inside the repository or not empty, exit 1 for no --out', async () => {

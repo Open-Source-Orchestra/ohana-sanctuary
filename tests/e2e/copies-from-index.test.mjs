@@ -342,8 +342,17 @@ describe('mutation twins — break one line in a throw-away copy, the same check
   test('twin 7 (L-H1): forget the provider copies → a piece no provider served would pass (red)', async () => {
     const m = await twin('if (!posInt(p.proven_copies) || p.proven_copies < p.min_copies || served.length !== p.proven_copies) throw', 'if (false) throw');
     const bad = filecoinCapsuleIndex(); bad.proofs[0].proven_copies = 0; for (const c of bad.proofs[0].copies) c.served = false;
+    delete bad.proofs[0].required_copies; delete bad.proofs[0].deal_state;   // an older proof (before 23 Dec 2026): this twin is about the served-copies rule alone
     assert.equal(m.copyFromIndex(file('a.json', bad), 'filecoin', { capsuleLayer: 'synthetic' }).entry.state, 'proven', 'the twin (red)');
     assert.throws(() => copyFromIndex(file('a.json', bad), 'filecoin', { capsuleLayer: 'synthetic' }), /provider copies served our bytes/);
+  });
+  test('twin 8 (deal state, 23 Dec 2026): drop the required_copies rule → a proof that required 3 copies and proved 2 would pass (red)', async () => {
+    const m = await twin('if (p.required_copies !== undefined && (!posInt(p.required_copies) || p.required_copies < p.min_copies || p.proven_copies < p.required_copies)) throw', 'if (false) throw');
+    const bad = filecoinCapsuleIndex(); bad.proofs[0].required_copies = 3; bad.proofs[0].deal_state = 'incomplete-but-every-copy-served';
+    assert.equal(m.copyFromIndex(file('a.json', bad), 'filecoin', { capsuleLayer: 'synthetic' }).entry.state, 'proven', 'the twin (red)');
+    assert.throws(() => copyFromIndex(file('a.json', bad), 'filecoin', { capsuleLayer: 'synthetic' }), /required 3 copies and proved 2/);
+    const odd = filecoinCapsuleIndex(); odd.proofs[0].deal_state = 'whatever';
+    assert.throws(() => copyFromIndex(file('a.json', odd), 'filecoin', { capsuleLayer: 'synthetic' }), /deal_state not understood/);
   });
   test('twin 4: drop the sort → the same inputs in another order give other bytes (red)', async () => {
     const m = await twin('  const copies = made.map((m) => m.entry).sort(', '  const copies = made.map((m) => m.entry); [].sort(');

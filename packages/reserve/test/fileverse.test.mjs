@@ -89,14 +89,14 @@ describe('the driver on the fake Agent + gateway', () => {
     gate.consent = signCloudConsent({ agentRef: AGENT, provider: 'fileverse', account: d.place(), exposure: 'public-network', noTakedownAck: true, ownerKeys: keys });
     const r = await st.put(path, bytes);
     const cid = cidOfBytes(bytes).cid;
-    assert.deepEqual(r, { path, bytes: bytes.length, ref: `${PORTAL}/1/${cid}`, cid });
+    assert.deepEqual(r, { path, bytes: bytes.length, ref: `${PORTAL}/1/${cid}`, cid, read_back: true });
     assert.deepEqual(f.creates(), [{ op: 'create', bytes: bytes.length }], 'the raw ciphertext bytes went to create() — never plaintext, never a text wrapper');
     assert.deepEqual(f.pins.get(cid), bytes); assert.equal(f.cidOf(1), cid, 'a file ≤ 256 KiB pins to our own CIDv1 raw/sha2-256');
     assert.deepEqual(await st.get(path), bytes);
     assert.deepEqual(f.requests.at(-1), { method: 'GET', path: `/ipfs/${cid}` });
     assert.deepEqual(await d.headObject(r.ref), { bytes: bytes.length, cid, repointed: false });
     assert.equal(st.uri(path), `fileverse:${PORTAL}/1/${cid}#${cid}`); assert.deepEqual(await st.place(), { id: `fileverse:sepolia/${PORTAL}` }); assert.equal(st.describe().exposure, 'public-network');
-    assert.deepEqual(f.calls.map((c) => c.op), ['create', 'getFile', 'getFile', 'getFile']);
+    assert.deepEqual(f.calls.map((c) => c.op), ['create', 'getFile', 'getFile', 'getFile', 'getFile', 'getFile'], 'create, then the adapter\'s read-back (HEAD + GET → two getFile), then the test\'s get and headObject');
     assert.equal((await st.put(P('chunks/empty.chunk'), Buffer.alloc(0))).bytes, 0); assert.deepEqual(await st.get(P('chunks/empty.chunk')), Buffer.alloc(0));
   });
   test('the chain lock is read again at every write: the env the owner handed in says "0" now → the next gnosis write is refused, nothing sent', async () => {

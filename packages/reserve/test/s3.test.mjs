@@ -92,7 +92,8 @@ describe('the driver on the fake S3: round trip, write-once, auth, 404, limits, 
     const { st } = storageFor(f, keys);
     const path = P('chunks/@a=b+c.chunk'); const bytes = Buffer.from('ciphertext bytes, as the capsule wrote them'); // the three key characters UriEncode must escape, in a segment that is not an e-mail shape
     const r = await st.put(path, bytes);
-    assert.deepEqual(r, { path, bytes: bytes.length, ref: path, cid: cidOfBytes(bytes).cid });
+    assert.deepEqual(r, { path, bytes: bytes.length, ref: path, cid: cidOfBytes(bytes).cid, read_back: true });
+    assert.deepEqual(f.requests.map((q) => q.method), ['PUT', 'HEAD', 'GET'], 'the put is followed by the second read-back — HEAD then GET — before the copy counts (PAʻA BLOCKER 4)');
     const put = f.requests.find((q) => q.method === 'PUT');
     assert.equal(put.path, `/${f.bucket}/capsules/${AGENT}/1-cap/chunks/%40a%3Db%2Bc.chunk`);
     assert.equal(put.headers['x-amz-content-sha256'], cidOfBytes(bytes).sha256); assert.equal(put.headers['x-amz-meta-sha256'], cidOfBytes(bytes).sha256);
@@ -111,7 +112,7 @@ describe('the driver on the fake S3: round trip, write-once, auth, 404, limits, 
     await st.put(path, Buffer.from('same'));
     const again = await st.put(path, Buffer.from('same'));
     assert.equal(again.ref, path);
-    assert.deepEqual(f.requests.slice(-2).map((q) => q.method), ['PUT', 'HEAD'], 'the 412 is followed by a HEAD, not by another PUT');
+    assert.deepEqual(f.requests.slice(-4).map((q) => q.method), ['PUT', 'HEAD', 'HEAD', 'GET'], 'the 412 is followed by a HEAD, not by another PUT — then the adapter\'s read-back (HEAD, GET)');
     const e = await rejectsCode(st.put(path, Buffer.from('other')), 'put_failed'); assert.match(e.message, /other bytes/);
     assert.equal(String(f.objects.get(path).body), 'same', 'the first bytes stayed');
     assert.deepEqual(await d.headObject(path), { bytes: 4, sha256: cidOfBytes(Buffer.from('same')).sha256, etag: `"${f.objects.get(path).etag}"` });
@@ -201,9 +202,9 @@ describe('the driver on the fake S3: round trip, write-once, auth, 404, limits, 
     let calls = 0;
     const { st } = storageFor(f, keys, { credentials: () => { calls++; return creds({ sessionToken: 'FQoGZXIvYXdzE' + 'x'.repeat(20) }); } });
     await st.put(P('chunks/a.chunk'), Buffer.from('x'));
-    const put = f.requests.at(-1);
+    const put = f.requests.find((q) => q.method === 'PUT');
     assert.equal(put.headers['x-amz-security-token'], 'FQoGZXIvYXdzE' + 'x'.repeat(20)); assert.match(put.headers.authorization, /x-amz-security-token/);
-    assert.equal(calls, 1); await st.get(P('chunks/a.chunk')); assert.equal(calls, 2);
+    assert.equal(calls, 3, 'PUT + the read-back HEAD + GET: the provider is asked at every request'); await st.get(P('chunks/a.chunk')); assert.equal(calls, 4);
     assert.equal(st.describe().access_key, '(provider)');
     const vh = createS3Driver({ endpoint: 'https://s3.us-west-2.example.test', bucket: 'my-bucket', credentials: creds(), virtualHost: true, fetchImpl: async (url, init) => { vh.seen = { url, init }; return new Response(null, { status: 404 }); } });
     assert.equal(vh.place(), 'my-bucket.s3.us-west-2.example.test/my-bucket');

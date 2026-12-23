@@ -134,9 +134,9 @@ describe('the driver on the fake Drive: round trip, auth, 404, limits, index, li
     const f = await fake(); const keys = owner();
     let calls = 0;
     const { st, d } = storageFor(f, keys, { tokenProvider: async () => { calls++; return TOKEN; } });
-    await st.put(P('chunks/a.chunk'), Buffer.from('x')); assert.equal(calls, 1);
-    await st.get(P('chunks/a.chunk')); assert.equal(calls, 2);
-    await d.listObjects(''); assert.equal(calls, 3);
+    await st.put(P('chunks/a.chunk'), Buffer.from('x')); assert.equal(calls, 3, 'upload + the read-back HEAD + GET (PAʻA BLOCKER 4): the token is asked for each');
+    await st.get(P('chunks/a.chunk')); assert.equal(calls, 4);
+    await d.listObjects(''); assert.equal(calls, 5);
     const everything = JSON.stringify({ d: st.describe(), i: st.index, u: st.uri(P('chunks/a.chunk')), p: await st.place() });
     assert.ok(!everything.includes(TOKEN));
     for (const q of f.requests) assert.ok(!q.path.includes(TOKEN) && !JSON.stringify(q.query).includes(TOKEN), 'never in a URL');
