@@ -92,13 +92,15 @@ describe('addresses and endpoints', () => {
 });
 
 describe('swarm: the kit\'s fake Bee lies in the config as "bee" → STAND-IN with reasons; a real-shaped node with a second node → REAL', () => {
-  test('fake Bee: no /health, /wallet, /chainstate or /stamps answer; every reference equals the sha-256 → STAND-IN, reasons name each', async () => {
+  test('the kit\'s fake Bee — since 23 Dec 2026 it answers /health as a 2.8.4 node (PAʻA BLOCKER 4, the version gate) — gives no /wallet, /chainstate or /stamps answer and every reference equals the sha-256 → STAND-IN, reasons name each; a fake whose /health is down names /health too', async () => {
     const fake = await startFakeBee({ batches: [BATCH] }); servers.push(fake);
     const bytes = Buffer.from('synthetic ciphertext-looking bytes ' + Math.random());
     const ref = await putBytes(fake.url, BATCH, bytes);
     const pre = await RL.swarmPreflight({ bee: fake.url, batchId: BATCH });
     assert.equal(pre.ok, false);
-    assert.ok(pre.reasons.some((r) => r.includes('/health')) && pre.reasons.some((r) => r.includes('/wallet')) && pre.reasons.some((r) => r.includes('/chainstate')) && pre.reasons.some((r) => r.includes('/stamps')), pre.reasons.join(' | '));
+    // the version gate alone is NOT realness: the fake answers /health exactly like a 2.8.4 node (the blockers lane's driver lets it through) and is still a stand-in by every other measure
+    assert.match(pre.evidence.health?.version ?? '', /^2\.8\.4/, 'the fake Bee passes the version gate');
+    assert.ok(!pre.reasons.some((r) => r.includes('/health')) && pre.reasons.some((r) => r.includes('/wallet')) && pre.reasons.some((r) => r.includes('/chainstate')) && pre.reasons.some((r) => r.includes('/stamps')), pre.reasons.join(' | '));
     assert.equal(pre.evidence.chain_id, null);
     const post = await RL.swarmPostcheck({ rows: [{ ref, expected_sha256: sha256(bytes) }], bee: fake.url, independentUrl: null });
     assert.equal(post.ok, false);
@@ -106,8 +108,16 @@ describe('swarm: the kit\'s fake Bee lies in the config as "bee" → STAND-IN wi
     assert.ok(post.reasons.some((r) => /no independent endpoint/.test(r)));
     const v = RL.swarmVerdict(pre, post);
     assert.equal(v.verdict, 'STAND-IN');
-    assert.ok(v.reasons.length >= 6);
+    assert.ok(v.reasons.length >= 5, v.reasons.join(' | '));
     assert.match(RL.whatLine('Swarm', v, 'x'), /^NOT Swarm\. STAND-IN \(measured\): x — /);
+    // the fake with /health down (the shape the fake had before 23 Dec 2026): /health is a reason as well, and the verdict is the same
+    const down = await startFakeBee({ batches: [BATCH], health: false }); servers.push(down);
+    const preDown = await RL.swarmPreflight({ bee: down.url, batchId: BATCH });
+    assert.equal(preDown.evidence.health, null);
+    assert.ok(preDown.reasons.some((r) => r.includes('/health')), preDown.reasons.join(' | '));
+    const vDown = RL.swarmVerdict(preDown, post);
+    assert.equal(vDown.verdict, 'STAND-IN');
+    assert.ok(vDown.reasons.length >= 6, vDown.reasons.join(' | '));
   });
   test('real-shaped node on Sepolia (11155111) holding the batch, BMT-shaped references, a SECOND node hands the bytes back → REAL with the evidence', async () => {
     const network = new Map();
