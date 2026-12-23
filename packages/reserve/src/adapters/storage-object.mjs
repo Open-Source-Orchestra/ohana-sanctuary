@@ -139,7 +139,8 @@ const asReserveError = (e, code, what) => (e instanceof ReserveError ? e : new R
  *   index   optional plain object the owner persists (JSON-safe), checked at start
  *   env     the environment the owner hands in (`{ OHANA_CLOUD_PAUSED: '1' }` pauses every put); this library reads no process environment
  */
-export function createObjectStorage({ driver, gate, name, index = {}, env = {} } = {}) {
+export function createObjectStorage({ driver, gate, name, index = {}, env = {}, readBack = true } = {}) {
+  if (typeof readBack !== 'boolean') throw new ReserveError('bad_adapter', 'object storage: readBack must be true or false (default true — a put counts only after the second read-back)');
   assertObjectDriver(driver);
   if (!gate || typeof gate !== 'object') throw new ReserveError('bad_adapter', 'object storage needs a consent gate object { agentRef, choice, consent, ownerPub }');
   if (!index || typeof index !== 'object' || Array.isArray(index)) throw new ReserveError('bad_adapter', 'object storage: index must be a plain object');
@@ -177,8 +178,22 @@ export function createObjectStorage({ driver, gate, name, index = {}, env = {} }
       try { res = await driver.putObject(p, b); } catch (e) { throw asReserveError(e, 'put_failed', `${kind} put refused`); }
       if (!res || typeof res !== 'object' || !validRef(res.ref, driver)) throw new ReserveError('put_failed', `${kind} put: the driver returned no usable object reference`);
       const { cid, sha256 } = cidOfBytes(b);
+      // the SECOND read-back (PAʻA BLOCKER 4, the cloud twin of Swarm's independent read): the put's own answer proves nothing; the object is fetched again under the
+      // reference the driver returned and must hash to what was sent — only then is it in the index (and so countable as a copy). headObject (when the driver has one)
+      // must agree on the size first; a gateway that overwrote, truncated or lost the bytes fails here, not at restore time.
+      if (readBack) {
+        if (typeof driver.headObject === 'function') {
+          let h = null;
+          try { h = await driver.headObject(res.ref); } catch (e) { throw asReserveError(e, 'put_failed', `${kind} put: the read-back HEAD failed`); }
+          if (!h || typeof h !== 'object' || h.bytes !== b.length) throw new ReserveError('put_failed', `${kind} put: the read-back HEAD does not report the size sent — the copy is not counted`);
+          if (h.sha256 !== undefined && h.sha256 !== null && String(h.sha256).toLowerCase() !== sha256) throw new ReserveError('put_failed', `${kind} put: the read-back HEAD reports another sha-256 — the copy is not counted`);
+        }
+        let back;
+        try { back = await driver.getObject(res.ref); } catch (e) { throw asReserveError(e, 'put_failed', `${kind} put: the read-back GET failed`); }
+        if (!(back instanceof Uint8Array) || back.length !== b.length || cidOfBytes(Buffer.from(back)).sha256 !== sha256) throw new ReserveError('put_failed', `${kind} put: the read-back GET did not return the bytes sent — the copy is not counted`);
+      }
       index[p] = { ref: res.ref, sha256, cid, bytes: b.length };
-      return { path: p, bytes: b.length, ref: res.ref, cid };
+      return { path: p, bytes: b.length, ref: res.ref, cid, read_back: readBack };
     },
     async get(path) {
       const p = validateStoragePath(path);

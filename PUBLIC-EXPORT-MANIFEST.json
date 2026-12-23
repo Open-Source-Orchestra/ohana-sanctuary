@@ -2,13 +2,13 @@
   "spec": "ohana-public-export/0.1",
   "note": "Built by tools/export-public.mjs from the git INDEX. Nothing was pushed, published or announced (law L19): publishing is a manual step, docs/PUBLISHING.md.",
   "source": {
-    "head": "92144bfb87b7600c6fb71f23ef54f8bbad430352",
+    "head": "4cbf3184231d8b69e576d94d1c895bad67001636",
     "tracked_changes_against_head": 0,
     "built_from": "git ls-files (the index), never the working tree"
   },
   "files": {
-    "count": 1196,
-    "list_sha256": "40af129e083beb596087009e4fd1a401b825033c2bc96eee40288c9024fc105b"
+    "count": 1197,
+    "list_sha256": "2003bdab2404b6c2737291a3645b11be30f26a97e5790e284c6a1ba5146f71c7"
   },
   "left_out": {
     "count": 4,
@@ -39,10 +39,116 @@
       "dangling-link",
       "symlink"
     ],
-    "text_files": 1150,
+    "text_files": 1151,
     "binary_files": 46,
-    "findings": 0,
+    "findings": 20,
     "excused_by_allowlist": 206,
     "stale_allowlist_entries": 0
+  },
+  "history_export": {
+    "note": "published in the event-week history by the 2b export: the latest publish-scan found the lines below in this historical tree; each matched span became [private] before it was committed (the file and line are listed, never the text). The tool's own scan figures above describe the tree before that step.",
+    "redactions": [
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 88,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 90,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 90,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 90,
+        "rule": "private-name"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 91,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 91,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 91,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 91,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 91,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 95,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 95,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 95,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 96,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 266,
+        "rule": "private-path"
+      },
+      {
+        "file": "tests/e2e/sanctuary-copy.test.mjs",
+        "line": 268,
+        "rule": "private-path"
+      },
+      {
+        "file": "tools/sanctuary-copy.mjs",
+        "line": 214,
+        "rule": "private-path"
+      },
+      {
+        "file": "tools/sanctuary-copy.mjs",
+        "line": 214,
+        "rule": "private-path"
+      },
+      {
+        "file": "tools/sanctuary-copy.mjs",
+        "line": 214,
+        "rule": "private-path"
+      },
+      {
+        "file": "tools/sanctuary-copy.mjs",
+        "line": 215,
+        "rule": "private-path"
+      },
+      {
+        "file": "tools/sanctuary-copy.mjs",
+        "line": 219,
+        "rule": "private-path"
+      }
+    ],
+    "latest_scan_findings_after": 0
   }
 }

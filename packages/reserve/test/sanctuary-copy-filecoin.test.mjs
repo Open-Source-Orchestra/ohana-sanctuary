@@ -312,7 +312,7 @@ describe('mutation twins — break one line in a throw-away copy of the driver, 
     return import(pathToFileURL(p).href);
   }
   test('twin 1: believe the SDK alone (skip the plain GET of the provider copies) → providers that serve nothing look proven (red)', async () => {
-    const m = await twin('if (sdk && proven >= minCopies) {', 'if (sdk) {');
+    const m = await twin('if (sdk && proven >= needCopies) {', 'if (sdk) {');
     const x = await agent(); const f = startFakeSynapse(); const p = providers(f, { down: [1, 2] });
     const out = await m.capsuleToFilecoin({ dir: x.a.dir, client: f.client, network: 'calibration', consent: x.consent(), ownerPub: x.a.ownerPub, fetchImpl: p.fetchImpl, confirm: FAST });
     assert.equal(out.pieces_proven, x.a.objects, 'the twin reports success');
@@ -320,7 +320,7 @@ describe('mutation twins — break one line in a throw-away copy of the driver, 
     await assert.rejects(capsuleToFilecoin({ dir: x.a.dir, client: g.client, network: 'calibration', consent: x.consent(), ownerPub: x.a.ownerPub, fetchImpl: providers(g, { down: [1, 2] }).fetchImpl, confirm: FAST }), /NOT PROVEN/);
   });
   test('twin 2: believe the plain GET alone (skip the SDK download) → an SDK path that gives other bytes looks proven (red)', async () => {
-    const m = await twin('if (sdk && proven >= minCopies) {', 'if (proven >= minCopies) {');
+    const m = await twin('if (sdk && proven >= needCopies) {', 'if (proven >= needCopies) {');
     const x = await agent();
     const lying = (f) => { const dl = f.client.storage.download; f.client.storage.download = async (o) => { const b = Buffer.from(await dl.call(f.client.storage, o)); b[0] ^= 1; return new Uint8Array(b); }; return f; };
     const f = lying(startFakeSynapse());
@@ -352,5 +352,39 @@ describe('mutation twins — break one line in a throw-away copy of the driver, 
     let n = 0; const up = f.client.storage.upload; f.client.storage.upload = async (b, o) => { if (++n === 3) throw Object.assign(new Error('x'), { name: 'StoreError' }); return up.call(f.client.storage, b, o); };
     await m.main(cliArgs(x), { env: envFor(x), load: fakeLoad(f).load, fetchImpl: p.fetchImpl, out: () => {} }).catch(() => {});
     assert.equal(await exists(join(x.d, 'index.json.partial.json')), false, 'the twin keeps nothing');
+  });
+  test('twin 6: ignore the service\'s deal state → an upload the service itself calls incomplete passes on --min-copies alone (red)', async () => {
+    const m = await twin('const needCopies = complete === false ? Math.max(minCopies, Number.isInteger(requested) && requested > 0 ? requested : served.length) : minCopies;', 'const needCopies = minCopies;');
+    const f = startFakeSynapse({ providers: 2 }); const payload = Buffer.alloc(300, 5); const named = (await f.client.storage.upload(payload)).pieceCid.toString();
+    const copies = [{ providerId: '1', retrievalUrl: `https://provider-1.invalid/piece/${named}` }, { providerId: '2', retrievalUrl: `https://provider-2.invalid/piece/${named}` }];
+    const p = providers(f, { down: [2] });
+    const ok = await m.proveFilecoinPiece({ client: f.client, pieceCid: named, payload, copies, minCopies: 1, complete: false, requested: 2, fetchImpl: p.fetchImpl, ...FAST });
+    assert.equal(ok.proven_copies, 1, 'the twin reports success with one of two requested copies');
+    await assert.rejects(proveFilecoinPiece({ client: f.client, pieceCid: named, payload, copies, minCopies: 1, complete: false, requested: 2, fetchImpl: p.fetchImpl, ...FAST }), /2 required \(the service says the upload is not complete\)/);
+  });
+});
+
+describe('the deal state (23 Dec 2026, PAʻA BLOCKER 4 in its Filecoin shape): the service\'s own complete:false raises the bar to every requested copy', () => {
+  test('complete:true or unreported → --min-copies; complete:false → every requested copy must serve the exact bytes; fewer committed than requested → NOT PROVEN at once', async () => {
+    const f = startFakeSynapse({ providers: 2 }); const payload = Buffer.alloc(300, 6); const named = (await f.client.storage.upload(payload)).pieceCid.toString();
+    const copies = [{ providerId: '1', retrievalUrl: `https://provider-1.invalid/piece/${named}` }, { providerId: '2', retrievalUrl: `https://provider-2.invalid/piece/${named}` }];
+    const both = providers(f); const oneDown = providers(f, { down: [2] });
+    const a = await proveFilecoinPiece({ client: f.client, pieceCid: named, payload, copies, minCopies: 1, complete: true, requested: 2, fetchImpl: oneDown.fetchImpl, ...FAST });
+    assert.equal(a.deal_state, 'complete'); assert.equal(a.required_copies, 1); assert.equal(a.proven_copies, 1);
+    const b = await proveFilecoinPiece({ client: f.client, pieceCid: named, payload, copies, minCopies: 1, fetchImpl: oneDown.fetchImpl, ...FAST });
+    assert.equal(b.deal_state, 'unreported'); assert.equal(b.required_copies, 1);
+    await assert.rejects(proveFilecoinPiece({ client: f.client, pieceCid: named, payload, copies, minCopies: 1, complete: false, requested: 2, fetchImpl: oneDown.fetchImpl, ...FAST }), /NOT PROVEN.*2 required \(the service says the upload is not complete\)/);
+    const c = await proveFilecoinPiece({ client: f.client, pieceCid: named, payload, copies, minCopies: 1, complete: false, requested: 2, fetchImpl: both.fetchImpl, ...FAST });
+    assert.equal(c.deal_state, 'incomplete-but-every-copy-served'); assert.equal(c.required_copies, 2); assert.equal(c.proven_copies, 2);
+    await assert.rejects(proveFilecoinPiece({ client: f.client, pieceCid: named, payload, copies: copies.slice(0, 1), minCopies: 1, complete: false, requested: 2, fetchImpl: both.fetchImpl, ...FAST }), /not complete: 1 provider copy committed, 2 requested/);
+    const d = await proveFilecoinPiece({ client: f.client, pieceCid: named, payload, copies, minCopies: 1, complete: false, fetchImpl: both.fetchImpl, ...FAST });
+    assert.equal(d.required_copies, 2, 'unnumbered: every committed copy');
+  });
+  test('the driver hands the service\'s complete/requested to the proof: a fake with ONE provider answering a request for two → complete:false → the capsule is NOT proven on min-copies 1', async () => {
+    const x = await agent(); const f = startFakeSynapse({ providers: 1 }); const p = providers(f);
+    await assert.rejects(capsuleToFilecoin({ dir: x.a.dir, client: f.client, network: 'calibration', consent: x.consent(), ownerPub: x.a.ownerPub, copies: 2, minCopies: 1, fetchImpl: p.fetchImpl, confirm: FAST }), /not complete/);
+    const g = startFakeSynapse({ providers: 2 });
+    const out = await capsuleToFilecoin({ dir: x.a.dir, client: g.client, network: 'calibration', consent: x.consent(), ownerPub: x.a.ownerPub, copies: 2, minCopies: 1, fetchImpl: providers(g).fetchImpl, confirm: FAST });
+    assert.ok(out.proofs.every((pr) => pr.deal_state === 'complete'), JSON.stringify(out.proofs.map((pr) => pr.deal_state)));
   });
 });

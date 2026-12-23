@@ -14,7 +14,12 @@ import { createHash } from 'node:crypto';
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 
-export async function startFakeBee({ batches = [], network = null, publish = true, repushPublishes = false } = {}) {
+// GET /health → { status, version, apiVersion } (Bee OpenAPI "/health" HealthStatus, read 23 Dec 2026): `version` defaults to 2.8.4 — the first release without
+// ethersphere/bee#5734 (a direct upload could answer 201 while no neighbourhood node kept the data) — a test passes an older `version`, or `health: false` for a node
+// that does not answer, to prove the driver refuses BEFORE any upload (PAʻA BLOCKER 4).
+export const FAKE_BEE_VERSION = '2.8.4';
+
+export async function startFakeBee({ batches = [], network = null, publish = true, repushPublishes = false, version = FAKE_BEE_VERSION, health = true } = {}) {
   const blobs = new Map();
   const requests = [];
   const held = new Set(batches.map((b) => String(b).toLowerCase()));
@@ -26,6 +31,11 @@ export async function startFakeBee({ batches = [], network = null, publish = tru
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       const body = Buffer.concat(chunks);
+      if (req.method === 'GET' && url.pathname === '/health') {
+        if (!health) return problem(res, 404, 'no such route');
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ status: 'ok', version: `${version}-abcdef01`, apiVersion: '8.2.1' }));
+      }
       if (req.method === 'POST' && url.pathname === '/bytes') {
         const batch = req.headers['swarm-postage-batch-id'];
         if (typeof batch !== 'string' || !HEX64.test(batch)) return problem(res, 400, 'invalid header params: swarm-postage-batch-id');

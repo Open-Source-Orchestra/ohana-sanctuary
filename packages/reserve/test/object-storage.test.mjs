@@ -114,8 +114,8 @@ describe('the adapter on a mem driver — the shared rules', () => {
     assert.equal(st.describe().consent, 'refused:choice_not_ciphertext_copy');
     gate.choice = 'ciphertext-copy';
     const r = await st.put(path, bytes);
-    assert.deepEqual(r, { path, bytes: bytes.length, ref: 'obj-1', cid: cidOfBytes(bytes).cid });
-    assert.deepEqual(d.calls, [['put', path]]);
+    assert.deepEqual(r, { path, bytes: bytes.length, ref: 'obj-1', cid: cidOfBytes(bytes).cid, read_back: true });
+    assert.deepEqual(d.calls, [['put', path], ['get', 'obj-1']], 'the put is followed by the second read-back (PAʻA BLOCKER 4) before the copy counts');
     assert.equal(st.uri(path), `memcloud:obj-1#${r.cid}`);
     assert.equal(await st.has(path), true); assert.deepEqual(await st.list(`capsules/${AGENT}`), [path]); assert.deepEqual(await st.list('capsules/other'), []);
     assert.deepEqual(st.copies(), [{ path, ref: 'obj-1', cid: r.cid, bytes: bytes.length }]);
@@ -423,5 +423,36 @@ describe('mutation twins — break one line in a throw-away copy, the same prope
     let called = 0; const f = async () => { called++; return new Response('x'); };
     await m.request(f, 'https://a.test', 'https://evil.test/x', {});
     assert.equal(called, 1, 'mutant fetched an off-origin URL');
+  });
+  test('twin 8: drop the second read-back → a gateway that kept other bytes (or nothing) would still be counted as a copy (red)', async () => {
+    const m = await mutant('adapters/storage-object.mjs', "if (!(back instanceof Uint8Array) || back.length !== b.length || cidOfBytes(Buffer.from(back)).sha256 !== sha256) throw new ReserveError('put_failed', `${kind} put: the read-back GET did not return the bytes sent — the copy is not counted`);", '');
+    const lying = () => { const d = memDriver(); const put = d.putObject.bind(d); d.putObject = async (k, b) => { const r = await put(k, b); d.flip(r.ref); return r; }; return d; };
+    const d1 = lying(); const st = m.createObjectStorage({ driver: d1, gate: gateFor(keys, d1) });
+    assert.equal((await st.put(P('chunks/a.chunk'), Buffer.from('ciphertext'))).ref, 'obj-1', 'mutant counts the altered copy');
+    const d2 = lying();
+    await rejectsCode(createObjectStorage({ driver: d2, gate: gateFor(keys, d2) }).put(P('chunks/a.chunk'), Buffer.from('ciphertext')), 'put_failed');
+  });
+});
+
+describe('the second read-back (23 Dec 2026, PAʻA BLOCKER 4 in its cloud shape): a put counts only after HEAD + GET return the bytes sent', () => {
+  const keys = owner();
+  test('altered, truncated or lost bytes after the put → put_failed, nothing indexed; HEAD with another size or sha → put_failed before the GET', async () => {
+    const altered = memDriver(); const put = altered.putObject.bind(altered); altered.putObject = async (k, b) => { const r = await put(k, b); altered.flip(r.ref); return r; };
+    const st = createObjectStorage({ driver: altered, gate: gateFor(keys, altered) });
+    const e = await rejectsCode(st.put(P('chunks/a.chunk'), Buffer.from('ciphertext')), 'put_failed'); assert.match(e.message, /read-back GET did not return the bytes sent/);
+    assert.equal(await st.has(P('chunks/a.chunk')), false, 'not indexed, not countable');
+    const lost = memDriver(); const put2 = lost.putObject.bind(lost); lost.putObject = async (k, b) => { const r = await put2(k, b); lost.drop(r.ref); return r; };
+    const e2 = await rejectsCode(createObjectStorage({ driver: lost, gate: gateFor(keys, lost) }).put(P('chunks/a.chunk'), Buffer.from('ciphertext')), 'put_failed'); assert.match(e2.message, /read-back HEAD/);
+    const wrongHead = memDriver(); wrongHead.headObject = async () => ({ bytes: 1, sha256: 'ab'.repeat(32) });
+    const e3 = await rejectsCode(createObjectStorage({ driver: wrongHead, gate: gateFor(keys, wrongHead) }).put(P('chunks/a.chunk'), Buffer.from('ciphertext')), 'put_failed'); assert.match(e3.message, /read-back HEAD/);
+    assert.deepEqual(wrongHead.calls.map((c) => c[0]), ['put'], 'no GET after a HEAD that disagrees');
+    const noHead = memDriver(); noHead.headObject = undefined;
+    const r = await createObjectStorage({ driver: noHead, gate: gateFor(keys, noHead) }).put(P('chunks/a.chunk'), Buffer.from('ciphertext'));
+    assert.equal(r.read_back, true); assert.deepEqual(noHead.calls.map((c) => c[0]), ['put', 'get'], 'without HEAD the GET alone is the read-back');
+  });
+  test('readBack: false is explicit and visible (the result says so); anything else than a boolean is refused', async () => {
+    const d = memDriver(); const st = createObjectStorage({ driver: d, gate: gateFor(keys, d), readBack: false });
+    const r = await st.put(P('chunks/a.chunk'), Buffer.from('ciphertext')); assert.equal(r.read_back, false); assert.deepEqual(d.calls.map((c) => c[0]), ['put']);
+    assert.throws(() => createObjectStorage({ driver: d, gate: gateFor(keys, d), readBack: 'yes' }), { code: 'bad_adapter' });
   });
 });

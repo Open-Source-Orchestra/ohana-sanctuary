@@ -109,6 +109,10 @@ export function checkFilecoinProof(p, pieceCid, where, minCopies) {
   if (!posInt(p.min_copies) || (minCopies !== undefined && p.min_copies !== minCopies)) throw new Refusal(`refused: ${where}: min_copies not understood`);
   const served = (Array.isArray(p.copies) ? p.copies : []).filter((c) => c && c.served === true && /^https:\/\//.test(String(c.retrievalUrl ?? '')));
   if (!posInt(p.proven_copies) || p.proven_copies < p.min_copies || served.length !== p.proven_copies) throw new Refusal(`refused: ${where}: fewer than ${p.min_copies} provider copies served our bytes on a plain https GET`);
+  // 23 Dec 2026 (the deal state): a proof written since then names how many copies it REQUIRED (min_copies, or every requested copy when the service said
+  // complete:false) and the state it saw; an older proof has neither and is judged on min_copies alone, as before
+  if (p.required_copies !== undefined && (!posInt(p.required_copies) || p.required_copies < p.min_copies || p.proven_copies < p.required_copies)) throw new Refusal(`refused: ${where}: the proof required ${p.required_copies} copies and proved ${p.proven_copies}`);
+  if (p.deal_state !== undefined && !['complete', 'incomplete-but-every-copy-served', 'unreported'].includes(p.deal_state)) throw new Refusal(`refused: ${where}: deal_state not understood`);
   return p;
 }
 

@@ -148,3 +148,35 @@ export function createSwarmStorage({ bee, batchId, gate, name = 'swarm', index =
 export function describePublicCopies(adapter) {
   return adapter.publicCopies().map((c) => `swarm:${c.reference}  cid:${c.cid}  ${c.bytes} B  ${c.path}`);
 }
+
+// ───────────── the Bee version gate (PAʻA BLOCKER 4, 5 Dec 2026) ─────────────
+// ethersphere/bee#5734: on v2.8.1–v2.8.3 a DIRECT upload could answer 201 while no neighbourhood node kept the data; fixed in v2.8.4 (released 9 Dec 2026).
+// GET /health → { status, version, apiVersion } (Bee OpenAPI "/health", HealthStatus; `version` looks like "2.8.4-abcdef01"). No upload — and so no receipt —
+// before the uploading node has said a version at or above the minimum. A node that does not answer, or answers without a version, is refused the same way.
+export const BEE_MIN_VERSION = '2.8.4';
+/** "2.8.4-1a2b3c4d" | "v2.8.4" → [2, 8, 4]; anything else → null */
+export function parseBeeVersion(v) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+.].*)?$/.exec(String(v ?? '').trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+/** compare two parsed versions: <0, 0, >0 */
+export function compareVersions(a, b) {
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}
+/** Read the node's version from GET /health and refuse (ReserveError `bee_version`) below `min`. → { version, min } on success. Never throws anything but ReserveError. */
+export async function requireBeeVersion({ bee, fetchImpl = globalThis.fetch, min = BEE_MIN_VERSION } = {}) {
+  let base;
+  try { base = new URL(bee).origin; } catch { throw new ReserveError('bad_adapter', 'requireBeeVersion needs the Bee API URL'); }
+  const want = parseBeeVersion(min);
+  if (!want) throw new ReserveError('bad_adapter', 'requireBeeVersion: the minimum is not a version');
+  let res;
+  try { res = await fetchImpl(`${base}/health`, { method: 'GET', headers: { accept: 'application/json' } }); } catch { throw new ReserveError('bee_version', `the Bee node did not answer GET /health — no upload before its version (≥ ${min}) is known`); }
+  if (res.status !== 200) throw new ReserveError('bee_version', `bee GET /health answered ${res.status} — no upload before its version (≥ ${min}) is known`);
+  let body;
+  try { body = await res.json(); } catch { throw new ReserveError('bee_version', 'bee GET /health: body is not JSON — no upload before its version is known'); }
+  const got = parseBeeVersion(body && body.version);
+  if (!got) throw new ReserveError('bee_version', 'bee GET /health carries no version — no upload before its version is known');
+  if (compareVersions(got, want) < 0) throw new ReserveError('bee_version', `Bee ${got.join('.')} is below ${min} (ethersphere/bee#5734: a 201 may mean nothing was kept) — upgrade the node; no upload, no receipt`);
+  return { version: got.join('.'), min };
+}

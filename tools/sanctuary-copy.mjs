@@ -21,6 +21,8 @@
 //   swarm    (--bundle FILE.tar | --capsule DIR) --bee URL --gateway URL --batch-file F --consent-file F --owner-pub-file F --index-out F
 //                                                                     bundle: the tar is re-parsed and re-scanned at upload time, then POST /bytes once;
 //                                                                     capsule: every ciphertext object through the kit's consent-gated swarm adapter.
+//                                                                     BEFORE ANY BYTE: GET /health on --bee must say Bee ≥ 2.8.4 (bee#5734; requireBeeVersion,
+//                                                                     23 Dec 2026) — an older node, or one that does not answer, exits 3 with nothing sent.
 //                                                                     SUCCESS ONLY WHEN, for every reference: the uploading node's GET /stewardship says
 //                                                                     isRetrievable:true AND an INDEPENDENT node (--gateway, a different origin) serves
 //                                                                     the exact bytes (sha-256); retried up to --confirm-timeout-s (default 600) with a
@@ -75,7 +77,7 @@ import * as core from '../packages/capsule-core/src/index.mjs';
 import { loadOwnerSecretKey, publicKeyOf, signDetached, verifyDetached } from '../packages/capsule-core/src/keys.mjs';
 import { scanForSecrets } from '../packages/capsule-core/src/scan.mjs';
 import { shieldHits } from '../tests/lib/lint-synthetic.mjs';
-import { createSwarmStorage, signConsent } from '../packages/reserve/src/adapters/storage-swarm.mjs';
+import { createSwarmStorage, signConsent, requireBeeVersion, BEE_MIN_VERSION } from '../packages/reserve/src/adapters/storage-swarm.mjs';
 import { objectBase, replicate, verifyCopyShallow } from '../packages/reserve/src/copies.mjs';
 import { cidOfBytes } from '../packages/reserve/src/cid.mjs';
 import { createFilecoinStorage, signFilecoinConsent, checkFilecoinConsent, assertFilecoinNetwork, FILECOIN_NETWORKS, MIN_UPLOAD_SIZE, COPY_CHOICE } from '../packages/reserve/src/adapters/storage-filecoin.mjs';
@@ -208,6 +210,16 @@ const ESCAPES = /\\(?:[bBsSwWdDnrtfv.]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\{[0-9a-
 export const LONG_SHIELD = Object.freeze({ 9: ['00370b08124d5c44679e54180a47f33bae6e1cb35988f5037f63f009d6204e9a'], 8: ['db04653ecbd55eee6045d45f23b31d0c2b9300170678cab84d33e94a82282116'] });
 const CLIENT_LANE = /spector/i;
 const CAPABILITY = /taur\.link|\/dashboards\/[0-9a-f-]{36}/i;
+// 23 Dec 2026 (ALL-204 audit, the two new gate leaks): a SOUL or a kb file may NAME a secret's path without holding the secret — every Zodiac/desk SOUL names
+// `[private]`; the old desk gate matched only `[private]` and `[private]>…`. Under ANY root: a dot-segment
+// that ends in key/token/secret/pass(word) · ANY dotfile under [private] · the watchdog's state folder · a vault folder. A path is a map to a secret; the public layer holds.
+const SECRET_PATH = new RegExp([
+  String.raw`(?:^|[^\w/])(?:/[\w.@~-]+)*/\.[\w.-]*(?:key|token|secret|pass(?:word|wd)?)\b[^\s\`'")\]]*`,
+  String.raw`(?:^|[^\w/])/shared(?:/[\w.@~-]+)*/\.[\w][\w.-]*`,
+  String.raw`(?:^|[^\w/])(?:/[\w.@~-]+)*[private])`,
+  String.raw`(?:^|[^\w/])(?:/[\w.@~-]+)*/vault(?:/|\b)`,
+].join('|'), 'i');
+export function secretPathHit(line) { return SECRET_PATH.test(line); }
 function gluedLongHit(line, longShield) {
   for (const tok of line.toLowerCase().split(/[^\p{L}]+/u)) {
     for (const [len, hashes] of Object.entries(longShield)) {
@@ -226,6 +238,7 @@ export function publicFindings(bytes, path, shieldHashes = undefined, longShield
     if (shieldHits(l, shieldHashes, memo) || gluedLongHit(l, longShield)) out.push({ line: i + 1, why: 'family-shield' });
     if (CLIENT_LANE.test(l)) out.push({ line: i + 1, why: 'client-lane' });
     if (CAPABILITY.test(l)) out.push({ line: i + 1, why: 'capability-url' });
+    if (SECRET_PATH.test(raw)) out.push({ line: i + 1, why: 'secret-path' });
   });
   return out;
 }
@@ -350,12 +363,13 @@ export async function bundleToSwarm({ tar, bee, gateway, batch, consent, ownerPu
   if (!g.ok) throw new Refusal(`refused: no public upload without the owner's consent for exactly these bytes and this file list (${g.reason})`);
   const b = originOf(bee, '--bee'); originOf(gateway, '--gateway');
   if (b === new URL(gateway).origin) throw new Usage('--gateway must be a different node than --bee');
+  const node = await requireBeeVersion({ bee: b, fetchImpl });                             // PAʻA BLOCKER 4 (a): Bee ≥ 2.8.4 read from /health, before any byte goes up
   const res = await fetchImpl(`${b}/bytes`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'swarm-postage-batch-id': batch, 'swarm-deferred-upload': 'false' }, body: tar });
   if (res.status !== 201) throw new Error(`bee POST /bytes answered ${res.status}`);
   const { reference } = await res.json();
   if (!HEX64.test(String(reference))) throw new Error('bee POST /bytes: no 64-hex reference');
   const proof = await confirmRetrievable({ bee, gateway, reference: reference.toLowerCase(), batch, sha256Expected: sha256(tar), fetchImpl, ...confirm });
-  return { reference: reference.toLowerCase(), sha256: sha256(tar), cid: cidOfBytes(tar).cid, bytes: tar.length, files: manifest.files.length, manifest_sha256, proof };
+  return { reference: reference.toLowerCase(), sha256: sha256(tar), cid: cidOfBytes(tar).cid, bytes: tar.length, files: manifest.files.length, manifest_sha256, bee_version: node.version, proof };
 }
 
 export async function capsuleToSwarm({ dir, bee, gateway, batch, consent, ownerPub, index = {}, fetchImpl = globalThis.fetch, confirm = {} }) {
@@ -365,6 +379,7 @@ export async function capsuleToSwarm({ dir, bee, gateway, batch, consent, ownerP
   const adapter = createSwarmStorage({ bee, batchId: batch, index, fetchImpl, gate });
   const g = adapter.consentState();
   if (!g.ok) throw new Refusal(`refused: no network copy without the owner's consent for this agent (${g.reason})`);
+  const node = await requireBeeVersion({ bee: originOf(bee, '--bee'), fetchImpl });     // PAʻA BLOCKER 4 (a): Bee ≥ 2.8.4 read from /health, before any object goes up
   const r = await replicate({ adapter, base: c.base, dir, rels: c.rels });
   if (!r.ok) throw new Error(`the copy failed (${r.class}: ${r.message})`);
   const proofs = [];
@@ -379,7 +394,7 @@ export async function capsuleToSwarm({ dir, bee, gateway, batch, consent, ownerP
     const v = await verifyCopyShallow({ capsule: core, adapter: reader, base: c.base, rels: c.rels, tmpDir: tmp, expectedOwnerPub: ownerPub });
     if (!v.ok) throw new Error(`the copy read from the independent node did not verify (${v.class}: ${v.detail})`);
   } finally { await rm(tmp, { recursive: true, force: true }); }
-  return { capsule_id: c.header.capsule_id, objects: c.rels.length, bytes: c.bytes, copies: adapter.publicCopies(), proofs: proofs.length, verified_from: new URL(gateway).origin };
+  return { capsule_id: c.header.capsule_id, objects: c.rels.length, bytes: c.bytes, copies: adapter.publicCopies(), proofs: proofs.length, verified_from: new URL(gateway).origin, bee_version: node.version };
 }
 
 // ───────────── Filecoin Onchain Cloud (the owner's Synapse client, injected) ─────────────
@@ -426,13 +441,17 @@ function checkFilecoinRun({ client, network, allowMainnet, env, copies, minCopie
  * (sha-256); (3) at least `minCopies` provider copies serve exactly `payload` on a PLAIN https GET of their retrievalUrl (no SDK in that path). Retries until
  * timeoutMs. Never returns success on less; throws Error('NOT PROVEN …'). The providers' own words are never echoed — only statuses.
  */
-export async function proveFilecoinPiece({ client, pieceCid, payload, copies = [], minCopies = 1, fetchImpl = globalThis.fetch, timeoutMs = FC_CONFIRM.timeoutMs, intervalMs = FC_CONFIRM.intervalMs, sleep = sleepMs, now = Date.now }) {
+export async function proveFilecoinPiece({ client, pieceCid, payload, copies = [], minCopies = 1, complete = null, requested = null, fetchImpl = globalThis.fetch, timeoutMs = FC_CONFIRM.timeoutMs, intervalMs = FC_CONFIRM.intervalMs, sleep = sleepMs, now = Date.now }) {
   const name = String(pieceCid);
   const notProven = (why) => new Error(`NOT PROVEN: piece ${name} — ${why} — no "copied" receipt and no temple-door line may follow`);
   if (pieceCidOf(payload) !== name) throw notProven('it is not the PieceCID these bytes make');
   const want = sha256(payload);
   const served = (Array.isArray(copies) ? copies : []).map((c) => ({ providerId: c.providerId ?? null, role: c.role ?? 'unknown', retrievalUrl: c.retrievalUrl ?? null, served: false, last: 'not asked' }));
   if (served.length < minCopies) throw notProven(`the service committed ${served.length} provider cop${served.length === 1 ? 'y' : 'ies'}, ${minCopies} required`);
+  // the DEAL STATE (23 Dec 2026, PAʻA BLOCKER 4's Filecoin shape): the service's own `complete:false` means "not every requested copy is in its data set yet" —
+  // then the proof needs EVERY requested copy (or, unnumbered, every committed one) to serve the exact bytes, not just --min-copies; `complete:true` or unknown → min-copies.
+  const needCopies = complete === false ? Math.max(minCopies, Number.isInteger(requested) && requested > 0 ? requested : served.length) : minCopies;
+  if (complete === false && served.length < needCopies) throw notProven(`the service says the upload is not complete: ${served.length} provider cop${served.length === 1 ? 'y' : 'ies'} committed, ${needCopies} requested`);
   const deadline = now() + timeoutMs;
   let sdk = false; let sdkLast = 'not asked'; let tries = 0;
   for (;;) {
@@ -455,11 +474,12 @@ export async function proveFilecoinPiece({ client, pieceCid, payload, copies = [
       } catch { c.last = 'unreachable'; }
     }
     const proven = served.filter((c) => c.served).length;
-    if (sdk && proven >= minCopies) {
-      return { pieceCid: name, sha256: want, bytes: payload.length, piece_cid_recomputed: true, sdk_download: 'exact', proven_copies: proven, min_copies: minCopies, tries,
+    if (sdk && proven >= needCopies) {
+      return { pieceCid: name, sha256: want, bytes: payload.length, piece_cid_recomputed: true, sdk_download: 'exact', proven_copies: proven, min_copies: minCopies, required_copies: needCopies,
+        deal_state: complete === false ? 'incomplete-but-every-copy-served' : complete === true ? 'complete' : 'unreported', tries,
         copies: served.map(({ last, ...c }) => (c.served ? c : { ...c, last })) };
     }
-    if (now() >= deadline) throw notProven(`after ${tries} tries: SDK download ${sdkLast}; plain GET ${proven} of ${served.length} provider copies served the exact bytes, ${minCopies} required (${served.map((c) => `provider ${c.providerId}: ${c.last}`).join('; ')})`);
+    if (now() >= deadline) throw notProven(`after ${tries} tries: SDK download ${sdkLast}; plain GET ${proven} of ${served.length} provider copies served the exact bytes, ${needCopies} required${complete === false ? ' (the service says the upload is not complete)' : ''} (${served.map((c) => `provider ${c.providerId}: ${c.last}`).join('; ')})`);
     await sleep(intervalMs);
   }
 }
@@ -477,7 +497,7 @@ export async function bundleToFilecoin({ tar, client, network, allowMainnet = fa
   try { pc = parsePieceCidV2(String(res?.pieceCid)); } catch { throw new Error('filecoin upload: the answer carries no valid PieceCID — nothing is proven'); }
   if (pc.dataSize !== tar.length) throw new Error('filecoin upload: the PieceCID claims another size than the bytes sent — nothing is proven');
   const up = tap.pushed.get(pc.string) ?? tap.pushed.get(String(res.pieceCid));
-  const proof = await proveFilecoinPiece({ client: tap.client, pieceCid: pc.string, payload: tar, copies: up ? up.copies : [], minCopies, fetchImpl, ...confirm });
+  const proof = await proveFilecoinPiece({ client: tap.client, pieceCid: pc.string, payload: tar, copies: up ? up.copies : [], minCopies, complete: up ? up.complete : null, requested: up ? up.requested : null, fetchImpl, ...confirm });
   return { what: 'bundle', pieceCid: pc.string, sha256: sha256(tar), cid: cidOfBytes(tar).cid, bytes: tar.length, files: manifest.files.length, manifest_sha256, complete: res.complete === true, requested: Number.isInteger(res.requestedCopies) ? res.requestedCopies : null, proof };
 }
 
@@ -496,7 +516,7 @@ export async function capsuleToFilecoin({ dir, client, network, allowMainnet = f
   for (const rel of c.rels) {
     const e = index[`${c.base}/${rel}`];
     const up = tap.pushed.get(e.pieceCid);
-    proofs.push({ path: rel, ...(await proveFilecoinPiece({ client: tap.client, pieceCid: e.pieceCid, payload: padToFloor(await readFile(join(dir, rel))), copies: up ? up.copies : [], minCopies, fetchImpl, ...confirm })) });
+    proofs.push({ path: rel, ...(await proveFilecoinPiece({ client: tap.client, pieceCid: e.pieceCid, payload: padToFloor(await readFile(join(dir, rel))), copies: up ? up.copies : [], minCopies, complete: up ? up.complete : null, requested: up ? up.requested : null, fetchImpl, ...confirm })) });
   }
   // verify the capsule from what Filecoin gives back: a read adapter over the same client and index (it re-hashes every object it serves)
   const reader = createFilecoinStorage({ client: tap.client, gate, network, index, allowMainnet, env });

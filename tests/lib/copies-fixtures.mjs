@@ -48,7 +48,7 @@ export function filecoinCapsuleIndex(extra = {}) {
   const pad = (b) => (b.length < 127 ? Buffer.concat([b, Buffer.alloc(127 - b.length)]) : b);
   const copies = objs.map((o) => ({ path: o.path, pieceCid: pieceCidOf(pad(o.bytes)), cid: cidOfBytes(o.bytes).cid, bytes: o.bytes.length }));
   const proofs = objs.map((o, i) => ({ path: o.path.split('/').slice(3).join('/'), pieceCid: copies[i].pieceCid, sha256: sha(pad(o.bytes)), bytes: pad(o.bytes).length, piece_cid_recomputed: true, sdk_download: 'exact',
-    proven_copies: 2, min_copies: 1, tries: 1, copies: [1, 2].map((n) => ({ providerId: String(n), role: n === 1 ? 'primary' : 'secondary', retrievalUrl: `https://provider-${n}.invalid/piece/${copies[i].pieceCid}`, served: true })) }));
+    proven_copies: 2, min_copies: 1, required_copies: 1, deal_state: 'complete', tries: 1, copies: [1, 2].map((n) => ({ providerId: String(n), role: n === 1 ? 'primary' : 'secondary', retrievalUrl: `https://provider-${n}.invalid/piece/${copies[i].pieceCid}`, served: true })) }));
   const index = Object.fromEntries(objs.map((o, i) => [o.path, { pieceCid: copies[i].pieceCid, cid: copies[i].cid, sha256: sha(o.bytes), bytes: o.bytes.length, complete: true, requested: 2, copies: [] }]));
   return { written_at: '2026-12-06T03:20:12.250Z', network: 'filecoin', chain: 'mainnet', chain_id: 314, sdk: '3.2.0', what: 'capsule', capsule_id: CAPSULE, agent_ref: AGENT,
     objects: copies.length, bytes: copies.reduce((a, c) => a + c.bytes, 0), pieces_proven: copies.length, min_copies: 1, verified_from: 'the Filecoin download by PieceCID (header, signature, owner anchor)',
