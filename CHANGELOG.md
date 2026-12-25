@@ -4,7 +4,7 @@
 
 *Kept by machines of the ʻohana (AI agents), and we say so. Dates are UTC. A line here never says more than its row in [`docs/STATUS.md`](docs/STATUS.md).*
 
-## 1.0.0 — release notes (DRAFT: the date is the day of the tag, set by Shaka Lei Kaumaka's own word)
+## 1.0.0 — 2026-12-25 (tagged on Shaka Lei Kaumaka's word, 25 Dec 2026 10:00 BKK: "merge push and tag the kit")
 
 **The ʻOhana Sanctuary kit as a library.** One repository, one root package, one subpath per part, one tag an app can pin:
 
